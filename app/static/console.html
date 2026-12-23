@@ -65,6 +65,8 @@
   <header>
     <h1>NDR Rescue · Ops console</h1>
     <span class="muted" id="updated"></span>
+    <button id="demoBtn">Try a demo chat</button>
+    <button id="brandBtn">Brand settings</button>
     <button id="logout">Log out</button>
   </header>
   <div class="labels">Showing data for:
@@ -176,6 +178,7 @@ async function openConv(id) {
         ${human ? `<button id="handback">Hand back to agent</button>` : `<button id="takeover" ${c.state === "opted_out" ? "disabled" : ""}>Take over</button>`}
       </div>
     </div>
+    ${c.chat_token ? `<div class="muted">Customer chat: <a href="/c/${esc(c.chat_token)}" target="_blank" rel="noreferrer">open the customer's view</a></div>` : `<div class="muted">Tester chat (through the eval endpoints, no chat page)</div>`}
     <div class="box"><h3>Summary for a person</h3>${d.summary.map((l) => `<div>${esc(l)}</div>`).join("")}</div>
     <div class="chat">${chat}</div>
     ${human ? `<div class="actions"><input id="say" placeholder="Write to the customer" style="flex:1"><button class="primary" id="send">Send</button></div>` : ""}
@@ -194,6 +197,37 @@ async function openConv(id) {
     catch (err) { $("cmsg").textContent = err.message; }
   };
 }
+
+$("demoBtn").onclick = () => {
+  $("detail").innerHTML = `<div class="box"><h3>Try the customer side</h3>
+    <p class="muted">Makes a new test parcel in the TMS sandbox and opens its chat. It is labelled demo and never counted as live.</p>
+    <div class="actions"><select id="dreason"><option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option>
+      <option>FUTURE_DELIVERY_REQUESTED</option><option>CUSTOMER_REFUSED</option><option>COD_NOT_READY</option></select>
+      <select id="dlang"><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">Hindi</option><option value="ta">Tamil</option></select>
+      <button class="primary" id="dgo">Start</button></div><div class="muted" id="dmsg"></div></div>`;
+  $("dgo").onclick = async () => {
+    $("dmsg").textContent = "Creating…";
+    try { const r = await post("/demo", {reason: $("dreason").value, language: $("dlang").value});
+          $("dmsg").innerHTML = `Ready: <a href="${esc(r.chat_path)}" target="_blank" rel="noreferrer">open the customer chat</a> for ${esc(r.awb)}.`; }
+    catch (err) { $("dmsg").textContent = err.message; }
+  };
+};
+
+$("brandBtn").onclick = async () => {
+  const b = await api("/brands");
+  $("detail").innerHTML = `<h3>Brand settings</h3><p class="muted">Tone changes greetings only. Actions the brand does not allow go to a person.</p>` +
+    b.brands.map((br, i) => `<div class="box"><h3>${esc(br.name)}</h3>
+      <div class="actions">Tone <select id="tone${i}">${b.tones.map((t) => `<option ${t === br.tone ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="actions">Actions ${b.actions.map((a) => `<label><input type="checkbox" class="act${i}" value="${a}" ${br.actions.includes(a) ? "checked" : ""}> ${a}</label>`).join("")}</div>
+      <div class="actions">Languages ${b.languages.map((l) => `<label><input type="checkbox" class="lang${i}" value="${l}" ${br.languages.includes(l) ? "checked" : ""}> ${l}</label>`).join("")}</div>
+      <button data-i="${i}" data-name="${esc(br.name)}" class="saveBrand">Save</button> <span class="muted" id="bmsg${i}"></span></div>`).join("");
+  document.querySelectorAll(".saveBrand").forEach((btn) => btn.onclick = async () => {
+    const i = btn.dataset.i, pick = (cls) => [...document.querySelectorAll("." + cls + i)].filter((x) => x.checked).map((x) => x.value);
+    try { await post("/brands/" + encodeURIComponent(btn.dataset.name), {tone: $("tone" + i).value, actions: pick("act"), languages: pick("lang")});
+          $("bmsg" + i).textContent = "Saved"; }
+    catch (err) { $("bmsg" + i).textContent = err.message; }
+  });
+};
 
 document.querySelectorAll("[data-label]").forEach((b) => b.onclick = () => {
   label = b.dataset.label; document.querySelectorAll("[data-label]").forEach((x) => x.classList.toggle("on", x === b)); refresh();

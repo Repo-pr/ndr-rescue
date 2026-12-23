@@ -98,6 +98,23 @@ CREATE TABLE IF NOT EXISTS events (
     detail  TEXT                    -- JSON, never a phone number or address
 );
 CREATE INDEX IF NOT EXISTS events_by_awb ON events(tenant, awb, at);
+-- Per-brand settings, edited in the console. A brand with no row gets the defaults.
+CREATE TABLE IF NOT EXISTS brands (
+    name      TEXT PRIMARY KEY,
+    tone      TEXT NOT NULL DEFAULT 'friendly',             -- friendly | formal
+    actions   TEXT NOT NULL DEFAULT '["reattempt","address","prepaid","rto"]',
+    languages TEXT NOT NULL DEFAULT '["en","hinglish","hi","ta"]'
+);
+-- Every call to the AI model, for the cost per rescue. Never the message text.
+CREATE TABLE IF NOT EXISTS ai_calls (
+    id            INTEGER PRIMARY KEY,
+    at            TEXT NOT NULL,
+    conversation_id TEXT,
+    label         TEXT,             -- what it answered, or timeout / error
+    input_tokens  INTEGER,
+    output_tokens INTEGER,
+    ms            INTEGER
+);
 -- For addresses: only one may be on its way at a time, so an older one can
 -- never arrive after a newer one.
 CREATE UNIQUE INDEX IF NOT EXISTS one_pending_address
@@ -113,6 +130,12 @@ class Store:
         self.lock = threading.Lock()        # one statement at a time across threads
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(SCHEMA)
+        for table, column in (("conversations", "chat_token TEXT"),):
+            try:                                      # an older database lacks the new column
+                self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
+            except sqlite3.OperationalError:
+                pass                                  # already there
+        self.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS chat_by_token ON conversations(chat_token)")
 
     def rows(self, sql, args=()):
         """Run a SELECT and return a list of dicts."""

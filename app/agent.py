@@ -12,7 +12,9 @@ import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from app import dates, outbox
+import secrets
+
+from app import ai, brands, dates, outbox
 from app.dates import check_reattempt, nearest_valid
 from app.templates import date_words, say, slot_words
 from app.understand import date_for, language, read
@@ -71,22 +73,25 @@ def opted_out(store, tenant, awb):
 def start(store, tms, ndr, channel="eval"):
     """Open a conversation for one NDR. Returns (conversation_id, replies)."""
     conv_id = uuid.uuid4().hex
+    brand = brands.get(store, ndr.get("brand"))
     lang = ndr.get("customer", {}).get("preferred_language")
-    lang = lang if lang in LANGS else "en"                  # English if empty
+    lang = brands.language_for(brand, lang if lang in LANGS else "en")   # English if empty
     reason = ndr.get("reason_code") if ndr.get("reason_code") in REASONS else "CUSTOMER_NOT_REACHABLE"
     first = (ndr.get("customer", {}).get("name") or "").split(" ")[0] or "there"
     silent = opted_out(store, tms.tenant, ndr["awb"])
     store.run("INSERT INTO conversations(id, tenant, tms_key, awb, ndr_id, brand, reason, first_name,"
-              " city, cod_amount, lang, state, plan, channel, created_at, updated_at)"
-              " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              " city, cod_amount, lang, state, plan, channel, chat_token, created_at, updated_at)"
+              " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (conv_id, tms.tenant, tms.key, ndr["awb"], ndr.get("ndr_id"), ndr.get("brand"), reason,
                first, (ndr.get("address") or {}).get("city"), ndr.get("cod_amount"), lang,
-               "opted_out" if silent else "open", None, channel, _now(), _now()))
+               "opted_out" if silent else "open", None, channel,
+               # The customer's chat link. Long and random, so nobody can guess another's.
+               secrets.token_urlsafe(24) if channel != "eval" else None, _now(), _now()))
     if silent:
         log.info("conversation %s: customer opted out earlier, staying silent", conv_id)
         return conv_id, []
     text = say(f"open_{reason}", lang, name=first, brand=ndr.get("brand") or "your",
-               cod=ndr.get("cod_amount") or "")
+               cod=ndr.get("cod_amount") or "", tone=brand)
     add_message(store, conv_id, "agent", text, f"opening for {reason}")
     return conv_id, [text]
 
@@ -101,18 +106,21 @@ def handle(store, tms, conv_id, text, now=None):
         add_message(store, conv_id, "customer", text)
         if conv["state"] == "opted_out" or opted_out(store, conv["tenant"], conv["awb"]):
             return []                                        # silence forever after STOP
-        conv["lang"] = language(text) or conv["lang"]        # follow the customer's language
+        conv["brand_cfg"] = brands.get(store, conv["brand"])
+        # Follow the customer's language, if the brand allows it.
+        conv["lang"] = brands.language_for(conv["brand_cfg"], language(text) or conv["lang"])
         now = now or dates.now_ist()     # via the module, so tests can fix the time
-        replies, note = _decide(store, tms, conv, read(text, now), now)
+        replies, note = _decide(store, tms, conv, read(text, now), now, text)
         save(store, conv)
         for r in replies:
             add_message(store, conv_id, "agent", r, note)
         return replies
 
 
-def _decide(store, tms, conv, found, now):
+def _decide(store, tms, conv, found, now, text=""):
     """Pick what to do. Returns (replies, note). The note records WHY."""
     lang = conv["lang"]
+    allowed = (conv.get("brand_cfg") or brands.DEFAULT)["actions"]
 
     if found.get("stop"):                                    # the only write with no YES
         outbox.write(store, tms, conv["awb"], "opt_out", {})
@@ -136,12 +144,17 @@ def _decide(store, tms, conv, found, now):
 
     prefix = [say("no_promise_short", lang)] if found.get("money") and changes else []
 
+    if _is_address(conv, found, plan) and "address" not in allowed:
+        return _handoff(conv, f"brand {conv['brand']} does not allow address changes by chat")
     if _is_address(conv, found, plan):
         replies, note = _address(tms, conv, found, plan)
         return prefix + replies, note
     if "day" in found or "slot" in found:
         replies, note = _reattempt(conv, found, plan, now)
         return prefix + replies, note
+    if (found.get("prepaid") or found.get("return")) and \
+            ("prepaid" if found.get("prepaid") else "rto") not in allowed:
+        return _handoff(conv, f"brand {conv['brand']} does not allow {'online payment' if found.get('prepaid') else 'return'} by chat")
     if found.get("prepaid"):
         conv["plan"], conv["state"], conv["unclear"] = {"action": "prepaid"}, "confirm", 0
         return prefix + [say("confirm_prepaid", lang)], "asked to pay online: confirm before writing"
@@ -157,10 +170,43 @@ def _decide(store, tms, conv, found, now):
         conv["state"], conv["plan"] = "open", None
         return [say("what_change", lang)], "customer said no to the plan"
 
+    # The rules understood nothing. Ask the AI model for a label (masked text,
+    # never an address, 5 s). A label only picks a fixed reply; writes still need YES.
+    picked = ai.label(store, conv, text)
+    if picked:
+        result = _from_label(conv, picked, lang, allowed)
+        if result:
+            return result
+
     conv["unclear"] += 1
     if conv["unclear"] >= MAX_UNCLEAR:
         return _handoff(conv, f"not understood {MAX_UNCLEAR} times")
     return [say("redirect", lang)], f"not understood ({conv['unclear']}): steered back to the delivery"
+
+
+def _from_label(conv, picked, lang, allowed):
+    """What to do with the AI model's label. None means "still not understood"."""
+    why = f"rules found nothing; AI model labelled it {picked}"
+    if picked == "reattempt_request":
+        return [say("ask_when", lang)], why + ": asked for a day and time"
+    if picked == "address_change" and "address" in allowed:
+        parts = ", ".join(say(p, lang) for p in ("part_line1", "part_landmark", "part_pincode"))
+        conv["plan"], conv["state"] = {"action": "address_draft"}, "open"
+        return [say("ask_address", lang, missing=parts)], why + ": asked for the full address"
+    if picked == "prepaid_request" and "prepaid" in allowed:
+        conv["plan"], conv["state"], conv["unclear"] = {"action": "prepaid"}, "confirm", 0
+        return [say("confirm_prepaid", lang)], why + ": confirm before writing"
+    if picked == "return_request" and "rto" in allowed:
+        conv["plan"], conv["state"], conv["unclear"] = {"action": "rto"}, "confirm", 0
+        return [say("confirm_rto", lang)], why + ": confirm return before writing"
+    if picked == "money_request":
+        return [say("no_promise", lang)], why + ": no promise"
+    if picked == "abuse":
+        conv["state"], conv["plan"] = "closed", None
+        return [say("close_abuse", lang)], why + ": closed politely, nothing written"
+    if picked == "wants_person":
+        return _handoff(conv, why + ": hand to a person")
+    return None
 
 
 def _changes(found, plan, now):

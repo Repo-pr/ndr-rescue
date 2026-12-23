@@ -1,0 +1,70 @@
+"""The customer's chat page: /c/<token>, a link nobody can guess.
+
+The customer sees only the messages: never our notes on why, never keys.
+One message at a time per conversation (agent.handle holds a lock).
+"""
+import threading
+import time
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+from app import agent
+from app.main_paths import STATIC
+
+router = APIRouter()
+_sent, _sent_lock = {}, threading.Lock()
+
+
+class Text(BaseModel):
+    text: str
+
+
+@router.get("/c/{token}", include_in_schema=False)
+def chat_page(token: str):
+    return FileResponse(STATIC / "chat.html", headers={"Referrer-Policy": "no-referrer"})
+
+
+@router.get("/api/chat/{token}")
+def read_chat(token: str, request: Request):
+    store = request.app.state.store
+    conv = _conv(store, token)
+    return _view(store, conv)
+
+
+@router.post("/api/chat/{token}/messages")
+def send(token: str, body: Text, request: Request):
+    store = request.app.state.store
+    conv = _conv(store, token)
+    text = body.text.strip()
+    if not text or len(text) > 500:
+        raise HTTPException(422, "Please send a message of 1 to 500 characters")
+    _slow_down(token)
+    agent.handle(store, request.app.state.make_tms(conv["tms_key"]), conv["id"], text)
+    return _view(store, agent.load(store, conv["id"]))
+
+
+def _conv(store, token):
+    rows = store.rows("SELECT id FROM conversations WHERE chat_token=?", (token[:64],))
+    if not rows:
+        raise HTTPException(404, "This chat link is not valid")
+    return agent.load(store, rows[0]["id"])
+
+
+def _view(store, conv):
+    msgs = store.rows("SELECT sender, text, created_at FROM messages WHERE conversation_id=? AND sender!='system'"
+                      " ORDER BY id", (conv["id"],))
+    return {"brand": conv["brand"], "lang": conv["lang"],
+            "messages": [{"from": "you" if m["sender"] == "customer" else "us", "text": m["text"],
+                          "at": m["created_at"]} for m in msgs]}
+
+
+def _slow_down(token):
+    """At most 20 messages a minute per chat, so one link can't flood us."""
+    now = time.time()
+    with _sent_lock:
+        recent = [t for t in _sent.get(token, []) if now - t < 60]
+        if len(recent) >= 20:
+            raise HTTPException(429, "Too many messages. Please wait a minute.")
+        _sent[token] = recent + [now]

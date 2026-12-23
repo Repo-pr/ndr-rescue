@@ -5,16 +5,14 @@ One worker only: the locks that stop double bookings live in this process.
 import logging
 from contextlib import asynccontextmanager
 
-from pathlib import Path
-
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 
 from app import config, jobs
 from app.db import Store
+from app.main_paths import STATIC
 from app.tms import TMS
 
-STATIC = Path(__file__).parent / "static"
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
 
@@ -36,10 +34,12 @@ def create_app(store=None, make_tms=None, run_jobs=None):
     def health():
         return {"ok": True}
 
+    from app.routes.chat import router as chat_router
     from app.routes.console import router as console_router
     from app.routes.webhook import router as webhook_router
     app.include_router(webhook_router)
     app.include_router(console_router)
+    app.include_router(chat_router)
 
     @app.get("/console", include_in_schema=False)
     def console_page():

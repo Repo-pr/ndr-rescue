@@ -125,6 +125,12 @@ T = {
         "hi": "धन्यवाद। आपका अनुरोध प्रोसेस हो रहा है। पूरा होते ही यहाँ पुष्टि करूँगा।",
         "ta": "நன்றி. உங்கள் கோரிக்கை செயலாக்கப்படுகிறது. முடிந்ததும் இங்கே உறுதிப்படுத்துவேன்.",
     },
+    "ask_when": {
+        "en": "Sure. Which day should we deliver (today to 3 days ahead, not Sunday), and morning, afternoon or evening?",
+        "hinglish": "Zaroor. Kis din deliver karein (aaj se 3 din tak, Sunday nahi), aur subah, dopahar ya shaam?",
+        "hi": "ज़रूर। किस दिन डिलीवर करें (आज से 3 दिन तक, रविवार नहीं), और सुबह, दोपहर या शाम?",
+        "ta": "சரி. எந்த நாள் டெலிவரி செய்யலாம் (இன்று முதல் 3 நாட்களுக்குள், ஞாயிறு தவிர), காலை, மதியம் அல்லது மாலை?",
+    },
     "corrected": {
         "en": "Sorry for the mix-up. Your delivery is now set for {date}, {slot}.",
         "hinglish": "Galti ke liye maafi. Aapki delivery ab {date}, {slot} ko hai.",
@@ -209,9 +215,13 @@ T = {
 }
 
 
-def say(key, lang, **fields):
-    """The message for this key in this language (English if missing)."""
+def say(key, lang, tone=None, **fields):
+    """The message for this key in this language (English if missing).
+    tone: a brand's settings; a formal brand gets a more formal greeting."""
     text = T[key].get(lang) or T[key]["en"]
+    if tone:
+        from app.brands import tone as apply_tone
+        text = apply_tone(text, tone, lang)
     return text.format(**fields)
 
 

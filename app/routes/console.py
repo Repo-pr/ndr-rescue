@@ -12,7 +12,8 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from app import agent, auth, outbox, timeline
+from app import agent, auth, brands, config, intake, outbox, timeline
+from app.tms import TMSUnavailable
 from app.templates import date_words, say, slot_words
 
 router = APIRouter(prefix="/api/console")
@@ -28,6 +29,17 @@ class Login(BaseModel):
 
 class Text(BaseModel):
     text: str
+
+
+class Demo(BaseModel):
+    reason: str = "CUSTOMER_NOT_REACHABLE"
+    language: str = "en"
+
+
+class BrandSettings(BaseModel):
+    tone: str
+    actions: list[str]
+    languages: list[str]
 
 
 class Correction(BaseModel):
@@ -235,3 +247,46 @@ def _conv(store, conv_id):
 def _public(conv):
     """Everything about a conversation except the tester's TMS key."""
     return {k: v for k, v in conv.items() if k != "tms_key"}
+
+
+# ---------------------------------------------------------------- demo chat and brands
+SANDBOX_LANG = {"en": "en", "hi": "hi", "ta": "ta", "hinglish": "hi"}
+
+
+@router.post("/demo", dependencies=login_needed)
+def demo_chat(body: Demo, request: Request):
+    """Make a fresh sandbox NDR and a customer chat for it, labelled demo, so
+    anyone can try the customer side. Uses our own sandbox key."""
+    if not config.TMS_API_KEY:
+        raise HTTPException(409, "No TMS key on this server")
+    store, tms = request.app.state.store, request.app.state.make_tms(config.TMS_API_KEY)
+    made = tms._call("POST", "/v1/sandbox/ndr", {"reason_code": body.reason, "language": SANDBOX_LANG.get(body.language, "en"),
+                                                 "customer_name": "Demo Customer"})
+    if not made.ok:
+        raise HTTPException(503, "The TMS sandbox did not answer. Try again.")
+    try:
+        ndr = tms.ndr(made.body["awb"])
+    except TMSUnavailable:
+        raise HTTPException(503, "The TMS sandbox did not answer. Try again.")
+    if ndr is None:
+        raise HTTPException(503, "The new NDR is not visible yet. Try again.")
+    ndr.setdefault("customer", {})["preferred_language"] = body.language
+    intake.record(store, tms.tenant, ndr, "demo")
+    conv_id, _ = agent.start(store, tms, ndr, channel="demo")
+    store.change("UPDATE ndrs SET conversation_id=? WHERE tenant=? AND ndr_id=?", (conv_id, tms.tenant, ndr["ndr_id"]))
+    token = agent.load(store, conv_id)["chat_token"]
+    return {"conversation_id": conv_id, "awb": ndr["awb"], "chat_path": f"/c/{token}"}
+
+
+@router.get("/brands", dependencies=login_needed)
+def list_brands(request: Request):
+    return {"brands": brands.all_brands(request.app.state.store), "actions": brands.ACTIONS,
+            "languages": brands.LANGUAGES, "tones": brands.TONES}
+
+
+@router.post("/brands/{name}", dependencies=login_needed)
+def save_brand(name: str, body: BrandSettings, request: Request):
+    error = brands.save(request.app.state.store, name[:60], body.tone, body.actions, body.languages)
+    if error:
+        raise HTTPException(422, error)
+    return {"ok": True}

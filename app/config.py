@@ -24,3 +24,9 @@ WEBHOOK_TOKEN = os.environ.get("WEBHOOK_TOKEN", "")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 # Signs the login cookie. Empty means a new random one each start (everyone logs in again).
 SESSION_SECRET = os.environ.get("SESSION_SECRET", "")
+
+# The free AI model, used only when the rules understand nothing. Empty key = off.
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+# Where customers open their chat: https://<PUBLIC_URL>/c/<token>
+PUBLIC_URL = os.environ.get("PUBLIC_URL", "")
