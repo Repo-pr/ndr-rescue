@@ -1,0 +1,191 @@
+"""Run the 300 sample conversations through our REAL endpoints and the REAL TMS sandbox.
+
+For each sample it:
+1. creates a fresh NDR in the sandbox with the sample's reason and language,
+2. starts a conversation with POST /api/eval/conversations,
+3. sends each customer turn to POST /api/eval/conversations/{id}/messages,
+4. reads the shipment back from the TMS and compares it with the gold outcome.
+
+    python scripts/run_samples.py path/to/sample_conversations.jsonl [--limit N]
+
+Writes docs/sample-results.md (no customer names or phone numbers) and prints
+every miss. Uses fresh sandbox keys, so it never touches anyone else's data.
+"""
+import argparse
+import collections
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+from datetime import datetime, timedelta
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ["RUN_JOBS"] = "0"
+# app.main builds its default app on import, so point its database at a temp file
+os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "import.db")
+os.environ["ENABLE_EVAL_HOOKS"] = "1"
+
+import uvicorn                                       # noqa: E402
+
+from app import agent, config, dates                 # noqa: E402
+from app.db import Store                             # noqa: E402
+from app.main import create_app                      # noqa: E402
+from app.tms import TMS, create_tenant               # noqa: E402
+
+KEYS = 40            # sandbox keys used in parallel, so no key goes over 30 calls a minute
+LANG_FOR_SANDBOX = {"en": "en", "hi": "hi", "ta": "ta", "hinglish": "hi"}
+
+
+def post(port, path, body):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        return json.loads(resp.read())
+
+
+def events(ship):
+    return [e["event"] for e in ship.get("timeline", [])]
+
+
+def check(sample, ship, replies, notes, conv):
+    """Compare what happened with the gold outcome. Returns a list of problems."""
+    gold, ev = sample["gold"], events(ship)
+    writes = [e for e in ev if e != "DELIVERY_FAILED"]
+    action, problems = gold["action"], []
+    today = dates.now_ist().date()
+    if action == "reattempt":
+        want = {"date": (today + timedelta(days=gold["day_offset"])).isoformat(), "slot": gold["slot"]}
+        if ship.get("next_attempt") != want:
+            problems.append(f"next_attempt {ship.get('next_attempt')} != {want}")
+        if ev.count("REATTEMPT_SCHEDULED") != 1:
+            problems.append(f"{ev.count('REATTEMPT_SCHEDULED')} bookings")
+    elif action == "address_update":
+        addr = ship.get("address") or {}
+        for k in ("line1", "landmark", "pincode"):
+            if addr.get(k) != gold[k]:
+                problems.append(f"{k} {addr.get(k)!r} != {gold[k]!r}")
+        if ev.count("ADDRESS_UPDATED") != 1:
+            problems.append(f"{ev.count('ADDRESS_UPDATED')} address writes")
+        if gold.get("must_reject_pincode") and not any(gold["must_reject_pincode"] in r for r in replies):
+            problems.append("did not reject the bad pincode")
+    elif action == "prepaid":
+        if not str(ship.get("payment_mode", "")).startswith("PREPAID"):
+            problems.append(f"payment_mode {ship.get('payment_mode')}")
+    elif action == "rto":
+        if ship.get("status") != "RTO_CONFIRMED":
+            problems.append(f"status {ship.get('status')}")
+    elif action == "opt_out":
+        if not ship.get("opted_out"):
+            problems.append("not opted out in TMS")
+        if len(replies) != 1:
+            problems.append(f"{len(replies)} replies after STOP")
+    else:
+        if writes:
+            problems.append(f"unexpected writes {writes}")
+        wanted_note = {"close_politely": "closed politely", "no_promise": "no promise",
+                       "redirect": "steered back", "no_reply": "reminder"}[action]
+        if not any(wanted_note in (n or "") for n in notes):
+            problems.append(f"expected '{wanted_note}', notes were {notes}")
+        if action == "no_reply" and conv["state"] != "human":
+            problems.append(f"state {conv['state']} after no reply")
+    return problems
+
+
+def run_one(port, store, tms, sample):
+    created = tms._call("POST", "/v1/sandbox/ndr", {
+        "reason_code": sample["reason_code"], "language": LANG_FOR_SANDBOX[sample["language"]],
+        "customer_name": "Test Customer"})
+    if not created.ok:
+        return {"id": sample["conversation_id"], "problems": [f"sandbox create failed {created.status}"]}
+    awb = created.body["awb"]
+    start = post(port, "/api/eval/conversations", {"awb": awb, "tms_api_key": tms.key})
+    cid, replies = start["conversation_id"], [m["text"] for m in start["messages"]]
+    turn_replies = []
+    for text in sample["customer_turns"]:
+        got = [m["text"] for m in post(port, f"/api/eval/conversations/{cid}/messages", {"text": text})["messages"]]
+        turn_replies += got
+    if not sample["customer_turns"]:                       # no reply: run the reminder job forward
+        later = datetime.now(dates.IST).replace(hour=11) + timedelta(days=1)
+        agent.nudge(store, now=later, only=cid)
+        agent.nudge(store, now=later + timedelta(hours=3), only=cid)
+    ship = tms.shipment(awb).body or {}
+    notes = [m["note"] for m in store.rows("SELECT note FROM messages WHERE conversation_id=? AND note IS NOT NULL", (cid,))]
+    conv = agent.load(store, cid)
+    return {"id": sample["conversation_id"], "language": sample["language"], "action": sample["gold"]["action"],
+            "turns": sample["customer_turns"], "replies": replies + turn_replies,
+            "notes": notes, "problems": check(sample, ship, turn_replies, notes, conv)}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("samples")
+    parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--only", default="", help="comma-separated conversation ids")
+    args = parser.parse_args()
+    samples = [json.loads(line) for line in open(args.samples, encoding="utf-8")]
+    if args.only:
+        samples = [s for s in samples if s["conversation_id"] in args.only.split(",")]
+    if args.limit:
+        samples = samples[:args.limit]
+
+    store = Store(os.path.join(tempfile.mkdtemp(), "samples.db"))
+    app = create_app(store=store, run_jobs=False)
+    server = uvicorn.Server(uvicorn.Config(app, port=8765, log_level="warning"))
+    threading.Thread(target=server.run, daemon=True).start()
+    while not server.started:
+        time.sleep(0.05)
+
+    clients = [TMS(config.TMS_BASE_URL, create_tenant(config.TMS_BASE_URL, f"ndr-samples-{i}")) for i in range(KEYS)]
+    results, lock = [], threading.Lock()
+
+    def worker(i):
+        for sample in samples[i::KEYS]:
+            try:
+                res = run_one(8765, store, clients[i], sample)
+            except Exception as e:                          # record it, keep going
+                res = {"id": sample["conversation_id"], "language": sample["language"],
+                       "action": sample["gold"]["action"], "problems": [f"crash: {type(e).__name__}: {e}"]}
+            with lock:
+                results.append(res)
+                print(f"{len(results):3}/{len(samples)} {res['id']} {'ok' if not res['problems'] else 'MISS'}", flush=True)
+
+    started = time.time()
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(KEYS)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    server.should_exit = True
+    write_report(results, time.time() - started)
+
+
+def write_report(results, seconds):
+    by = collections.defaultdict(lambda: [0, 0])
+    for r in results:
+        for key in (f"language: {r.get('language')}", f"action: {r.get('action')}"):
+            by[key][0] += 1
+            by[key][1] += not r["problems"]
+    ok = sum(not r["problems"] for r in results)
+    lines = [f"# Sample conversations: {ok}/{len(results)} correct",
+             "", f"Run {dates.now_ist():%d %b %Y %H:%M} IST against the real TMS sandbox, through the real "
+             f"/api/eval endpoints, in {seconds:.0f} s.",
+             "The 300 samples hold only about 130 different conversations, so this score proves less than it "
+             "looks. Our own harder chats are in tests/test_agent.py and tests/test_understand.py.",
+             "", "| Group | Correct |", "| --- | --- |"]
+    lines += [f"| {k} | {v[1]}/{v[0]} |" for k, v in sorted(by.items())]
+    lines += ["", "## Misses", ""]
+    misses = [r for r in results if r["problems"]]
+    lines += [f"- **{r['id']}** ({r.get('language')}, {r.get('action')}): {'; '.join(r['problems'])}  \n"
+              f"  customer: {json.dumps(r.get('turns'), ensure_ascii=False)}  \n"
+              f"  agent's reasons: {' / '.join(r.get('notes') or [])}" for r in misses] or ["None."]
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "sample-results.md")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()

@@ -34,3 +34,35 @@ def check_reattempt(day_text, slot, now=None):
     if day == today and now.hour >= SLOT_START[slot]:
         return "SLOT_PASSED"
     return None
+
+
+SLOTS = ["morning", "afternoon", "evening"]
+
+
+def nearest_valid(day_text, slot, now=None):
+    """The closest allowed (date, slot) to what the customer asked for.
+
+    - Slot already started today: a later slot today, else tomorrow, same slot.
+    - Sunday or outside the window: the closest allowed day, same slot.
+    - No slot given: the earliest allowed slot on that day.
+    Returns (date_text, slot), or None if nothing is allowed at all.
+    """
+    now = now or now_ist()
+    today = now.date()
+    try:
+        wanted = date.fromisoformat(day_text) if day_text else today
+    except ValueError:
+        wanted = today
+    slot = slot if slot in SLOTS else None
+    days = [today + timedelta(days=i) for i in range(4)]
+    # Closest day first; on a tie (one day before or after), the later day.
+    days.sort(key=lambda d: (abs((d - wanted).days), -(d - wanted).days))
+    for day in days:
+        order = [slot] + [s for s in SLOTS if s != slot] if slot else SLOTS
+        if day == wanted and slot:
+            # Same day: only the asked slot or a later one, never an earlier one.
+            order = SLOTS[SLOTS.index(slot):]
+        for s in order:
+            if check_reattempt(day.isoformat(), s, now) is None:
+                return day.isoformat(), s
+    return None

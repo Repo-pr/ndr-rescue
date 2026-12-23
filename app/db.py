@@ -26,6 +26,43 @@ CREATE TABLE IF NOT EXISTS outbox (
 -- followed by a new one. Addresses are left out: a corrected address is allowed.
 CREATE UNIQUE INDEX IF NOT EXISTS one_live_write
     ON outbox(tenant, awb, action) WHERE status != 'rejected' AND action != 'address';
+CREATE TABLE IF NOT EXISTS conversations (
+    id         TEXT PRIMARY KEY,   -- random, so nobody can guess another chat
+    tenant     TEXT NOT NULL,      -- short hash of the TMS key
+    tms_key    TEXT NOT NULL,      -- kept so a restart can finish a write. NEVER logged or shown.
+    awb        TEXT NOT NULL,
+    ndr_id     TEXT,
+    brand      TEXT,
+    reason     TEXT,               -- the failure reason from the TMS
+    first_name TEXT,
+    city       TEXT,
+    cod_amount INTEGER,
+    lang       TEXT NOT NULL,      -- en | hinglish | hi | ta: the language we reply in
+    state      TEXT NOT NULL,      -- open | confirm | processing | done | closed | human | opted_out
+    plan       TEXT,               -- JSON: what we are about to write, waiting for YES
+    unclear    INTEGER NOT NULL DEFAULT 0,
+    reminders  INTEGER NOT NULL DEFAULT 0,
+    channel    TEXT NOT NULL DEFAULT 'eval',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    last_agent_at TEXT,
+    last_customer_at TEXT
+);
+CREATE TABLE IF NOT EXISTS messages (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id TEXT NOT NULL,
+    sender          TEXT NOT NULL, -- customer | agent | person
+    text            TEXT NOT NULL,
+    note            TEXT,          -- for agent messages: which rule fired and why
+    created_at      TEXT NOT NULL
+);
+-- STOP is forever: checked before every message, even in a new conversation.
+CREATE TABLE IF NOT EXISTS opt_outs (
+    tenant     TEXT NOT NULL,
+    awb        TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (tenant, awb)
+);
 -- For addresses: only one may be on its way at a time, so an older one can
 -- never arrive after a newer one.
 CREATE UNIQUE INDEX IF NOT EXISTS one_pending_address

@@ -1,0 +1,61 @@
+"""The two test endpoints the organisers call. Names, fields and replies
+match the problem statement exactly. Only switched on when
+ENABLE_EVAL_HOOKS=1, because anyone who can reach them can start a chat.
+
+POST /api/eval/conversations                 {"awb", "tms_api_key"}
+     -> {"conversation_id", "messages": [{"text"}]}
+POST /api/eval/conversations/{id}/messages   {"text"}
+     -> {"messages": [{"text"}]}   (after acting on it, TMS write-back included)
+"""
+import logging
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
+
+from app import agent
+from app.tms import TMSUnavailable
+
+log = logging.getLogger("ndr.eval")
+router = APIRouter()
+
+
+class Start(BaseModel):
+    awb: str
+    tms_api_key: str
+
+
+class Message(BaseModel):
+    text: str
+
+
+def _messages(texts):
+    return [{"text": t} for t in texts]
+
+
+@router.post("/api/eval/conversations")
+def start_conversation(body: Start, request: Request):
+    store, tms = request.app.state.store, request.app.state.make_tms(body.tms_api_key)
+    try:
+        ndr = tms.ndr(body.awb)
+    except TMSUnavailable:
+        raise HTTPException(503, "The TMS is not answering. Please try again shortly.")
+    if ndr is None:
+        raise HTTPException(404, "No NDR found for this AWB.")
+    shipment = tms.shipment(body.awb)                    # was STOP said somewhere else?
+    if shipment.ok and (shipment.body or {}).get("opted_out"):
+        store.run("INSERT OR IGNORE INTO opt_outs(tenant, awb, created_at) VALUES(?,?,datetime('now'))",
+                  (tms.tenant, body.awb))
+    conv_id, texts = agent.start(store, tms, ndr, channel="eval")
+    log.info("eval conversation %s started", conv_id)    # never the key, never the text
+    return {"conversation_id": conv_id, "messages": _messages(texts)}
+
+
+@router.post("/api/eval/conversations/{conversation_id}/messages")
+def send_message(conversation_id: str, body: Message, request: Request):
+    store = request.app.state.store
+    conv = agent.load(store, conversation_id)
+    if conv is None:
+        raise HTTPException(404, "No such conversation.")
+    tms = request.app.state.make_tms(conv["tms_key"])
+    texts = agent.handle(store, tms, conversation_id, body.text)
+    return {"messages": _messages(texts or [])}

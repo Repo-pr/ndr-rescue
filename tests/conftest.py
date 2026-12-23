@@ -1,4 +1,11 @@
 """Shared test setup: a fake clock, a fake TMS, a client and a fresh database."""
+import os
+
+# Before any app module reads its settings: no database file, no background job.
+os.environ.setdefault("DB_PATH", ":memory:")
+os.environ.setdefault("RUN_JOBS", "0")
+os.environ.setdefault("ENABLE_EVAL_HOOKS", "1")
+
 from datetime import datetime
 
 import pytest

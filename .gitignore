@@ -5,6 +5,9 @@ __pycache__/
 # Secrets and local data never go in the repo
 .env
 *.db
+*.db-shm
+*.db-wal
+*.sqlite*
 probe_report.json
 # The pilot pack holds customer names and phone numbers
 data/pilot/

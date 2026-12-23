@@ -43,6 +43,12 @@ class FakeTMS:
                                      "timeline": [{"event": "DELIVERY_FAILED"}], "ndr": "open"}
                       for i in range(awbs)}
         self.served = {"110016", "400012", "400021", "560038"}
+        # What GET /v1/ndr?awb= returns for each parcel (tests change these).
+        self.ndrs = {a: {"ndr_id": "N" + a, "awb": a, "brand": "Plum", "reason_code": "CUSTOMER_NOT_REACHABLE",
+                         "attempt_no": 1, "payment_mode": "COD", "cod_amount": 499,
+                         "customer": {"name": "Ravi Kumar", "phone": "0000000000", "preferred_language": None},
+                         "address": {"line1": "1 Old Road", "city": "Delhi", "pincode": "110016"},
+                         "status": "open"} for a in self.ships}
 
     # ------------------------------------------------------------ helpers
     def bookings(self, awb):
@@ -77,6 +83,10 @@ class FakeTMS:
         return self._post(path, body, headers.get("Idempotency-Key"))
 
     def _get(self, path):
+        m = re.match(r"/v1/ndr\?awb=([^&]+)$", path)
+        if m:
+            item = self.ndrs.get(m.group(1))
+            return 200, {}, {"data": [item] if item else [], "page": 1, "next_page": None}
         m = re.match(r"/v1/ndr\?status=(\w+)&page=(\d+)", path)
         if m:
             items = [{"awb": a, "ndr_id": "N" + a} for a, s in self.ships.items() if s["ndr"] == m.group(1)]

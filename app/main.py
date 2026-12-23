@@ -1,0 +1,41 @@
+"""The web app. Run it with:  uvicorn app.main:app --port 8000
+
+One worker only: the locks that stop double bookings live in this process.
+"""
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app import config, jobs
+from app.db import Store
+from app.tms import TMS
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+
+
+def create_app(store=None, make_tms=None, run_jobs=None):
+    store = store or Store(config.DB_PATH)
+    make_tms = make_tms or (lambda key: TMS(config.TMS_BASE_URL, key))
+    run_jobs = config.RUN_JOBS if run_jobs is None else run_jobs
+
+    @asynccontextmanager
+    async def lifespan(app):
+        if run_jobs:
+            jobs.start(store, make_tms)
+        yield
+
+    app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
+    app.state.store, app.state.make_tms = store, make_tms
+
+    @app.get("/health")
+    def health():
+        return {"ok": True}
+
+    if config.ENABLE_EVAL_HOOKS:
+        from app.routes.eval import router as eval_router
+        app.include_router(eval_router)
+    return app
+
+
+app = create_app()

@@ -88,3 +88,24 @@ def test_429s_always_wait_and_do_not_use_up_the_retries(fake, clock):
     before = clock.now()
     assert tms.shipment("AWB0001").ok
     assert clock.now() - before >= 7 * 8
+
+
+def test_customer_write_still_tries_when_our_own_count_is_full(fake, clock):
+    """Our count says wait 60 s, the TMS says fine: the customer's write goes now."""
+    from tests.conftest import make_client
+    tms = make_client(fake, clock)
+    for _ in range(29):
+        tms.limiter.wait()                  # fill our own count
+    reply = tms.write("AWB0001", "reattempt", {"date": "2026-12-24", "slot": "evening"},
+                      idem_key="k-full", deadline=clock.now() + 25)
+    assert reply.ok and fake.bookings("AWB0001") == 1
+
+
+def test_polling_waits_for_our_own_count(fake, clock):
+    from tests.conftest import make_client
+    tms = make_client(fake, clock)
+    for _ in range(29):
+        tms.limiter.wait()
+    start = clock.now()
+    tms.shipment("AWB0001")                 # no deadline: waits for a free call
+    assert clock.now() - start >= 59

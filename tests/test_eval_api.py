@@ -1,0 +1,125 @@
+"""The two /api/eval endpoints, called over real HTTP like the organisers will."""
+import json
+import socket
+import threading
+import time
+import urllib.error
+import urllib.request
+
+import pytest
+import uvicorn
+
+from app import config
+from app.db import Store
+from app.main import create_app
+from tests.conftest import make_client
+from tests.fake_tms import FakeClock, FakeTMS
+
+
+class Server:
+    """Start the real app with uvicorn on a free port, in a thread."""
+
+    def __init__(self, app):
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        self.port = sock.getsockname()[1]
+        sock.close()
+        self.server = uvicorn.Server(uvicorn.Config(app, port=self.port, log_level="warning"))
+        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.thread.start()
+        while not self.server.started:
+            time.sleep(0.01)
+
+    def post(self, path, body):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return resp.status, json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"null")
+
+    def stop(self):
+        self.server.should_exit = True
+        self.thread.join(5)
+
+
+@pytest.fixture
+def api(monkeypatch):
+    monkeypatch.setattr(config, "ENABLE_EVAL_HOOKS", True)
+    clock = FakeClock()
+    fake = FakeTMS(clock, key="tms_tester")
+    app = create_app(store=Store(":memory:"), make_tms=lambda key: make_client(_keyed(fake, key), clock),
+                     run_jobs=False)
+    server = Server(app)
+    yield server, fake
+    server.stop()
+
+
+def _keyed(fake, key):
+    """The fake only accepts its own key, like the real TMS."""
+    return fake if key == fake.key else _WrongKey()
+
+
+class _WrongKey:
+    key = "wrong"
+
+    def __call__(self, *args):
+        return 401, {}, {"error": {"code": "UNAUTHORIZED"}}
+
+
+def test_start_returns_id_and_first_message(api):
+    server, fake = api
+    status, body = server.post("/api/eval/conversations", {"awb": "AWB0001", "tms_api_key": "tms_tester"})
+    assert status == 200
+    assert set(body) == {"conversation_id", "messages"}
+    assert body["messages"] and set(body["messages"][0]) == {"text"}
+
+
+def test_message_reply_comes_after_the_write(api):
+    server, fake = api
+    _, body = server.post("/api/eval/conversations", {"awb": "AWB0001", "tms_api_key": "tms_tester"})
+    cid = body["conversation_id"]
+    status, reply = server.post(f"/api/eval/conversations/{cid}/messages", {"text": "tomorrow evening"})
+    assert status == 200 and set(reply) == {"messages"}
+    server.post(f"/api/eval/conversations/{cid}/messages", {"text": "yes"})
+    assert fake.bookings("AWB0001") == 1             # already written when the reply came back
+
+
+def test_unknown_parcel_is_404(api):
+    server, _ = api
+    status, _ = server.post("/api/eval/conversations", {"awb": "NOPE", "tms_api_key": "tms_tester"})
+    assert status == 404
+
+
+def test_tms_down_is_503(api):
+    server, fake = api
+    fake.down = True
+    status, _ = server.post("/api/eval/conversations", {"awb": "AWB0001", "tms_api_key": "tms_tester"})
+    assert status == 503
+
+
+def test_unknown_conversation_is_404(api):
+    server, _ = api
+    status, _ = server.post("/api/eval/conversations/nope/messages", {"text": "hi"})
+    assert status == 404
+
+
+def test_missing_field_is_rejected(api):
+    server, _ = api
+    status, _ = server.post("/api/eval/conversations", {"awb": "AWB0001"})
+    assert status == 422
+
+
+def test_endpoints_are_off_without_the_flag(monkeypatch):
+    monkeypatch.setattr(config, "ENABLE_EVAL_HOOKS", False)
+    app = create_app(store=Store(":memory:"), run_jobs=False)
+    paths = {route.path for route in app.routes}
+    assert "/api/eval/conversations" not in paths
+
+
+def test_opted_out_in_the_tms_means_silence_from_the_start(api):
+    server, fake = api
+    fake.ships["AWB0002"]["opted_out"] = True
+    _, body = server.post("/api/eval/conversations", {"awb": "AWB0002", "tms_api_key": "tms_tester"})
+    assert body["messages"] == []

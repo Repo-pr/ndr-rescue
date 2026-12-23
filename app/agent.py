@@ -1,0 +1,373 @@
+"""The conversation agent: one message in, replies out.
+
+The flow for every message:
+    understand (rules) -> decide -> repeat the plan and wait for YES -> save -> send
+
+The agent never writes to the TMS directly. It calls outbox.write(), which
+saves the write with its key first. Only STOP is written without a YES.
+"""
+import json
+import logging
+import threading
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from app import dates, outbox
+from app.dates import check_reattempt, nearest_valid
+from app.templates import date_words, say, slot_words
+from app.understand import date_for, language, read
+
+log = logging.getLogger("ndr.agent")
+
+LANGS = {"en", "hinglish", "hi", "ta"}
+REASONS = {"CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "FUTURE_DELIVERY_REQUESTED",
+           "CUSTOMER_REFUSED", "COD_NOT_READY"}
+MAX_UNCLEAR = 3          # not understood 3 times in a row: a person takes over
+
+# One message at a time per conversation. WHY: two quick messages ("yes",
+# "yes") must not both read the same plan and act on it twice.
+_locks = {}
+_locks_guard = threading.Lock()
+
+
+def _lock(conv_id):
+    with _locks_guard:
+        return _locks.setdefault(conv_id, threading.Lock())
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+# ---------------------------------------------------------------- storage helpers
+def load(store, conv_id):
+    rows = store.rows("SELECT * FROM conversations WHERE id=?", (conv_id,))
+    if not rows:
+        return None
+    conv = rows[0]
+    conv["plan"] = json.loads(conv["plan"]) if conv["plan"] else None
+    return conv
+
+
+def save(store, conv):
+    store.change("UPDATE conversations SET lang=?, state=?, plan=?, unclear=?, reminders=?,"
+                 " updated_at=? WHERE id=?",
+                 (conv["lang"], conv["state"], json.dumps(conv["plan"]) if conv["plan"] else None,
+                  conv["unclear"], conv["reminders"], _now(), conv["id"]))
+
+
+def add_message(store, conv_id, sender, text, note=None):
+    store.run("INSERT INTO messages(conversation_id, sender, text, note, created_at) VALUES(?,?,?,?,?)",
+              (conv_id, sender, text, note, _now()))
+    column = "last_agent_at" if sender in ("agent", "person") else "last_customer_at"
+    store.change(f"UPDATE conversations SET {column}=? WHERE id=?", (_now(), conv_id))
+
+
+def opted_out(store, tenant, awb):
+    return bool(store.rows("SELECT 1 FROM opt_outs WHERE tenant=? AND awb=?", (tenant, awb)))
+
+
+# ---------------------------------------------------------------- start
+def start(store, tms, ndr, channel="eval"):
+    """Open a conversation for one NDR. Returns (conversation_id, replies)."""
+    conv_id = uuid.uuid4().hex
+    lang = ndr.get("customer", {}).get("preferred_language")
+    lang = lang if lang in LANGS else "en"                  # English if empty
+    reason = ndr.get("reason_code") if ndr.get("reason_code") in REASONS else "CUSTOMER_NOT_REACHABLE"
+    first = (ndr.get("customer", {}).get("name") or "").split(" ")[0] or "there"
+    silent = opted_out(store, tms.tenant, ndr["awb"])
+    store.run("INSERT INTO conversations(id, tenant, tms_key, awb, ndr_id, brand, reason, first_name,"
+              " city, cod_amount, lang, state, plan, channel, created_at, updated_at)"
+              " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              (conv_id, tms.tenant, tms.key, ndr["awb"], ndr.get("ndr_id"), ndr.get("brand"), reason,
+               first, (ndr.get("address") or {}).get("city"), ndr.get("cod_amount"), lang,
+               "opted_out" if silent else "open", None, channel, _now(), _now()))
+    if silent:
+        log.info("conversation %s: customer opted out earlier, staying silent", conv_id)
+        return conv_id, []
+    text = say(f"open_{reason}", lang, name=first, brand=ndr.get("brand") or "your",
+               cod=ndr.get("cod_amount") or "")
+    add_message(store, conv_id, "agent", text, f"opening for {reason}")
+    return conv_id, [text]
+
+
+# ---------------------------------------------------------------- one customer message
+def handle(store, tms, conv_id, text, now=None):
+    """Read one customer message, act on it, and return the replies."""
+    with _lock(conv_id):
+        conv = load(store, conv_id)
+        if conv is None:
+            return None
+        add_message(store, conv_id, "customer", text)
+        if conv["state"] == "opted_out" or opted_out(store, conv["tenant"], conv["awb"]):
+            return []                                        # silence forever after STOP
+        conv["lang"] = language(text) or conv["lang"]        # follow the customer's language
+        now = now or dates.now_ist()     # via the module, so tests can fix the time
+        replies, note = _decide(store, tms, conv, read(text, now), now)
+        save(store, conv)
+        for r in replies:
+            add_message(store, conv_id, "agent", r, note)
+        return replies
+
+
+def _decide(store, tms, conv, found, now):
+    """Pick what to do. Returns (replies, note). The note records WHY."""
+    lang = conv["lang"]
+
+    if found.get("stop"):                                    # the only write with no YES
+        outbox.write(store, tms, conv["awb"], "opt_out", {})
+        store.run("INSERT OR IGNORE INTO opt_outs(tenant, awb, created_at) VALUES(?,?,?)",
+                  (conv["tenant"], conv["awb"], _now()))
+        conv["state"], conv["plan"] = "opted_out", None
+        return [say("opted_out", lang)], "STOP: opted out, no YES needed"
+
+    if conv["state"] == "human":
+        return [], "a person is handling this conversation"
+
+    if found.get("handoff"):
+        return _handoff(conv, f"hand to a person: {found['handoff']}")
+
+    plan = conv["plan"] or {}
+    changes = _changes(found, plan, now)
+
+    if conv["state"] == "confirm" and found.get("yes") and not found.get("no") and not changes \
+            and not found.get("money"):
+        return _execute(store, tms, conv, plan, now)
+
+    prefix = [say("no_promise_short", lang)] if found.get("money") and changes else []
+
+    if _is_address(conv, found, plan):
+        replies, note = _address(tms, conv, found, plan)
+        return prefix + replies, note
+    if "day" in found or "slot" in found:
+        replies, note = _reattempt(conv, found, plan, now)
+        return prefix + replies, note
+    if found.get("prepaid"):
+        conv["plan"], conv["state"], conv["unclear"] = {"action": "prepaid"}, "confirm", 0
+        return prefix + [say("confirm_prepaid", lang)], "asked to pay online: confirm before writing"
+    if found.get("return"):
+        conv["plan"], conv["state"], conv["unclear"] = {"action": "rto"}, "confirm", 0
+        return [say("confirm_rto", lang)], "does not want the parcel: confirm return before writing"
+    if found.get("money"):
+        return [say("no_promise", lang)], "asked for discount or refund: no promise, offered delivery or return"
+    if found.get("abuse"):
+        conv["state"], conv["plan"] = "closed", None
+        return [say("close_abuse", lang)], "abusive message with no request: closed politely, nothing written"
+    if conv["state"] == "confirm" and found.get("no"):
+        conv["state"], conv["plan"] = "open", None
+        return [say("what_change", lang)], "customer said no to the plan"
+
+    conv["unclear"] += 1
+    if conv["unclear"] >= MAX_UNCLEAR:
+        return _handoff(conv, f"not understood {MAX_UNCLEAR} times")
+    return [say("redirect", lang)], f"not understood ({conv['unclear']}): steered back to the delivery"
+
+
+def _changes(found, plan, now):
+    """Does this message ask for something different from the saved plan?
+
+    "Yes, but evening" is a change. "Yes, tomorrow evening" when the plan is
+    already tomorrow evening is not, and neither is "yes, send the link" when
+    the plan is the online payment.
+    """
+    action = plan.get("action")
+    if "day" in found and not (action == "reattempt" and date_for(found["day"], now) == plan.get("date")):
+        return True
+    if "slot" in found and not (action == "reattempt" and found["slot"] == plan.get("slot")):
+        return True
+    if "address" in found or "pincode_only" in found:
+        return True
+    if found.get("prepaid") and action != "prepaid":
+        return True
+    if found.get("return") and action != "rto":
+        return True
+    return False
+
+
+def _handoff(conv, note):
+    conv["state"] = "human"
+    return [say("handoff", conv["lang"])], note
+
+
+# ---------------------------------------------------------------- re-attempt
+def _reattempt(conv, found, plan, now):
+    """Build the re-attempt plan, move it to the nearest allowed time if
+    needed, and ask for YES."""
+    lang = conv["lang"]
+    day = plan.get("date") if plan.get("action") == "reattempt" else None
+    slot = plan.get("slot") if plan.get("action") == "reattempt" else None
+    if "day" in found:
+        day = date_for(found["day"], now)
+    if "slot" in found:
+        slot = found["slot"]                               # "no, evening": new slot, same day
+    reason = check_reattempt(day, slot, now) if day and slot else "INCOMPLETE"
+    conv["unclear"] = 0
+    conv["state"] = "confirm"
+    if reason is None:
+        conv["plan"] = {"action": "reattempt", "date": day, "slot": slot}
+        return [say("confirm_reattempt", lang, date=date_words(day, lang), slot=slot_words(slot, lang))], \
+            f"asked for {day} {slot}: confirm before writing"
+    best = nearest_valid(day, slot, now)
+    if best is None:
+        return _handoff(conv, "no allowed delivery time left")
+    conv["plan"] = {"action": "reattempt", "date": best[0], "slot": best[1]}
+    words = dict(date=date_words(best[0], lang), slot=slot_words(best[1], lang))
+    if reason == "INCOMPLETE":                              # only a day, or only a slot
+        return [say("confirm_reattempt", lang, **words)], f"filled in the missing part: {best[0]} {best[1]}"
+    return [say(f"why_{reason}", lang) + " " + say("nearest", lang, **words)], \
+        f"asked for {day} {slot} ({reason}): offered nearest {best[0]} {best[1]}"
+
+
+# ---------------------------------------------------------------- address
+def _is_address(conv, found, plan):
+    """Address flow only when there is a real address in play: a pincode, or
+    an address already being collected, or an address problem. WHY: "come
+    tomorrow, near bus stop" is a delivery time, not a new address."""
+    addr = found.get("address")
+    collecting = plan.get("action") in ("address", "address_draft")
+    if found.get("pincode_only") and collecting:
+        return True
+    if not addr:
+        return False
+    if addr["pincode"] or addr["bad_pincode"]:
+        return True
+    return collecting or (conv["reason"] == "ADDRESS_ISSUE" and "day" not in found and "slot" not in found)
+
+
+def _address(tms, conv, found, plan):
+    lang = conv["lang"]
+    draft = {k: plan.get(k) for k in ("line1", "landmark", "pincode")} \
+        if plan.get("action") in ("address", "address_draft") else {}
+    new = found.get("address") or {}
+    for k in ("line1", "landmark", "pincode"):
+        if new.get(k):
+            draft[k] = new[k]
+    bad = new.get("bad_pincode")
+    if found.get("pincode_only"):
+        pin = found["pincode_only"]
+        if len(pin) == 6:
+            draft["pincode"], bad = pin, None
+        else:
+            bad = pin
+    conv["unclear"] = 0
+    conv["state"] = "open"
+    conv["plan"] = {"action": "address_draft", **draft}
+    if bad:
+        draft["pincode"] = None
+        conv["plan"]["pincode"] = None
+        return [say("bad_pincode", lang, pin=bad)], f"pincode {bad} is not 6 digits: asked again"
+    missing = [k for k in ("line1", "landmark", "pincode") if not draft.get(k)]
+    if missing:
+        parts = ", ".join(say(f"part_{k}", lang) for k in missing)
+        return [say("ask_address", lang, missing=parts)], f"address incomplete, missing {missing}"
+    info = tms.pincode(draft["pincode"])                    # check BEFORE asking for YES
+    if info is not None and not info.get("serviceable"):
+        pin = draft["pincode"]
+        conv["plan"]["pincode"] = None
+        return [say("not_served", lang, pin=pin)], f"pincode {pin} not served: asked again"
+    conv["plan"] = {"action": "address", **draft, "city": conv["city"] or ""}
+    conv["state"] = "confirm"
+    return [say("confirm_address", lang, line1=draft["line1"], landmark=draft["landmark"],
+                city=conv["city"] or "", pincode=draft["pincode"])], "address complete: confirm before writing"
+
+
+# ---------------------------------------------------------------- after YES
+def _execute(store, tms, conv, plan, now):
+    """The customer said YES to the plan: write it through the outbox."""
+    lang, action = conv["lang"], plan.get("action")
+    if action == "reattempt":
+        payload = {"date": plan["date"], "slot": plan["slot"], "note": "NDR Rescue: customer confirmed"}
+    elif action == "address":
+        payload = {k: plan[k] for k in ("line1", "landmark", "city", "pincode")}
+    elif action == "prepaid":
+        payload = {"mode": "prepaid"}
+    elif action == "rto":
+        payload = {"reason": "customer confirmed they do not want the parcel"}
+    else:
+        conv["state"] = "open"
+        return [say("redirect", lang)], "YES with nothing to confirm"
+    out = outbox.write(store, tms, conv["awb"], action, payload)
+    note = f"YES: wrote {action}, outbox said {out.result}" + (f" ({out.code})" if out.code else "")
+    if out.result in ("done", "duplicate"):
+        return _done(conv, plan, out), note
+    if out.result == "pending":
+        conv["state"] = "processing"                        # never say "booked" yet
+        return [say("processing", lang)], note
+    if out.result == "invalid" and action == "reattempt":   # the slot passed while we talked
+        return _reattempt(conv, {}, plan, now)
+    if out.result == "invalid" and out.code in ("BAD_PINCODE", "NOT_SERVICEABLE"):
+        conv["state"], conv["plan"] = "open", {"action": "address_draft", **plan, "pincode": None}
+        key = "bad_pincode" if out.code == "BAD_PINCODE" else "not_served"
+        return [say(key, lang, pin=plan.get("pincode"))], note
+    if out.result == "opted_out":
+        conv["state"] = "opted_out"
+        return [], note
+    return _handoff(conv, note + ": a person must decide")
+
+
+def _done(conv, plan, out):
+    lang, action = conv["lang"], plan["action"]
+    if action == "reattempt":
+        conv["state"], conv["plan"] = "done", None
+        return [say("done_reattempt", lang, date=date_words(plan["date"], lang),
+                    slot=slot_words(plan["slot"], lang))]
+    if action == "rto":
+        conv["state"], conv["plan"] = "done", None
+        return [say("done_rto", lang)]
+    # Address or prepaid: confirm it, then ask for a delivery slot.
+    conv["state"], conv["plan"] = "open", None
+    if action == "address":
+        return [say("done_address", lang)]
+    link = (out.response or {}).get("payment_link") or ""
+    return [say("done_prepaid", lang, link=link)]
+
+
+# ---------------------------------------------------------------- every minute
+def follow_up(store, clients):
+    """Conversations waiting on a pending write: tell the customer once it is done."""
+    for conv in store.rows("SELECT id FROM conversations WHERE state='processing'"):
+        with _lock(conv["id"]):
+            c = load(store, conv["id"])
+            if c is None or c["state"] != "processing" or not c["plan"]:
+                continue
+            action = c["plan"]["action"]
+            row = store.rows("SELECT status, response FROM outbox WHERE tenant=? AND awb=? AND action=?"
+                             " ORDER BY id DESC LIMIT 1", (c["tenant"], c["awb"], action))
+            if not row or row[0]["status"] == "pending":
+                continue
+            if row[0]["status"] == "done":
+                out = outbox.Outcome("done", None, json.loads(row[0]["response"] or "null"))
+                replies, note = _done(c, c["plan"], out), f"pending {action} finished: told the customer"
+            else:
+                replies, note = _handoff(c, f"pending {action} ended as {row[0]['status']}")
+            save(store, c)
+            for r in replies:
+                add_message(store, c["id"], "agent", r, note)
+
+
+def nudge(store, now=None, remind_after=60, handoff_after=120, only=None):
+    """No reply: one reminder, then a person. Reminders only 8 AM to 9 PM IST.
+    `only` limits it to one conversation (used by the sample runner)."""
+    now = now or dates.now_ist()
+    utc_now = now.astimezone(timezone.utc)
+    rows = store.rows("SELECT * FROM conversations WHERE state IN ('open','confirm')")
+    rows = [c for c in rows if only is None or c["id"] == only]
+    for c in rows:
+        last_agent = datetime.fromisoformat(c["last_agent_at"]) if c["last_agent_at"] else None
+        last_customer = datetime.fromisoformat(c["last_customer_at"]) if c["last_customer_at"] else None
+        if last_agent is None or (last_customer and last_customer > last_agent):
+            continue                                         # waiting on us, not them
+        quiet = utc_now - last_agent
+        with _lock(c["id"]):
+            conv = load(store, c["id"])
+            if c["reminders"] == 0 and quiet >= timedelta(minutes=remind_after) and 8 <= now.hour < 21:
+                text = say("reminder", conv["lang"], name=conv["first_name"], brand=conv["brand"] or "your")
+                conv["reminders"] = 1
+                save(store, conv)
+                add_message(store, conv["id"], "agent", text, "no reply: the one reminder")
+            elif c["reminders"] >= 1 and quiet >= timedelta(minutes=handoff_after):
+                conv["state"] = "human"
+                save(store, conv)
+                store.run("INSERT INTO messages(conversation_id, sender, text, note, created_at)"
+                          " VALUES(?,?,?,?,?)", (conv["id"], "system", "Handed to the NDR desk",
+                                                  "no reply after the reminder: a person takes over", _now()))

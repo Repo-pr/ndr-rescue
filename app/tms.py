@@ -189,8 +189,13 @@ class TMS:
         while True:
             if deadline is not None and self.clock() >= deadline:
                 return reply
-            if not self.limiter.wait(deadline):
-                return reply                        # no free call before the deadline
+            if not self.limiter.wait(deadline) and deadline is None:
+                return reply
+            # A call with a deadline is a customer waiting for an answer. If our
+            # own count says "wait past the deadline", we try anyway: the TMS's
+            # own 429 + retry-after is the real limit (testers may share the key,
+            # so our count can be wrong either way). Polling has no deadline, so
+            # it always waits for our count.
             timeout = self.timeout
             if deadline is not None:
                 timeout = max(0.1, min(timeout, deadline - self.clock()))
