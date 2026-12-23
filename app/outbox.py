@@ -15,6 +15,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
+from app import timeline
 from app.dates import check_reattempt
 from app.tms import RETRYABLE, clean_pincode
 
@@ -133,6 +134,8 @@ def write(store, tms, awb, action, payload):
                 "INSERT INTO outbox(tenant, awb, action, payload, idem_key, status, attempts,"
                 " created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
                 (tms.tenant, awb, action, body, row["idem_key"], "pending", 0, _now(), _now()))
+            timeline.add(store, tms.tenant, awb, "write_saved", action=action, key=row["idem_key"],
+                         why="saved with its key before sending")
         else:
             row = choice
 
@@ -157,7 +160,10 @@ def _send(store, tms, row, deadline=None):
             status, code = "pending", "TMS_UNAVAILABLE"      # flush() tries again later
     else:
         status, code = "rejected", reply.error_code or str(reply.status)
-    return _finish(store, row, status, code, _keep(reply.body))
+    outcome = _finish(store, row, status, code, _keep(reply.body))
+    timeline.add(store, row["tenant"], row["awb"], "write_sent", action=row["action"], key=row["idem_key"],
+                 tries=reply.tries, result=outcome.result, code=outcome.code)
+    return outcome
 
 
 def _finish(store, row, status, code, kept=None):
@@ -236,7 +242,11 @@ def _settle_late(store, tms, row):
     """
     applied = _applied(tms, row, tms.clock() + WRITE_BUDGET)
     if applied is True:
+        timeline.add(store, row["tenant"], row["awb"], "write_result", action=row["action"], code="CONFIRMED_FROM_SHIPMENT",
+                     why="slot passed before sending, but the shipment shows it booked")
         return _finish(store, row, "done", "CONFIRMED_FROM_SHIPMENT")
     if applied is False:
+        timeline.add(store, row["tenant"], row["awb"], "write_result", action=row["action"], code="SLOT_PASSED_BEFORE_SEND",
+                     why="slot passed before sending and nothing was booked: a person must pick a new one")
         return _finish(store, row, "needs_human", "SLOT_PASSED_BEFORE_SEND")
     return Outcome("pending", "TMS_UNAVAILABLE")        # cannot tell yet: try next minute

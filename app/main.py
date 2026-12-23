@@ -32,6 +32,8 @@ def create_app(store=None, make_tms=None, run_jobs=None):
     def health():
         return {"ok": True}
 
+    from app.routes.webhook import router as webhook_router
+    app.include_router(webhook_router)
     if config.ENABLE_EVAL_HOOKS:
         from app.routes.eval import router as eval_router
         app.include_router(eval_router)

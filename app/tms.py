@@ -45,6 +45,7 @@ class Reply:
     status: int | None          # None means no reply at all (timeout, lost or cut-off reply)
     body: dict | None
     headers: dict = field(default_factory=dict)
+    tries: list = field(default_factory=list)   # status of every try, None = no reply
 
     @property
     def ok(self):
@@ -185,6 +186,7 @@ class TMS:
         if idem_key:
             headers["Idempotency-Key"] = idem_key
         reply = Reply(None, None)
+        tries = reply.tries
         failures, waits = 0, 0
         while True:
             if deadline is not None and self.clock() >= deadline:
@@ -201,7 +203,8 @@ class TMS:
                 timeout = max(0.1, min(timeout, deadline - self.clock()))
             status, hdrs, parsed = self.transport(method, self.base_url + path, headers,
                                                   body, timeout)
-            reply = Reply(status, parsed, hdrs)
+            tries.append(status)
+            reply = Reply(status, parsed, hdrs, tries)
             if status == 429:
                 # ALWAYS obey retry-after, even if our own count says we have
                 # calls left: their tests may share this key, so our count can

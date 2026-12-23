@@ -63,6 +63,38 @@ CREATE TABLE IF NOT EXISTS opt_outs (
     created_at TEXT NOT NULL,
     PRIMARY KEY (tenant, awb)
 );
+-- Every NDR we have seen, from polling or the webhook. One row per NDR, so
+-- seeing it twice (pages shift, the webhook repeats) never starts two chats.
+-- No phone number or address is kept here: the TMS has those.
+CREATE TABLE IF NOT EXISTS ndrs (
+    tenant          TEXT NOT NULL,
+    ndr_id          TEXT NOT NULL,
+    awb             TEXT NOT NULL,
+    brand           TEXT,
+    reason          TEXT,
+    cod_amount      INTEGER,
+    payment_mode    TEXT,
+    city            TEXT,
+    lang            TEXT,
+    attempt_no      INTEGER,
+    attempted_at    TEXT,
+    status          TEXT NOT NULL DEFAULT 'open',
+    source          TEXT NOT NULL,              -- poll | webhook | eval
+    conversation_id TEXT,                       -- set once, when we contact the customer
+    first_seen      TEXT NOT NULL,
+    last_seen       TEXT NOT NULL,
+    PRIMARY KEY (tenant, ndr_id)
+);
+-- The shipment timeline: everything we did and why, besides chat messages.
+CREATE TABLE IF NOT EXISTS events (
+    id      INTEGER PRIMARY KEY,
+    tenant  TEXT NOT NULL,
+    awb     TEXT NOT NULL,
+    at      TEXT NOT NULL,
+    kind    TEXT NOT NULL,          -- ndr_found, write_saved, write_sent, write_result ...
+    detail  TEXT                    -- JSON, never a phone number or address
+);
+CREATE INDEX IF NOT EXISTS events_by_awb ON events(tenant, awb, at);
 -- For addresses: only one may be on its way at a time, so an older one can
 -- never arrive after a newer one.
 CREATE UNIQUE INDEX IF NOT EXISTS one_pending_address

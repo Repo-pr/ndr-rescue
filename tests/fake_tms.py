@@ -51,6 +51,14 @@ class FakeTMS:
                          "status": "open"} for a in self.ships}
 
     # ------------------------------------------------------------ helpers
+    def add_ndr(self, awb):
+        """A brand-new NDR, added at the END of the list like the real TMS."""
+        self.ships[awb] = {"awb": awb, "status": "NDR", "next_attempt": None, "opted_out": False,
+                           "payment_mode": "COD", "address": {"line1": "2 New Road", "city": "Delhi",
+                                                              "pincode": "110016"},
+                           "timeline": [{"event": "DELIVERY_FAILED"}], "ndr": "open"}
+        self.ndrs[awb] = dict(next(iter(self.ndrs.values())), ndr_id="N" + awb, awb=awb)
+
     def bookings(self, awb):
         """How many times this shipment was booked for a re-attempt."""
         return sum(1 for e in self.ships[awb]["timeline"] if e["event"] == "REATTEMPT_SCHEDULED")
@@ -89,7 +97,7 @@ class FakeTMS:
             return 200, {}, {"data": [item] if item else [], "page": 1, "next_page": None}
         m = re.match(r"/v1/ndr\?status=(\w+)&page=(\d+)", path)
         if m:
-            items = [{"awb": a, "ndr_id": "N" + a} for a, s in self.ships.items() if s["ndr"] == m.group(1)]
+            items = [dict(self.ndrs[a], status=s["ndr"]) for a, s in self.ships.items() if s["ndr"] == m.group(1)]
             page = int(m.group(2))
             chunk = items[(page - 1) * self.page_size: page * self.page_size]
             more = page * self.page_size < len(items)

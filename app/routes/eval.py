@@ -12,7 +12,7 @@ import logging
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from app import agent
+from app import agent, intake
 from app.tms import TMSUnavailable
 
 log = logging.getLogger("ndr.eval")
@@ -45,7 +45,10 @@ def start_conversation(body: Start, request: Request):
     if shipment.ok and (shipment.body or {}).get("opted_out"):
         store.run("INSERT OR IGNORE INTO opt_outs(tenant, awb, created_at) VALUES(?,?,datetime('now'))",
                   (tms.tenant, body.awb))
+    intake.record(store, tms.tenant, ndr, "eval")      # so it shows in the console and timeline
     conv_id, texts = agent.start(store, tms, ndr, channel="eval")
+    store.change("UPDATE ndrs SET conversation_id=? WHERE tenant=? AND ndr_id=?",
+                 (conv_id, tms.tenant, ndr.get("ndr_id")))
     log.info("eval conversation %s started", conv_id)    # never the key, never the text
     return {"conversation_id": conv_id, "messages": _messages(texts)}
 

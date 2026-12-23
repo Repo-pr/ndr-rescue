@@ -12,3 +12,10 @@ ENABLE_EVAL_HOOKS = os.environ.get("ENABLE_EVAL_HOOKS", "0") == "1"
 RUN_JOBS = os.environ.get("RUN_JOBS", "1") == "1"         # tests switch the background job off
 REMIND_AFTER_MIN = int(os.environ.get("REMIND_AFTER_MIN", "60"))    # question for Ritu
 HANDOFF_AFTER_MIN = int(os.environ.get("HANDOFF_AFTER_MIN", "120"))
+
+# Intake: how often to walk the open-NDR list, and how many new customers to
+# contact per minute (most rupees at risk first).
+POLL_EVERY_MIN = int(os.environ.get("POLL_EVERY_MIN", "5"))
+CONTACT_PER_RUN = int(os.environ.get("CONTACT_PER_RUN", "20"))
+# The webhook URL ends with this secret, so strangers can't call it.
+WEBHOOK_TOKEN = os.environ.get("WEBHOOK_TOKEN", "")

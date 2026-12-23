@@ -1,6 +1,6 @@
 # Sample conversations: 300/300 correct
 
-Run 24 Dec 2026 02:30 IST against the real TMS sandbox, through the real /api/eval endpoints, in 67 s.
+Run 24 Dec 2026 02:44 IST against the real TMS sandbox, through the real /api/eval endpoints, in 69 s.
 The 300 samples hold only about 130 different conversations, so this score proves less than it looks. Our own harder chats are in tests/test_agent.py and tests/test_understand.py.
 
 | Group | Correct |

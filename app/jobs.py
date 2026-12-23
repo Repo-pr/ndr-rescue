@@ -3,12 +3,14 @@
 1. flush(): finish pending TMS writes, for our key AND every tester's saved key.
 2. follow_up(): tell customers when a pending write has finished.
 3. nudge(): one reminder for customers who went quiet, then a person.
+4. intake: walk the open-NDR list every POLL_EVERY_MIN minutes, and contact
+   up to CONTACT_PER_RUN new customers a minute (our own TMS key only).
 """
 import logging
 import threading
 import time
 
-from app import agent, config, outbox
+from app import agent, config, intake, outbox
 
 log = logging.getLogger("ndr.jobs")
 
@@ -24,7 +26,19 @@ def keys_with_pending(store):
     return keys
 
 
-def run_once(store, make_tms):
+def run_intake(store, make_tms, minute):
+    if not config.TMS_API_KEY:
+        return
+    tms = make_tms(config.TMS_API_KEY)
+    try:
+        if minute % max(1, config.POLL_EVERY_MIN) == 0:
+            intake.poll(store, tms)
+        intake.contact_next(store, tms, config.CONTACT_PER_RUN)
+    except Exception:
+        log.exception("intake failed; next run tries again")
+
+
+def run_once(store, make_tms, minute=0):
     for key in keys_with_pending(store):
         try:
             results = outbox.flush(store, make_tms(key))
@@ -37,13 +51,16 @@ def run_once(store, make_tms):
         agent.nudge(store, remind_after=config.REMIND_AFTER_MIN, handoff_after=config.HANDOFF_AFTER_MIN)
     except Exception:
         log.exception("follow-up or reminder job failed")
+    run_intake(store, make_tms, minute)
 
 
 def start(store, make_tms, every=60):
     """Run once now (finishes writes left by a crash), then every minute."""
     def loop():
+        minute = 0
         while True:
-            run_once(store, make_tms)
+            run_once(store, make_tms, minute)
+            minute += 1
             time.sleep(every)
     thread = threading.Thread(target=loop, name="ndr-jobs", daemon=True)
     thread.start()

@@ -113,9 +113,12 @@ def test_missing_field_is_rejected(api):
 
 def test_endpoints_are_off_without_the_flag(monkeypatch):
     monkeypatch.setattr(config, "ENABLE_EVAL_HOOKS", False)
-    app = create_app(store=Store(":memory:"), run_jobs=False)
-    paths = {route.path for route in app.routes}
-    assert "/api/eval/conversations" not in paths
+    server = Server(create_app(store=Store(":memory:"), run_jobs=False))
+    try:
+        status, _ = server.post("/api/eval/conversations", {"awb": "AWB0001", "tms_api_key": "x"})
+        assert status == 404
+    finally:
+        server.stop()
 
 
 def test_opted_out_in_the_tms_means_silence_from_the_start(api):
