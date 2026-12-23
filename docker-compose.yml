@@ -1,0 +1,30 @@
+# Two containers: the app, and Caddy in front of it for HTTPS.
+services:
+  app:
+    build: .
+    env_file: .env              # secrets live only on the server, never in git
+    environment:
+      DB_PATH: /data/ndr.db
+    volumes:
+      - ./data:/data            # the database is on the server's disk, so it survives restarts
+    restart: unless-stopped     # comes back by itself after a crash or a reboot
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2
+    env_file: .env              # for DOMAIN
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data        # HTTPS certificates, kept across restarts
+      - caddy_config:/config
+    restart: unless-stopped
+    depends_on:
+      - app
+
+volumes:
+  caddy_data:
+  caddy_config:
