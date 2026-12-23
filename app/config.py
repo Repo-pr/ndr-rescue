@@ -19,3 +19,8 @@ POLL_EVERY_MIN = int(os.environ.get("POLL_EVERY_MIN", "5"))
 CONTACT_PER_RUN = int(os.environ.get("CONTACT_PER_RUN", "20"))
 # The webhook URL ends with this secret, so strangers can't call it.
 WEBHOOK_TOKEN = os.environ.get("WEBHOOK_TOKEN", "")
+
+# Ops console login. If ADMIN_PASSWORD is empty, nobody can log in.
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+# Signs the login cookie. Empty means a new random one each start (everyone logs in again).
+SESSION_SECRET = os.environ.get("SESSION_SECRET", "")

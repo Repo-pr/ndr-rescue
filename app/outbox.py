@@ -120,8 +120,8 @@ def write(store, tms, awb, action, payload):
     # 2. Under the lock: read the saved rows AGAIN (they may have changed
     #    while we checked), decide, and save. No network call in here.
     with _decide:
-        rows = store.rows("SELECT * FROM outbox WHERE tenant=? AND awb=? AND status!='rejected'"
-                          " ORDER BY id", (tms.tenant, awb))
+        rows = store.rows("SELECT * FROM outbox WHERE tenant=? AND awb=? AND status NOT IN"
+                          " ('rejected','superseded') ORDER BY id", (tms.tenant, awb))
         choice = _choose(rows, action, body)
         if isinstance(choice, Outcome):
             return choice
@@ -250,3 +250,36 @@ def _settle_late(store, tms, row):
                      why="slot passed before sending and nothing was booked: a person must pick a new one")
         return _finish(store, row, "needs_human", "SLOT_PASSED_BEFORE_SEND")
     return Outcome("pending", "TMS_UNAVAILABLE")        # cannot tell yet: try next minute
+
+
+def correct(store, tms, awb, date, slot, reason, by):
+    """A person fixes a wrong reschedule. The old booking row is marked
+    'superseded' and the new slot goes out with a NEW key (a new decision),
+    saved before sending like every other write.
+
+    WHY only a person: the agent never changes a booked slot by itself.
+    """
+    problem = check_reattempt(date, slot)
+    if problem:
+        return Outcome("invalid", problem)
+    payload = {"date": date, "slot": slot, "note": f"corrected by ops: {reason}"[:200]}
+    with _decide:
+        rows = store.rows("SELECT * FROM outbox WHERE tenant=? AND awb=? AND status NOT IN"
+                          " ('rejected','superseded') ORDER BY id", (tms.tenant, awb))
+        if any(r["status"] == "pending" for r in rows):
+            return Outcome("conflict", "WRITE_ON_ITS_WAY")         # let it finish first
+        if any(r["action"] == "rto" and r["status"] == "done" for r in rows):
+            return Outcome("conflict", "RETURN_CONFIRMED")
+        old = [r for r in rows if r["action"] == "reattempt"]
+        for r in old:
+            store.change("UPDATE outbox SET status='superseded', updated_at=? WHERE id=?", (_now(), r["id"]))
+        body = _body(payload)
+        row = {"tenant": tms.tenant, "awb": awb, "action": "reattempt", "payload": body,
+               "idem_key": f"ndr-{uuid.uuid4().hex}", "status": "pending", "attempts": 0}
+        row["id"] = store.run(
+            "INSERT INTO outbox(tenant, awb, action, payload, idem_key, status, attempts, created_at, updated_at)"
+            " VALUES(?,?,?,?,?,?,?,?,?)",
+            (tms.tenant, awb, "reattempt", body, row["idem_key"], "pending", 0, _now(), _now()))
+        timeline.add(store, tms.tenant, awb, "correction", by=by, reason=reason, new_date=date, new_slot=slot,
+                     replaced=[json.loads(r["payload"]) for r in old], key=row["idem_key"])
+    return _send(store, tms, row)

@@ -1,0 +1,164 @@
+"""The ops console API, over real HTTP with the login cookie."""
+import http.cookiejar
+import json
+import urllib.error
+import urllib.request
+
+import pytest
+
+from app import agent, auth, config, intake
+from app.db import Store
+from app.main import create_app
+from app.tms import RateLimiter
+from tests.conftest import make_client
+from tests.fake_tms import FakeClock, FakeTMS
+from tests.test_eval_api import Server
+
+
+class Browser:
+    """Keeps cookies between calls, like a real browser."""
+
+    def __init__(self, port):
+        self.port = port
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def call(self, method, path, body=None):
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", method=method,
+                                     data=json.dumps(body).encode() if body is not None else None,
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with self.opener.open(req, timeout=30) as resp:
+                return resp.status, json.loads(resp.read() or b"null")
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"null")
+
+
+@pytest.fixture
+def ops(monkeypatch):
+    monkeypatch.setattr(config, "ADMIN_PASSWORD", "right-password")
+    auth._failures.clear()
+    clock = FakeClock()
+    fake = FakeTMS(clock, awbs=4)
+    fake.ndrs["AWB0002"]["cod_amount"] = 1999
+    store = Store(":memory:")
+    tms = make_client(fake, clock)
+    server = Server(create_app(store=store, make_tms=lambda key: tms, run_jobs=False))
+    intake.poll(store, tms, RateLimiter(limit=1000, clock=clock.now, sleep=clock.sleep))
+    intake.contact_next(store, tms, limit=10)
+    browser = Browser(server.port)
+    yield browser, store, tms, fake
+    server.stop()
+
+
+def _conv(store, awb):
+    return store.rows("SELECT id FROM conversations WHERE awb=?", (awb,))[0]["id"]
+
+
+def test_everything_needs_login(ops):
+    browser, *_ = ops
+    for path in ("/api/console/ndrs", "/api/console/metrics", "/api/console/queue"):
+        assert browser.call("GET", path)[0] == 401
+
+
+def test_wrong_password_and_lockout(ops):
+    browser, *_ = ops
+    for _ in range(5):
+        assert browser.call("POST", "/api/console/login", {"password": "guess"})[0] == 401
+    assert browser.call("POST", "/api/console/login", {"password": "right-password"})[0] == 429
+
+
+def test_no_password_set_means_no_login(ops, monkeypatch):
+    browser, *_ = ops
+    monkeypatch.setattr(config, "ADMIN_PASSWORD", "")
+    assert browser.call("POST", "/api/console/login", {"password": ""})[0] == 401
+
+
+def test_list_is_most_rupees_first_and_filters_work(ops):
+    browser, store, *_ = ops
+    assert browser.call("POST", "/api/console/login", {"password": "right-password"})[0] == 200
+    status, rows = browser.call("GET", "/api/console/ndrs?label=live")
+    assert status == 200 and rows[0]["awb"] == "AWB0002" and rows[0]["label"] == "live"
+    _, rows = browser.call("GET", "/api/console/ndrs?q=0003")
+    assert [r["awb"] for r in rows] == ["AWB0003"]
+    _, rows = browser.call("GET", "/api/console/ndrs?label=demo")
+    assert rows == []                                         # no fake rows
+
+
+def test_metrics_count_a_real_rescue(ops):
+    browser, store, tms, _ = ops
+    browser.call("POST", "/api/console/login", {"password": "right-password"})
+    c = _conv(store, "AWB0001")
+    agent.handle(store, tms, c, "tomorrow evening")
+    agent.handle(store, tms, c, "yes")
+    _, m = browser.call("GET", "/api/console/metrics")
+    assert m["live"]["contacted"] == 4 and m["live"]["rescued"] == 1 and m["live"]["rescued_pct"] == 25.0
+    assert m["live"]["median_minutes_to_resolve"] is not None
+    assert m["tester"]["contacted"] == 0 and m["demo"]["contacted"] == 0
+
+
+def test_conversation_shows_why_and_never_the_key(ops):
+    browser, store, tms, _ = ops
+    browser.call("POST", "/api/console/login", {"password": "right-password"})
+    c = _conv(store, "AWB0001")
+    agent.handle(store, tms, c, "tomorrow evening")
+    status, d = browser.call("GET", f"/api/console/conversations/{c}")
+    assert status == 200 and "tms_key" not in d["conversation"]
+    assert tms.key not in json.dumps(d)
+    assert any(m["note"] for m in d["messages"] if m["sender"] == "agent")
+    assert d["summary"] and any("Customer last said" in line for line in d["summary"])
+
+
+def test_takeover_silences_agent_then_handback(ops):
+    browser, store, tms, _ = ops
+    browser.call("POST", "/api/console/login", {"password": "right-password"})
+    c = _conv(store, "AWB0001")
+    assert browser.call("POST", f"/api/console/conversations/{c}/messages", {"text": "hi"})[0] == 409
+    assert browser.call("POST", f"/api/console/conversations/{c}/takeover")[0] == 200
+    assert agent.handle(store, tms, c, "tomorrow evening") == []          # the person answers now
+    assert browser.call("POST", f"/api/console/conversations/{c}/messages", {"text": "I'll fix it"})[0] == 200
+    _, q = browser.call("GET", "/api/console/queue")
+    assert [x["id"] for x in q["chats"]] == [c]
+    assert browser.call("POST", f"/api/console/conversations/{c}/handback")[0] == 200
+    assert agent.handle(store, tms, c, "tomorrow evening")                 # the agent answers again
+
+
+def test_correcting_a_wrong_reschedule(ops):
+    browser, store, tms, fake = ops
+    browser.call("POST", "/api/console/login", {"password": "right-password"})
+    c = _conv(store, "AWB0001")
+    agent.handle(store, tms, c, "tomorrow morning")
+    agent.handle(store, tms, c, "yes")
+    assert fake.ships["AWB0001"]["next_attempt"]["slot"] == "morning"
+    assert browser.call("POST", f"/api/console/conversations/{c}/correct",
+                        {"date": "2026-12-24", "slot": "evening", "reason": ""})[0] == 422
+    status, r = browser.call("POST", f"/api/console/conversations/{c}/correct",
+                             {"date": "2026-12-24", "slot": "evening", "reason": "customer said evening on the call"})
+    assert status == 200 and r["result"] == "done"
+    assert fake.ships["AWB0001"]["next_attempt"] == {"date": "2026-12-24", "slot": "evening"}
+    rows = store.rows("SELECT status FROM outbox WHERE awb='AWB0001' AND action='reattempt' ORDER BY id")
+    assert [x["status"] for x in rows] == ["superseded", "done"]
+    _, d = browser.call("GET", f"/api/console/conversations/{c}")
+    assert d["messages"][-1]["sender"] == "person"                         # the customer was told
+    corr = [i for i in d["timeline"] if i["kind"] == "correction"][0]
+    assert corr["reason"] == "customer said evening on the call" and corr["replaced"][0]["slot"] == "morning"
+
+
+def test_correction_waits_for_a_write_on_its_way(ops):
+    browser, store, tms, fake = ops
+    browser.call("POST", "/api/console/login", {"password": "right-password"})
+    c = _conv(store, "AWB0001")
+    agent.handle(store, tms, c, "tomorrow morning")
+    fake.down = True
+    tms.max_tries = 1
+    agent.handle(store, tms, c, "yes")                                      # stays pending
+    fake.down = False
+    _, r = browser.call("POST", f"/api/console/conversations/{c}/correct",
+                        {"date": "2026-12-24", "slot": "evening", "reason": "x"})
+    assert r == {"result": "conflict", "code": "WRITE_ON_ITS_WAY"}
+
+
+def test_console_page_is_served(ops):
+    browser, *_ = ops
+    req = urllib.request.Request(f"http://127.0.0.1:{browser.port}/console")
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        assert resp.status == 200 and b"Ops console" in resp.read()

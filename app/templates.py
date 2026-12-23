@@ -125,6 +125,18 @@ T = {
         "hi": "धन्यवाद। आपका अनुरोध प्रोसेस हो रहा है। पूरा होते ही यहाँ पुष्टि करूँगा।",
         "ta": "நன்றி. உங்கள் கோரிக்கை செயலாக்கப்படுகிறது. முடிந்ததும் இங்கே உறுதிப்படுத்துவேன்.",
     },
+    "corrected": {
+        "en": "Sorry for the mix-up. Your delivery is now set for {date}, {slot}.",
+        "hinglish": "Galti ke liye maafi. Aapki delivery ab {date}, {slot} ko hai.",
+        "hi": "गलती के लिए क्षमा करें। आपकी डिलीवरी अब {date}, {slot} को है।",
+        "ta": "தவறுக்கு மன்னிக்கவும். உங்கள் டெலிவரி இப்போது {date}, {slot} அன்று.",
+    },
+    "back_to_agent": {
+        "en": "Thanks for waiting. I can help you here again. Just tell me what you need.",
+        "hinglish": "Intezaar ke liye dhanyavaad. Main phir yahan madad kar sakta hoon, bataiye kya chahiye.",
+        "hi": "इंतज़ार के लिए धन्यवाद। मैं फिर यहाँ मदद कर सकता हूँ, बताइए क्या चाहिए।",
+        "ta": "காத்திருந்ததற்கு நன்றி. மீண்டும் இங்கே உதவ முடியும், என்ன வேண்டும் என்று சொல்லுங்கள்.",
+    },
     # ---------------------------------------------------------------- address help
     "ask_address": {
         "en": "Thank you. To find you, I still need: {missing}. Please send it.",

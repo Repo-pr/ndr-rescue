@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDR Rescue · Ops console</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#667085; --line:#e4e7ec;
+          --accent:#2563eb; --good:#067647; --warn:#b54708; --bad:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:12px; padding:10px 16px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+  header h1 { font-size:16px; margin:0; flex:1; }
+  button, select, input, textarea { font:inherit; }
+  button { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:6px 12px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  input, select, textarea { border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:#fff; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; padding:12px 16px 0; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .tile b { display:block; font-size:20px; }
+  .tile span { color:var(--muted); font-size:12px; }
+  .labels { padding:8px 16px 0; color:var(--muted); font-size:12px; }
+  .labels button.on { background:var(--ink); color:#fff; }
+  main { display:grid; grid-template-columns: minmax(320px, 1fr) 1.3fr; gap:12px; padding:12px 16px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; min-height:60vh; }
+  .filters { display:flex; flex-wrap:wrap; gap:6px; padding:10px; border-bottom:1px solid var(--line); }
+  .filters input { flex:1; min-width:120px; }
+  .list { overflow:auto; max-height:70vh; }
+  .row { padding:9px 12px; border-bottom:1px solid var(--line); cursor:pointer; display:grid; grid-template-columns:1fr auto; gap:2px 8px; }
+  .row:hover, .row.sel { background:#eef4ff; }
+  .row .rs { font-weight:600; text-align:right; }
+  .muted { color:var(--muted); font-size:12px; }
+  .pill { display:inline-block; padding:0 7px; border-radius:99px; font-size:11px; border:1px solid var(--line); }
+  .pill.human { color:var(--warn); border-color:var(--warn); }
+  .pill.done { color:var(--good); border-color:var(--good); }
+  .pill.tester, .pill.demo { background:#f2f4f7; }
+  .detail { padding:12px; overflow:auto; max-height:78vh; }
+  .chat { display:flex; flex-direction:column; gap:6px; margin:10px 0; }
+  .msg { max-width:85%; padding:7px 10px; border-radius:10px; white-space:pre-wrap; }
+  .msg.customer { align-self:flex-start; background:#f2f4f7; }
+  .msg.agent { align-self:flex-end; background:#dbeafe; }
+  .msg.person { align-self:flex-end; background:#fef0c7; }
+  .msg.system { align-self:center; background:none; color:var(--muted); font-size:12px; }
+  .why { font-size:11px; color:var(--muted); margin-top:2px; }
+  .box { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:8px 0; background:#fcfcfd; }
+  .box h3 { font-size:13px; margin:0 0 6px; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  td, th { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .actions { display:flex; flex-wrap:wrap; gap:6px; }
+  #login { max-width:320px; margin:12vh auto; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:10px; }
+  .err { color:var(--bad); font-size:13px; min-height:1em; }
+  @media (max-width: 800px) { main { grid-template-columns:1fr; } .list { max-height:40vh; } }
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <h2 style="margin:0">NDR Rescue console</h2>
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
+  <button class="primary">Log in</button>
+  <div class="err" id="loginErr"></div>
+</form>
+
+<div id="app" hidden>
+  <header>
+    <h1>NDR Rescue · Ops console</h1>
+    <span class="muted" id="updated"></span>
+    <button id="logout">Log out</button>
+  </header>
+  <div class="labels">Showing data for:
+    <button data-label="live" class="on">Live NDRs</button>
+    <button data-label="tester">Tester chats</button>
+    <button data-label="demo">Demo (failure lab)</button>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <main>
+    <section class="panel">
+      <div class="filters">
+        <input id="q" placeholder="Search AWB">
+        <select id="status"><option value="open">Open</option><option value="closed">Closed</option><option value="all">All</option></select>
+        <select id="state">
+          <option value="">Any chat state</option><option value="none">Not contacted</option>
+          <option value="open">Talking</option><option value="confirm">Waiting for YES</option>
+          <option value="processing">Write in progress</option><option value="human">Needs a person</option>
+          <option value="done">Done</option><option value="closed">Closed politely</option><option value="opted_out">Opted out</option>
+        </select>
+        <select id="reason">
+          <option value="">Any reason</option><option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option>
+          <option>FUTURE_DELIVERY_REQUESTED</option><option>CUSTOMER_REFUSED</option><option>COD_NOT_READY</option>
+        </select>
+        <button id="queueBtn">Needs a person</button>
+      </div>
+      <div class="list" id="list"></div>
+    </section>
+    <section class="panel"><div class="detail" id="detail"><p class="muted">Pick a shipment to see the chat and why each step happened.</p></div></section>
+  </main>
+</div>
+
+<script>
+// Small helpers. Everything the page shows comes from /api/console/*; nothing is made up here.
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let label = "live", current = null;
+
+async function api(path, opts = {}) {
+  const res = await fetch("/api/console" + path, {headers: {"Content-Type": "application/json"}, ...opts});
+  if (res.status === 401) { showLogin(); throw new Error("login"); }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || res.statusText);
+  return body;
+}
+const post = (path, data) => api(path, {method: "POST", body: JSON.stringify(data || {})});
+
+function showLogin() { $("app").hidden = true; $("login").hidden = false; $("pw").focus(); }
+$("login").onsubmit = async (e) => {
+  e.preventDefault(); $("loginErr").textContent = "";
+  try { await post("/login", {password: $("pw").value}); $("pw").value = ""; start(); }
+  catch (err) { $("loginErr").textContent = err.message === "login" ? "Wrong password" : err.message; }
+};
+$("logout").onclick = async () => { await post("/logout"); showLogin(); };
+
+async function loadMetrics() {
+  const m = (await api("/metrics"))[label];
+  const pct = m.rescued_pct == null ? "–" : m.rescued_pct + "%";
+  const mins = m.median_minutes_to_resolve == null ? "–" : m.median_minutes_to_resolve + " min";
+  const tiles = [["Contacted", m.contacted], ["Resolved", m.resolved], ["Rescued", pct],
+                 ["Median time to resolve", mins], ["Rs rescued", "Rs " + m.rupees_rescued], ["Needs a person", m.needs_person]];
+  if (label === "live") tiles.push(["Open NDRs", m.open_ndrs], ["Rs at risk", "Rs " + m.rupees_at_risk]);
+  $("tiles").innerHTML = tiles.map(([k, v]) => `<div class="tile"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
+}
+
+async function loadList() {
+  const p = new URLSearchParams({label, status: $("status").value, state: $("state").value, reason: $("reason").value, q: $("q").value});
+  const rows = await api("/ndrs?" + p);
+  $("list").innerHTML = rows.length ? rows.map((r) => `
+    <div class="row ${r.conversation_id && r.conversation_id === current ? "sel" : ""}" data-conv="${esc(r.conversation_id || "")}">
+      <div><b>${esc(r.awb)}</b> <span class="pill ${esc(r.state || "")}">${esc(r.state || "not contacted")}</span>
+        ${r.label !== "live" ? `<span class="pill ${esc(r.label)}">${esc(r.label)}</span>` : ""}</div>
+      <div class="rs">Rs ${esc(r.cod_amount ?? 0)}</div>
+      <div class="muted">${esc(r.brand)} · ${esc((r.reason || "").replaceAll("_", " ").toLowerCase())} · ${esc(r.city || "")}</div>
+      <div class="muted">${esc(r.lang || "lang ?")}</div>
+    </div>`).join("") : `<p class="muted" style="padding:12px">Nothing matches.</p>`;
+  document.querySelectorAll(".row").forEach((el) => el.onclick = () => el.dataset.conv ? openConv(el.dataset.conv) :
+    ($("detail").innerHTML = `<p class="muted">Not contacted yet. The agent contacts the most rupees at risk first.</p>`));
+}
+
+async function loadQueue() {
+  const qd = await api("/queue");
+  $("list").innerHTML = `<div class="box" style="margin:10px"><h3>Chats waiting for a person (${qd.chats.length})</h3></div>` +
+    qd.chats.map((c) => `<div class="row" data-conv="${esc(c.id)}"><div><b>${esc(c.awb)}</b> <span class="pill ${esc(c.label)}">${esc(c.label)}</span></div>
+      <div class="rs">Rs ${esc(c.cod_amount ?? 0)}</div><div class="muted">${esc(c.reason)} · ${esc(c.lang)}</div><div></div></div>`).join("") +
+    `<div class="box" style="margin:10px"><h3>Writes a person must decide (${qd.writes.length})</h3>` +
+    qd.writes.map((w) => `<div class="muted">${esc(w.awb)} · ${esc(w.action)} · ${esc(w.error)}</div>`).join("") + `</div>`;
+  document.querySelectorAll(".row").forEach((el) => el.onclick = () => openConv(el.dataset.conv));
+}
+
+const KIND = {ndr_found: "NDR found", contacted: "Customer contacted", write_saved: "Write saved (before sending)",
+  write_sent: "Write sent", write_result: "Write settled", correction: "Slot corrected by a person",
+  takeover: "Person took over", handback: "Handed back to the agent", ndr_closed: "NDR closed"};
+
+async function openConv(id) {
+  current = id;
+  const d = await api("/conversations/" + id), c = d.conversation;
+  const chat = d.messages.map((m) => `<div class="msg ${esc(m.sender)}">${esc(m.text)}${m.note ? `<div class="why">why: ${esc(m.note)}</div>` : ""}</div>`).join("");
+  const tl = d.timeline.filter((i) => !i.kind.startsWith("message_")).map((i) => {
+    const extra = Object.entries(i).filter(([k]) => !["at", "kind"].includes(k)).map(([k, v]) => `${esc(k)}: ${esc(typeof v === "object" ? JSON.stringify(v) : v)}`).join(" · ");
+    return `<tr><td class="muted">${esc(new Date(i.at).toLocaleString())}</td><td><b>${esc(KIND[i.kind] || i.kind)}</b><div class="muted">${extra}</div></td></tr>`;
+  }).join("");
+  const writes = d.writes.map((w) => `<tr><td>${esc(w.action)}</td><td>${esc(w.status)}</td><td>${esc(w.attempts)}</td><td class="muted">${esc(w.error || "")}</td><td class="muted">${esc(JSON.stringify(w.payload))}</td></tr>`).join("");
+  const human = c.state === "human";
+  $("detail").innerHTML = `
+    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <div><b>${esc(c.awb)}</b> · ${esc(c.brand)} · Rs ${esc(c.cod_amount ?? 0)} · <span class="pill ${esc(c.state)}">${esc(c.state)}</span></div>
+      <div class="actions">
+        ${human ? `<button id="handback">Hand back to agent</button>` : `<button id="takeover" ${c.state === "opted_out" ? "disabled" : ""}>Take over</button>`}
+      </div>
+    </div>
+    <div class="box"><h3>Summary for a person</h3>${d.summary.map((l) => `<div>${esc(l)}</div>`).join("")}</div>
+    <div class="chat">${chat}</div>
+    ${human ? `<div class="actions"><input id="say" placeholder="Write to the customer" style="flex:1"><button class="primary" id="send">Send</button></div>` : ""}
+    <div class="box"><h3>Fix a wrong reschedule</h3>
+      <div class="actions"><input id="cdate" type="date"><select id="cslot"><option>morning</option><option>afternoon</option><option>evening</option></select>
+      <input id="creason" placeholder="Why (shown on the timeline)" style="flex:1"><button id="correct">Correct slot</button></div>
+      <div class="muted" id="cmsg"></div></div>
+    <div class="box"><h3>Writes to the TMS</h3><table><tr><th>Action</th><th>Status</th><th>Sends</th><th>Code</th><th>What</th></tr>${writes || "<tr><td colspan=5 class=muted>None yet</td></tr>"}</table></div>
+    <div class="box"><h3>Timeline: what happened and why</h3><table>${tl}</table></div>`;
+  if ($("takeover")) $("takeover").onclick = () => post(`/conversations/${id}/takeover`).then(() => openConv(id)).catch(alert);
+  if ($("handback")) $("handback").onclick = () => post(`/conversations/${id}/handback`).then(() => openConv(id)).catch(alert);
+  if ($("send")) $("send").onclick = () => post(`/conversations/${id}/messages`, {text: $("say").value}).then(() => openConv(id)).catch(alert);
+  $("correct").onclick = async () => {
+    try { const r = await post(`/conversations/${id}/correct`, {date: $("cdate").value, slot: $("cslot").value, reason: $("creason").value});
+          $("cmsg").textContent = r.result === "done" ? "Corrected and the customer was told." : `Not done: ${r.result} ${r.code || ""}`; openConv(id); }
+    catch (err) { $("cmsg").textContent = err.message; }
+  };
+}
+
+document.querySelectorAll("[data-label]").forEach((b) => b.onclick = () => {
+  label = b.dataset.label; document.querySelectorAll("[data-label]").forEach((x) => x.classList.toggle("on", x === b)); refresh();
+});
+["status", "state", "reason"].forEach((id) => $(id).onchange = loadList);
+$("q").oninput = () => { clearTimeout(window._qt); window._qt = setTimeout(loadList, 250); };
+$("queueBtn").onclick = loadQueue;
+
+async function refresh() { try { await Promise.all([loadMetrics(), loadList()]); } catch (e) { /* login shown */ } }
+async function start() { $("login").hidden = true; $("app").hidden = false; await refresh(); }
+setInterval(() => { if (!$("app").hidden) loadMetrics().catch(() => {}); }, 15000);   // live tiles
+api("/metrics").then(start).catch(() => {});
+</script>
+</body>
+</html>

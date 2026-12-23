@@ -24,8 +24,11 @@ CREATE TABLE IF NOT EXISTS outbox (
 -- Second safety net: the database itself refuses a second live re-attempt,
 -- prepaid switch, return or opt-out for one shipment. A rejected row may be
 -- followed by a new one. Addresses are left out: a corrected address is allowed.
-CREATE UNIQUE INDEX IF NOT EXISTS one_live_write
-    ON outbox(tenant, awb, action) WHERE status != 'rejected' AND action != 'address';
+-- A person's correction of a wrong reschedule marks the old row 'superseded',
+-- so it no longer counts as the one live booking.
+DROP INDEX IF EXISTS one_live_write;
+CREATE UNIQUE INDEX IF NOT EXISTS one_live_write_v2
+    ON outbox(tenant, awb, action) WHERE status NOT IN ('rejected', 'superseded') AND action != 'address';
 CREATE TABLE IF NOT EXISTS conversations (
     id         TEXT PRIMARY KEY,   -- random, so nobody can guess another chat
     tenant     TEXT NOT NULL,      -- short hash of the TMS key

@@ -1,0 +1,237 @@
+"""The ops console API. Every route except login needs the login cookie.
+
+The page itself is app/static/console.html; it calls these routes.
+Data labels: source 'poll'/'webhook' = live NDRs, 'eval' = organisers' test
+chats, 'demo' = the failure lab. Metrics are shown per label, never mixed,
+and nothing is made up.
+"""
+import json
+import statistics
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel
+
+from app import agent, auth, outbox, timeline
+from app.templates import date_words, say, slot_words
+
+router = APIRouter(prefix="/api/console")
+login_needed = [Depends(auth.require_login)]
+
+LABEL = {"poll": "live", "webhook": "live", "eval": "tester", "demo": "demo"}
+RESOLVED = ("done", "closed", "opted_out")
+
+
+class Login(BaseModel):
+    password: str
+
+
+class Text(BaseModel):
+    text: str
+
+
+class Correction(BaseModel):
+    date: str
+    slot: str
+    reason: str
+
+
+# ---------------------------------------------------------------- login
+@router.post("/login")
+def login(body: Login, request: Request, response: Response):
+    ip = request.client.host if request.client else "?"
+    if not auth.password_ok(body.password, ip):
+        raise HTTPException(401, "Wrong password")
+    response.set_cookie(auth.COOKIE, auth.make_token(), max_age=auth.HOURS * 3600, httponly=True,
+                        secure=request.url.scheme == "https", samesite="strict")
+    return {"ok": True}
+
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie(auth.COOKIE)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------- list and metrics
+@router.get("/ndrs", dependencies=login_needed)
+def ndrs(request: Request, status: str = "open", reason: str = "", state: str = "", brand: str = "",
+         label: str = "", q: str = "", limit: int = 200):
+    """The live list, most rupees at risk first."""
+    where, args = ["1=1"], []
+    if status in ("open", "closed"):
+        where.append("n.status=?"), args.append(status)
+    for column, value in (("n.reason", reason), ("n.brand", brand)):
+        if value:
+            where.append(f"{column}=?"), args.append(value)
+    if state == "none":                                  # not contacted yet
+        where.append("c.state IS NULL")
+    elif state:
+        where.append("c.state=?"), args.append(state)
+    if label:
+        sources = [s for s, lab in LABEL.items() if lab == label] or ["-"]
+        where.append(f"n.source IN ({','.join('?' * len(sources))})"), args.extend(sources)
+    if q:
+        where.append("n.awb LIKE ?"), args.append(f"%{q.strip()[:40]}%")
+    rows = request.app.state.store.rows(
+        "SELECT n.awb, n.brand, n.reason, n.cod_amount, n.payment_mode, n.city, n.lang, n.status, n.source,"
+        " n.attempt_no, n.first_seen, c.id AS conversation_id, c.state, c.updated_at"
+        " FROM ndrs n LEFT JOIN conversations c ON c.id = n.conversation_id"
+        f" WHERE {' AND '.join(where)} ORDER BY COALESCE(n.cod_amount,0) DESC, n.first_seen LIMIT ?",
+        (*args, max(1, min(limit, 500))))
+    for r in rows:
+        r["label"] = LABEL.get(r["source"], r["source"])
+    return rows
+
+
+@router.get("/metrics", dependencies=login_needed)
+def metrics(request: Request):
+    """Contacted, resolved, rescued %, time to resolve: one block per data label."""
+    store = request.app.state.store
+    convs = store.rows("SELECT c.id, c.tenant, c.awb, c.state, c.created_at, c.updated_at, n.source, n.cod_amount"
+                       " FROM conversations c LEFT JOIN ndrs n ON n.conversation_id = c.id")
+    rescued_writes = {(r["tenant"], r["awb"]): r["updated_at"] for r in store.rows(
+        "SELECT tenant, awb, MIN(updated_at) updated_at FROM outbox WHERE status='done'"
+        " AND action IN ('reattempt','address','prepaid') GROUP BY tenant, awb")}
+    out = {}
+    for lab in ("live", "tester", "demo"):
+        mine = [c for c in convs if LABEL.get(c["source"], "tester") == lab]
+        resolved = [c for c in mine if c["state"] in RESOLVED]
+        rescued = [c for c in mine if (c["tenant"], c["awb"]) in rescued_writes]
+        minutes = []
+        for c in resolved:
+            end = rescued_writes.get((c["tenant"], c["awb"])) or c["updated_at"]
+            minutes.append((_t(end) - _t(c["created_at"])).total_seconds() / 60)
+        out[lab] = {
+            "contacted": len(mine),
+            "resolved": len(resolved),
+            "rescued": len(rescued),
+            "rescued_pct": round(100 * len(rescued) / len(mine), 1) if mine else None,
+            "median_minutes_to_resolve": round(statistics.median(minutes), 1) if minutes else None,
+            "rupees_rescued": sum(c["cod_amount"] or 0 for c in rescued),
+            "needs_person": sum(1 for c in mine if c["state"] == "human"),
+        }
+    open_ndrs = store.rows("SELECT COUNT(*) n, COALESCE(SUM(cod_amount),0) rs FROM ndrs WHERE status='open'"
+                           " AND source IN ('poll','webhook')")[0]
+    out["live"]["open_ndrs"], out["live"]["rupees_at_risk"] = open_ndrs["n"], open_ndrs["rs"]
+    return out
+
+
+def _t(text):
+    return datetime.fromisoformat(text)
+
+
+@router.get("/queue", dependencies=login_needed)
+def queue(request: Request):
+    """Everything waiting for a person, oldest first."""
+    store = request.app.state.store
+    chats = store.rows("SELECT c.id, c.awb, c.reason, c.lang, c.updated_at, n.cod_amount, n.source FROM conversations c"
+                       " LEFT JOIN ndrs n ON n.conversation_id = c.id WHERE c.state='human' ORDER BY c.updated_at")
+    writes = store.rows("SELECT id, awb, action, error, updated_at FROM outbox WHERE status='needs_human'"
+                        " ORDER BY updated_at")
+    for c in chats:
+        c["label"] = LABEL.get(c["source"], "tester")
+    return {"chats": chats, "writes": writes}
+
+
+# ---------------------------------------------------------------- one conversation
+@router.get("/conversations/{conv_id}", dependencies=login_needed)
+def conversation(conv_id: str, request: Request):
+    store = request.app.state.store
+    conv = _conv(store, conv_id)
+    messages = store.rows("SELECT sender, text, note, created_at FROM messages WHERE conversation_id=?"
+                          " ORDER BY id", (conv_id,))
+    writes = store.rows("SELECT action, payload, status, attempts, error, created_at, updated_at FROM outbox"
+                        " WHERE tenant=? AND awb=? ORDER BY id", (conv["tenant"], conv["awb"]))
+    for w in writes:
+        w["payload"] = json.loads(w["payload"])
+    return {"conversation": _public(conv), "messages": messages, "writes": writes,
+            "timeline": timeline.show(store, conv["tenant"], conv["awb"]),
+            "summary": summary(conv, messages, writes)}
+
+
+def summary(conv, messages, writes):
+    """The ready summary a person reads before taking over, in plain words."""
+    said = [m["text"] for m in messages if m["sender"] == "customer"][-2:]
+    why = next((m["note"] for m in reversed(messages) if m["note"]), "")
+    plan = conv["plan"] or {}
+    lines = [f"{conv['reason'].replace('_', ' ').lower()}, COD Rs {conv['cod_amount'] or 0}, "
+             f"language {conv['lang']}, state {conv['state']}."]
+    if said:
+        lines.append("Customer last said: " + " / ".join(f'"{s}"' for s in said))
+    if plan.get("action"):
+        lines.append("Plan on the table: " + ", ".join(f"{k} {v}" for k, v in plan.items() if k != "address"))
+    if why:
+        lines.append(f"Last decision: {why}")
+    for w in writes:
+        lines.append(f"Write {w['action']}: {w['status']}" + (f" ({w['error']})" if w["error"] else ""))
+    return lines
+
+
+@router.post("/conversations/{conv_id}/takeover", dependencies=login_needed)
+def takeover(conv_id: str, request: Request):
+    store = request.app.state.store
+    with agent._lock(conv_id):
+        conv = _conv(store, conv_id)
+        if conv["state"] == "opted_out":
+            raise HTTPException(409, "The customer said STOP. We do not message them.")
+        conv["state"] = "human"
+        agent.save(store, conv)
+    timeline.add(store, conv["tenant"], conv["awb"], "takeover", by="ops", why="a person took over the chat")
+    return {"ok": True}
+
+
+@router.post("/conversations/{conv_id}/handback", dependencies=login_needed)
+def handback(conv_id: str, request: Request):
+    store = request.app.state.store
+    with agent._lock(conv_id):
+        conv = _conv(store, conv_id)
+        if conv["state"] != "human":
+            raise HTTPException(409, "Only a chat a person holds can be handed back")
+        conv["state"], conv["unclear"] = "open", 0
+        agent.save(store, conv)
+        agent.add_message(store, conv_id, "agent", say("back_to_agent", conv["lang"]), "handed back by ops")
+    timeline.add(store, conv["tenant"], conv["awb"], "handback", by="ops", why="the agent answers again")
+    return {"ok": True}
+
+
+@router.post("/conversations/{conv_id}/messages", dependencies=login_needed)
+def person_message(conv_id: str, body: Text, request: Request):
+    """A person writes to the customer. Only while they hold the chat."""
+    store = request.app.state.store
+    conv = _conv(store, conv_id)
+    if conv["state"] != "human":
+        raise HTTPException(409, "Take over the chat first")
+    text = body.text.strip()[:1000]
+    if not text:
+        raise HTTPException(422, "Empty message")
+    agent.add_message(store, conv_id, "person", text, "written by ops")
+    return {"ok": True}
+
+
+@router.post("/conversations/{conv_id}/correct", dependencies=login_needed)
+def correct(conv_id: str, body: Correction, request: Request):
+    """Fix a wrong reschedule: new slot to the TMS, then tell the customer."""
+    store = request.app.state.store
+    conv = _conv(store, conv_id)
+    if not body.reason.strip():
+        raise HTTPException(422, "Say why, so the timeline explains it")
+    tms = request.app.state.make_tms(conv["tms_key"])
+    result = outbox.correct(store, tms, conv["awb"], body.date, body.slot, body.reason.strip(), by="ops")
+    if result.result == "done" and conv["state"] != "opted_out":
+        text = say("corrected", conv["lang"], date=date_words(body.date, conv["lang"]),
+                   slot=slot_words(body.slot, conv["lang"]))
+        agent.add_message(store, conv_id, "person", text, f"slot corrected by ops: {body.reason.strip()}")
+    return {"result": result.result, "code": result.code}
+
+
+def _conv(store, conv_id):
+    conv = agent.load(store, conv_id)
+    if conv is None:
+        raise HTTPException(404, "No such conversation")
+    return conv
+
+
+def _public(conv):
+    """Everything about a conversation except the tester's TMS key."""
+    return {k: v for k, v in conv.items() if k != "tms_key"}
