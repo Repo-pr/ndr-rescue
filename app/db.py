@@ -1,0 +1,58 @@
+"""SQLite storage in one file, so data survives a restart.
+
+WHY it matters: a write is saved here BEFORE it goes to the TMS. If the
+server crashes, the saved row (with its Idempotency-Key) is still on disk.
+"""
+import sqlite3
+import threading
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS outbox (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant     TEXT NOT NULL,      -- short hash of the TMS key, never the key itself
+    awb        TEXT NOT NULL,      -- the shipment
+    action     TEXT NOT NULL,      -- reattempt | address | prepaid | rto | opt_out
+    payload    TEXT NOT NULL,      -- the JSON body we send (for an address, the address)
+    idem_key   TEXT NOT NULL UNIQUE,
+    status     TEXT NOT NULL,      -- pending | done | rejected | needs_human
+    attempts   INTEGER NOT NULL DEFAULT 0,
+    error      TEXT,               -- the TMS error code, or our own reason
+    response   TEXT,               -- the parts of the TMS reply we need, as JSON
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+-- Second safety net: the database itself refuses a second live re-attempt,
+-- prepaid switch, return or opt-out for one shipment. A rejected row may be
+-- followed by a new one. Addresses are left out: a corrected address is allowed.
+CREATE UNIQUE INDEX IF NOT EXISTS one_live_write
+    ON outbox(tenant, awb, action) WHERE status != 'rejected' AND action != 'address';
+-- For addresses: only one may be on its way at a time, so an older one can
+-- never arrive after a newer one.
+CREATE UNIQUE INDEX IF NOT EXISTS one_pending_address
+    ON outbox(tenant, awb) WHERE action = 'address' AND status = 'pending';
+"""
+
+
+class Store:
+    def __init__(self, path):
+        # isolation_level=None: every statement is saved at once (autocommit).
+        self.conn = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
+        self.conn.row_factory = sqlite3.Row
+        self.lock = threading.Lock()        # one statement at a time across threads
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.executescript(SCHEMA)
+
+    def rows(self, sql, args=()):
+        """Run a SELECT and return a list of dicts."""
+        with self.lock:
+            return [dict(r) for r in self.conn.execute(sql, args).fetchall()]
+
+    def run(self, sql, args=()):
+        """Run an INSERT and return the new row id."""
+        with self.lock:
+            return self.conn.execute(sql, args).lastrowid
+
+    def change(self, sql, args=()):
+        """Run an UPDATE and return how many rows it changed."""
+        with self.lock:
+            return self.conn.execute(sql, args).rowcount

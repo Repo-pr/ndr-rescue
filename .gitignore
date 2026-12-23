@@ -1,0 +1,10 @@
+# Python leftovers
+__pycache__/
+.pytest_cache/
+*.pyc
+# Secrets and local data never go in the repo
+.env
+*.db
+probe_report.json
+# The pilot pack holds customer names and phone numbers
+data/pilot/
