@@ -57,7 +57,11 @@ class FakeTMS:
                            "payment_mode": "COD", "address": {"line1": "2 New Road", "city": "Delhi",
                                                               "pincode": "110016"},
                            "timeline": [{"event": "DELIVERY_FAILED"}], "ndr": "open"}
-        self.ndrs[awb] = dict(next(iter(self.ndrs.values())), ndr_id="N" + awb, awb=awb)
+        self.ndrs[awb] = {"ndr_id": "N" + awb, "awb": awb, "brand": "Plum", "reason_code": "CUSTOMER_NOT_REACHABLE",
+                          "attempt_no": 1, "payment_mode": "COD", "cod_amount": 499,
+                          "customer": {"name": "Ravi Kumar", "phone": "0000000000", "preferred_language": None},
+                          "address": {"line1": "2 New Road", "city": "Delhi", "pincode": "110016"},
+                          "status": "open"}
 
     def bookings(self, awb):
         """How many times this shipment was booked for a re-attempt."""
@@ -120,6 +124,10 @@ class FakeTMS:
         if key and key in self.seen_keys:                  # replay: no new booking
             status, saved = self.seen_keys[key]
             return status, {"idempotent-replay": "true"}, saved
+        if path == "/v1/sandbox/ndr":                    # a fresh test parcel
+            awb = f"SBX{len(self.ships):05}"
+            self.add_ndr(awb)
+            return 201, {}, {"awb": awb, "ndr_id": "N" + awb}
         m = re.match(r"/v1/shipments/(\w+)/([\w-]+)$", path)
         ship = self.ships.get(m.group(1)) if m else None
         if not ship:

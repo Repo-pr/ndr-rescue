@@ -12,7 +12,9 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from app import agent, auth, brands, config, intake, outbox, timeline
+import threading
+
+from app import agent, auth, brands, config, intake, lab, outbox, timeline
 from app.tms import TMSUnavailable
 from app.templates import date_words, say, slot_words
 
@@ -290,3 +292,21 @@ def save_brand(name: str, body: BrandSettings, request: Request):
     if error:
         raise HTTPException(422, error)
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- failure lab
+@router.post("/lab", dependencies=login_needed)
+def start_lab(request: Request):
+    """Start the failure lab in the background; the page polls GET /lab."""
+    if not config.TMS_API_KEY:
+        raise HTTPException(409, "No TMS key on this server")
+    if lab.LAST.get("state") == "running":
+        raise HTTPException(409, "Already running")
+    threading.Thread(target=lab.run, args=(request.app.state.store, config.TMS_BASE_URL, config.TMS_API_KEY),
+                     daemon=True).start()
+    return {"ok": True}
+
+
+@router.get("/lab", dependencies=login_needed)
+def lab_result():
+    return lab.LAST

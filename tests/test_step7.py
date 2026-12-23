@@ -161,3 +161,33 @@ def test_ai_prompt_carries_masked_text_only(store, tms, with_key, monkeypatch):
     conv = _start(store, tms)
     agent.handle(store, tms, conv["id"], "Ravi bol raha hoon, kya scene hai bhai")
     assert seen and "Ravi" not in seen[0]
+
+
+# ---------------------------------------------------------------- failure lab
+def test_failure_lab_books_each_parcel_exactly_once(store, clock):
+    from app import lab
+    fake = FakeTMS(clock, awbs=0, lose_rate=0.4, fail_rate=0.1, seed=7)
+    plain_fake = fake                                   # same TMS; the lab's "broken" client loses replies
+    broken = make_client(fake, clock)
+    plain = make_client(plain_fake, clock)
+    real_lose = fake.lose_rate
+
+    class Plain:
+        """Reads and parcel-making go through without loss."""
+        def __getattr__(self, name):
+            value = getattr(plain, name)
+            if not callable(value):
+                return value
+
+            def call(*a, **k):
+                fake.lose_rate, fake.fail_rate = 0.0, 0.0
+                try:
+                    return getattr(plain, name)(*a, **k)
+                finally:
+                    fake.lose_rate, fake.fail_rate = real_lose, 0.1
+            return call
+    counts = {"lost_after_saved": 0, "failed_before_sending": 0}
+    lab._run(store, Plain(), broken, counts, parcels=8, copies=3)
+    assert lab.LAST["state"] == "done"
+    assert lab.LAST["double_bookings"] == 0 and lab.LAST["not_booked"] == 0
+    assert all(n == 1 for n in lab.LAST["bookings"].values()) and len(lab.LAST["bookings"]) == 8

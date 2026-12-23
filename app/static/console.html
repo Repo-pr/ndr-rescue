@@ -67,6 +67,7 @@
     <span class="muted" id="updated"></span>
     <button id="demoBtn">Try a demo chat</button>
     <button id="brandBtn">Brand settings</button>
+    <button id="labBtn">Failure lab</button>
     <button id="logout">Log out</button>
   </header>
   <div class="labels">Showing data for:
@@ -212,6 +213,30 @@ $("demoBtn").onclick = () => {
     catch (err) { $("dmsg").textContent = err.message; }
   };
 };
+
+async function showLab() {
+  const r = await api("/lab");
+  const res = r.state === "done" ? `
+    <div class="tiles" style="padding:0">
+      <div class="tile"><b>${esc(r.double_bookings)}</b><span>Parcels booked twice</span></div>
+      <div class="tile"><b>${esc(Object.keys(r.bookings).length - r.not_booked)}/${esc(Object.keys(r.bookings).length)}</b><span>Parcels booked once</span></div>
+      <div class="tile"><b>${esc(r.customer_yes_messages)}</b><span>"Yes" messages sent at once</span></div>
+      <div class="tile"><b>${esc(r.lost_after_saved)}</b><span>Replies lost after the TMS saved</span></div>
+      <div class="tile"><b>${esc(r.failed_before_sending)}</b><span>Calls failed with 500</span></div>
+    </div>
+    <table>${Object.entries(r.bookings).map(([a, n]) => `<tr><td>${esc(a)}</td><td>${esc(n)} booking${n === 1 ? "" : "s"} in the TMS history</td></tr>`).join("")}</table>`
+    : r.state === "running" ? `<p>Running… this takes a minute or two, because it stays inside the TMS rate limit.</p>`
+    : r.state === "failed" ? `<p class="err">${esc(r.error)}</p>` : "";
+  $("detail").innerHTML = `<h3>Failure lab (demo parcels only)</h3>
+    <p class="muted">Makes ${esc(r.parcels || 6)} new test parcels in the TMS sandbox and books each while we break things on purpose:
+    some write replies are lost after the TMS saved them, some calls fail with a 500, and the same "yes" arrives three times at once.
+    Then it reads every parcel's history back from the real TMS and counts the bookings.</p>
+    <button class="primary" id="labGo" ${r.state === "running" ? "disabled" : ""}>Run the failure lab</button>
+    <div style="margin-top:10px">${res}</div>`;
+  $("labGo").onclick = async () => { try { await post("/lab"); } catch (e) { alert(e.message); } showLab(); };
+  if (r.state === "running") setTimeout(showLab, 4000);
+}
+$("labBtn").onclick = showLab;
 
 $("brandBtn").onclick = async () => {
   const b = await api("/brands");

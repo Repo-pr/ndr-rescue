@@ -124,6 +124,10 @@ def main():
     parser.add_argument("samples")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--only", default="", help="comma-separated conversation ids")
+    parser.add_argument("--out", default="docs/sample-results.md")
+    parser.add_argument("--title", default="Sample conversations")
+    parser.add_argument("--show-text", action="store_true",
+                        help="print customer lines in the misses (only for our own chats, never the pilot data)")
     args = parser.parse_args()
     samples = [json.loads(line) for line in open(args.samples, encoding="utf-8")]
     if args.only:
@@ -159,29 +163,32 @@ def main():
     for t in threads:
         t.join()
     server.should_exit = True
-    write_report(results, time.time() - started)
+    write_report(results, time.time() - started, args)
 
 
-def write_report(results, seconds):
+def write_report(results, seconds, args):
     by = collections.defaultdict(lambda: [0, 0])
     for r in results:
         for key in (f"language: {r.get('language')}", f"action: {r.get('action')}"):
             by[key][0] += 1
             by[key][1] += not r["problems"]
     ok = sum(not r["problems"] for r in results)
-    lines = [f"# Sample conversations: {ok}/{len(results)} correct",
+    lines = [f"# {args.title}: {ok}/{len(results)} correct",
              "", f"Run {dates.now_ist():%d %b %Y %H:%M} IST against the real TMS sandbox, through the real "
              f"/api/eval endpoints, in {seconds:.0f} s.",
-             "The 300 samples hold only about 130 different conversations, so this score proves less than it "
-             "looks. Our own harder chats are in tests/test_agent.py and tests/test_understand.py.",
+             ("The 300 samples hold only about 130 different conversations, so this score proves less than it "
+              "looks. Our own messier chats are scored in docs/messy-results.md." if "Sample" in args.title else
+              "Chats we wrote ourselves (tests/data/messy_chats.jsonl): typos, emoji, mixed scripts, insults with "
+              "requests, split pincodes, Sunday and too-far dates. One expected answer was corrected after review: "
+              "MESSY31 asks us to stop messaging, so opt-out is right."),
              "", "| Group | Correct |", "| --- | --- |"]
     lines += [f"| {k} | {v[1]}/{v[0]} |" for k, v in sorted(by.items())]
     lines += ["", "## Misses", ""]
     misses = [r for r in results if r["problems"]]
     lines += [f"- **{r['id']}** ({r.get('language')}, {r.get('action')}): {'; '.join(r['problems'])}  \n"
-              f"  customer: {json.dumps(r.get('turns'), ensure_ascii=False)}  \n"
-              f"  agent's reasons: {' / '.join(r.get('notes') or [])}" for r in misses] or ["None."]
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "sample-results.md")
+              + (f"  customer: {json.dumps(r.get('turns'), ensure_ascii=False)}  \n" if args.show_text else "")
+              + f"  agent's reasons: {' / '.join(r.get('notes') or [])}" for r in misses] or ["None."]
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), args.out)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
     print("\n".join(lines))
