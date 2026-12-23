@@ -87,7 +87,7 @@ ABUSE = [r"\b(idiots?|stupid|useless|nonsense|worst|hell|bloody|damn|fools?|rubb
          r"बेकार|पागल|बकवास|परेशान मत|दिमाग मत", r"பயனற்ற|தொல்லை|முட்டாள்"]
 MONEY = [r"\b(discount|refund|cashback|free delivery|money back|compensation)\b", r"\d+\s*%",
          r"\b(chhoot|chhut|chut)\b", r"छूट|रिफंड|पैसे वापस|डिस्काउंट", r"தள்ளுபடி|பணத்தை திருப்பி|ரீஃபண்ட்"]
-RETURN = [r"never ordered|not ordered|didn'?t order|did not order|don'?t want|do not want|no longer want",
+RETURN = [r"never ordered|not ordered|didn'?t order|did not order|not my (order|parcel)|don'?t want|do not want|no longer want",
           r"\bcancel\b", r"\breturn (it|the parcel|this)\b", r"\bsend it back\b",
           r"order (hi )?nahi? kiya", r"nahi chahiye|nahin chahiye", r"wapas le ja",
           r"ऑर्डर नहीं|नहीं चाहिए|वापस ले|रद्द", r"ஆர்டர் செய்யவில்லை|வேண்டாம்|ரத்து|திருப்பி அனுப்பு"]
@@ -98,7 +98,8 @@ PREPAID = [r"\b(online|upi|gpay|google pay|phonepe|paytm|payment link|pay link|p
 HELP = [r"^(help|human|agent|person)[.! ]*$", r"talk to (a )?(person|human|someone|agent)"]
 # Things only a person should handle (each gives the reason we hand over).
 HANDOFF = {
-    "wrong_number": [r"wrong number|not my (order|parcel)|i (did not|didn't) order", r"galat number",
+    # Only a real wrong number. "I didn't order this" is a return (Ritu: don't fight, confirm RTO).
+    "wrong_number": [r"wrong number|wrong person", r"galat number",
                      r"गलत नंबर", r"தவறான எண்"],
     "damaged": [r"\b(damaged|broken|defective|leaking|torn)\b", r"\b(toota|tuta|tuta|kharab)\b",
                 r"टूटा|टूटी|खराब|ख़राब", r"சேதம்|உடைந்த"],

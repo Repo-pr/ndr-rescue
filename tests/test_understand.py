@@ -175,4 +175,10 @@ def test_split_pincode_is_one_pincode():
 
 
 def test_wrong_number_goes_to_a_person():
-    assert r("wrong number, I didn't order anything")["handoff"] == "wrong_number"
+    assert r("wrong number")["handoff"] == "wrong_number"
+
+
+@pytest.mark.parametrize("text", ["I didn't order this", "not my order, take it back"])
+def test_not_my_order_is_a_return_to_confirm(text):
+    found = r(text)
+    assert found.get("return") and "handoff" not in found
