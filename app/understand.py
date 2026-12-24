@@ -190,6 +190,12 @@ AFTER_THAT = r"after that|\buske ba+d\b|\bus ke ba+d\b|उसके बाद|�
 CLAUSE = r"[,.;।!?]|\bbut\b|\blekin\b|\bmagar\b|लेकिन|ஆனால்"
 
 
+# Month names in Hindi and Tamil, as the day buttons show them ("शनिवार 26 दिसंबर").
+from app.templates import MONTHS as _MONTH_NAMES      # noqa: E402
+NATIVE_MONTHS = {name: i + 1 for lang in ("hi", "ta") for i, name in enumerate(_MONTH_NAMES[lang])}
+NATIVE_MONTHS.update({"दिसम्बर": 12, "नवम्बर": 11, "सितम्बर": 9, "फरवरी": 2})   # other common spellings
+NATIVE_DATE = r"(\d{1,2})\s*(" + "|".join(sorted(NATIVE_MONTHS, key=len, reverse=True)) + ")"
+
 # "On 25th evening", "25 tarikh", "25 तारीख", "25ஆம் தேதி": a day of the month with no month name.
 # Not "1st floor" or "2nd cross", which are parts of an address.
 DAY_NUMBER = (r"\b(\d{1,2})(?:st|nd|rd|th)\b(?!\s*(floor|flr|cross|main|street|st\b|block|stage|phase|sector|lane|road|rd\b|avenue|ave\b))"
@@ -217,6 +223,10 @@ def _days_in(clause, now):
         g = m.groups()
         num, month = (int(g[0]), g[2]) if g[0].isdigit() else (int(g[1]), g[0])
         off = _offset_to(now, num, MONTHS.index(month[:3]) + 1)
+        if off is not None:
+            found.append((off, m.start(), m.end()))
+    elif (m := re.search(NATIVE_DATE, rest)):            # "26 दिसंबर", "26 டிசம்பர்" (the day buttons)
+        off = _offset_to(now, int(m.group(1)), NATIVE_MONTHS[m.group(2)])
         if off is not None:
             found.append((off, m.start(), m.end()))
     elif (m := re.search(DAY_NUMBER, rest)):

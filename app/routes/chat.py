@@ -10,7 +10,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from app import agent
+from app import agent, dates
+from app.templates import date_words
 from app.main_paths import STATIC
 
 router = APIRouter()
@@ -71,7 +72,9 @@ def _suggest(conv):
 def _view(store, conv):
     msgs = store.rows("SELECT sender, text, created_at FROM messages WHERE conversation_id=? AND sender!='system'"
                       " ORDER BY id", (conv["id"],))
-    return {"brand": conv["brand"], "lang": conv["lang"], "suggest": _suggest(conv),
+    # The day buttons: only days we can really deliver on, with their real date.
+    days = [date_words(d, conv["lang"]) for d in dates.allowed_days()]
+    return {"brand": conv["brand"], "lang": conv["lang"], "suggest": _suggest(conv), "days": days,
             "messages": [{"from": "you" if m["sender"] == "customer" else "us", "text": m["text"],
                           "at": m["created_at"]} for m in msgs]}
 

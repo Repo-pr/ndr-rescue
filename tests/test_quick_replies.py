@@ -14,19 +14,18 @@ PAGE = (Path(__file__).resolve().parent.parent / "app" / "static" / "chat.html")
 
 # The words on the buttons, per language, exactly as chat.html has them.
 WORDS = {
-    "en": ("Tomorrow", "Day after tomorrow", "Morning", "Afternoon", "Evening", "Yes", "No"),
-    "hinglish": ("Kal", "Parso", "Subah", "Dopahar", "Shaam", "Haan", "Nahi"),
-    "hi": ("कल", "परसों", "सुबह", "दोपहर", "शाम", "हाँ", "नहीं"),
-    "ta": ("நாளை", "நாளை மறுநாள்", "காலை", "மதியம்", "மாலை", "ஆம்", "இல்லை"),
+    "en": ("Morning", "Afternoon", "Evening", "Yes", "No"),
+    "hinglish": ("Subah", "Dopahar", "Shaam", "Haan", "Nahi"),
+    "hi": ("सुबह", "दोपहर", "शाम", "हाँ", "नहीं"),
+    "ta": ("காலை", "மதியம்", "மாலை", "ஆம்", "இல்லை"),
 }
 
 
 @pytest.mark.parametrize("lang", WORDS)
 def test_every_button_is_understood_by_the_agent(lang):
-    tomorrow, dayafter, morning, afternoon, evening, yes, no = WORDS[lang]
+    morning, afternoon, evening, yes, no = WORDS[lang]
     for word in WORDS[lang]:
         assert f'"{word}"' in PAGE                       # the page really shows this word
-    assert read(tomorrow, NOW).get("day") == 1 and read(dayafter, NOW).get("day") == 2
     assert [read(w, NOW).get("slot") for w in (morning, afternoon, evening)] == ["morning", "afternoon", "evening"]
     assert read(yes, NOW).get("yes") and not read(yes, NOW).get("no")
     assert read(no, NOW).get("no") and not read(no, NOW).get("yes")
@@ -39,7 +38,8 @@ def test_buttons_follow_the_conversation(site):  # noqa: F811
     assert view["suggest"] == ["day", "slot"]            # opening: when should we come?
     _, view = browser.call("POST", f"/api/chat/{token}/messages", {"text": "Shaam"})
     assert view["suggest"] == ["day"]                    # slot known, day missing
-    _, view = browser.call("POST", f"/api/chat/{token}/messages", {"text": "Kal"})
+    assert view["days"] == ["Wed 23 Dec", "Thu 24 Dec", "Fri 25 Dec", "Sat 26 Dec"]   # real dates, no Sunday
+    _, view = browser.call("POST", f"/api/chat/{token}/messages", {"text": view["days"][1]})
     assert view["suggest"] == ["yes", "no"]              # the plan waits for yes
     _, view = browser.call("POST", f"/api/chat/{token}/messages", {"text": "Haan"})
     assert view["suggest"] == [] and fake.bookings("AWB0001") == 1

@@ -50,12 +50,12 @@ let shown = -1, sending = false, last = null;
 // Quick replies in the customer's language. Each one is just the text a
 // customer would type, so the agent reads it exactly like a typed message.
 const WORDS = {
-  en:       {tomorrow: "Tomorrow", dayafter: "Day after tomorrow", morning: "Morning", afternoon: "Afternoon", evening: "Evening", yes: "Yes", no: "No", typing: "typing…"},
-  hinglish: {tomorrow: "Kal", dayafter: "Parso", morning: "Subah", afternoon: "Dopahar", evening: "Shaam", yes: "Haan", no: "Nahi", typing: "typing…"},
-  hi:       {tomorrow: "कल", dayafter: "परसों", morning: "सुबह", afternoon: "दोपहर", evening: "शाम", yes: "हाँ", no: "नहीं", typing: "लिख रहे हैं…"},
-  ta:       {tomorrow: "நாளை", dayafter: "நாளை மறுநாள்", morning: "காலை", afternoon: "மதியம்", evening: "மாலை", yes: "ஆம்", no: "இல்லை", typing: "தட்டச்சு செய்கிறது…"},
+  en:       {morning: "Morning", afternoon: "Afternoon", evening: "Evening", yes: "Yes", no: "No", typing: "typing…"},
+  hinglish: {morning: "Subah", afternoon: "Dopahar", evening: "Shaam", yes: "Haan", no: "Nahi", typing: "typing…"},
+  hi:       {morning: "सुबह", afternoon: "दोपहर", evening: "शाम", yes: "हाँ", no: "नहीं", typing: "लिख रहे हैं…"},
+  ta:       {morning: "காலை", afternoon: "மதியம்", evening: "மாலை", yes: "ஆம்", no: "இல்லை", typing: "தட்டச்சு செய்கிறது…"},
 };
-const GROUPS = {day: ["tomorrow", "dayafter"], slot: ["morning", "afternoon", "evening"], yes: ["yes"], no: ["no"]};
+const GROUPS = {slot: ["morning", "afternoon", "evening"], yes: ["yes"], no: ["no"]};
 
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function words() { return WORDS[last && last.lang] || WORDS.en; }
@@ -72,9 +72,12 @@ function draw(data) {
   msgs.scrollTop = msgs.scrollHeight;
 }
 function drawQuick() {
-  const keys = (last && last.suggest || []).flatMap((g) => GROUPS[g] || []);
-  $("quick").hidden = !keys.length;
-  $("quick").innerHTML = keys.map((k) => `<button type="button" class="${k === "yes" ? "yes" : ""}" data-say="${esc(words()[k])}" ${sending ? "disabled" : ""}>${esc(words()[k])}</button>`).join("");
+  // Day buttons show the real dates we can deliver on (the server sends them);
+  // slot and yes/no buttons use the words above.
+  const labels = (last && last.suggest || []).flatMap((g) => g === "day" ? (last.days || []) : (GROUPS[g] || []).map((k) => words()[k]));
+  const yes = words().yes;
+  $("quick").hidden = !labels.length;
+  $("quick").innerHTML = labels.map((w) => `<button type="button" class="${w === yes ? "yes" : ""}" data-say="${esc(w)}" ${sending ? "disabled" : ""}>${esc(w)}</button>`).join("");
   document.querySelectorAll("#quick button").forEach((b) => b.onclick = () => send(b.dataset.say));
 }
 

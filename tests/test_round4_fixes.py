@@ -51,3 +51,34 @@ def test_after_the_sunday_answer_the_customer_picks_an_offered_day(store, tms, f
     send(store, tms, c, "shaam")
     send(store, tms, c, "haan")
     assert fake.bookings("AWB0001") == 1
+
+
+# ---------------------------------------------------------------- 2. day buttons: allowed days, real dates
+@pytest.mark.parametrize("when,expected", [
+    (FRI, ["2026-12-25", "2026-12-26", "2026-12-28"]),       # Sunday 27 left out
+    (SAT, ["2026-12-26", "2026-12-28", "2026-12-29"]),
+    (datetime(2026, 12, 25, 18, 30, tzinfo=dates.IST), ["2026-12-26", "2026-12-28"]),   # today's slots all started
+])
+def test_day_buttons_only_offer_days_we_deliver(monkeypatch, when, expected):
+    at(monkeypatch, when)
+    assert dates.allowed_days() == expected
+
+
+@pytest.mark.parametrize("lang", ["en", "hinglish", "hi", "ta"])
+@pytest.mark.parametrize("when", [FRI, SAT], ids=["Fri", "Sat"])
+def test_every_day_button_is_understood_as_its_date(monkeypatch, lang, when):
+    from app.understand import date_for, read
+    at(monkeypatch, when)
+    for day in dates.allowed_days():
+        label = date_words(day, lang)                       # what the button shows and sends
+        assert date_for(read(label, when)["day"], when) == day, label
+
+
+def test_tapping_a_day_button_after_the_sunday_answer_books_that_day(store, tms, fake, monkeypatch):
+    at(monkeypatch, SAT, fake)
+    c, _ = begin(store, tms, fake, lang="ta")
+    send(store, tms, c, "நாளை")                             # Sunday: we offer other days
+    send(store, tms, c, date_words("2026-12-28", "ta"))     # the Monday button
+    send(store, tms, c, "மாலை")
+    send(store, tms, c, "ஆம்")
+    assert fake.bookings("AWB0001") == 1
