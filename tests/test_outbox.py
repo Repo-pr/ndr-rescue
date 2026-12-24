@@ -244,12 +244,15 @@ def test_real_crash_between_save_and_send_recovers_with_the_saved_key(tmp_path, 
 
     def crash(*args):
         raise SystemExit("power cut")           # nothing reaches the TMS
+    real_send = outbox._send
     monkeypatch.setattr(outbox, "_send", crash)
     try:
         outbox.write(store, tms, "AWB0001", "reattempt", TOMORROW_AM)
     except SystemExit:
         pass
-    monkeypatch.undo()
+    # Put back only _send. (monkeypatch.undo() also removed the fixed test
+    # clock, so this test started failing once the real date passed 24 Dec.)
+    monkeypatch.setattr(outbox, "_send", real_send)
     assert fake.writes_sent() == 0
     saved_key = Store(path).rows("SELECT idem_key FROM outbox")[0]["idem_key"]
 
