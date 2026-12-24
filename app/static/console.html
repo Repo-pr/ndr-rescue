@@ -9,7 +9,7 @@
           --accent:#2563eb; --good:#067647; --warn:#b54708; --bad:#b42318; }
   * { box-sizing: border-box; }
   body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
-  header { display:flex; align-items:center; gap:12px; padding:10px 16px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 16px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
   header h1 { font-size:16px; margin:0; flex:1; }
   button, select, input, textarea { font:inherit; }
   button { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:6px 12px; cursor:pointer; }
@@ -37,20 +37,31 @@
   .pill.tester, .pill.demo { background:#f2f4f7; }
   .detail { padding:12px; overflow:auto; max-height:78vh; }
   .chat { display:flex; flex-direction:column; gap:6px; margin:10px 0; }
-  .msg { max-width:85%; padding:7px 10px; border-radius:10px; white-space:pre-wrap; }
+  .msg { max-width:85%; padding:7px 10px; border-radius:10px; white-space:pre-wrap; overflow-wrap:anywhere; }
   .msg.customer { align-self:flex-start; background:#f2f4f7; }
   .msg.agent { align-self:flex-end; background:#dbeafe; }
   .msg.person { align-self:flex-end; background:#fef0c7; }
   .msg.system { align-self:center; background:none; color:var(--muted); font-size:12px; }
   .why { font-size:11px; color:var(--muted); margin-top:2px; }
-  .box { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:8px 0; background:#fcfcfd; }
+  .box { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:8px 0; background:#fcfcfd; overflow-x:auto; }
   .box h3 { font-size:13px; margin:0 0 6px; }
   table { width:100%; border-collapse:collapse; font-size:12px; }
-  td, th { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  td, th { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
   .actions { display:flex; flex-wrap:wrap; gap:6px; }
   #login { max-width:320px; margin:12vh auto; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:10px; }
   .err { color:var(--bad); font-size:13px; min-height:1em; }
   @media (max-width: 800px) { main { grid-template-columns:1fr; } .list { max-height:40vh; } }
+  /* Phones: 16px fields so iPhones don't zoom in on tap, bigger buttons for thumbs,
+     one scroll for the whole page instead of boxes that scroll inside it. */
+  @media (max-width: 600px) {
+    input, select, textarea { font-size:16px; }
+    button { min-height:40px; }
+    header, .tiles, .labels, main { padding-left:8px; padding-right:8px; }
+    .panel { min-height:0; }
+    .detail { max-height:none; }
+    .msg { max-width:92%; }
+    td, th { padding:4px; }
+  }
 </style>
 </head>
 <body>
