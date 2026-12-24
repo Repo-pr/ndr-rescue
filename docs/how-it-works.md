@@ -33,7 +33,7 @@ above it.
 | `intake.py` | Finds NDRs by polling (last page first) and the webhook, and starts one chat per NDR. | Walking backwards means an NDR closing mid-walk can never make us skip one. |
 | `jobs.py` | Runs every minute: finish pending writes, tell customers, one reminder then a person, intake. | It runs once at start-up too, so writes left by a crash are finished at once. |
 | `lab.py` | The failure lab: books demo parcels while losing replies on purpose, then counts bookings in the TMS. | Proof you can watch, on demo data only. |
-| `auth.py` | Console login: one password, then a signed cookie. Five wrong tries lock you out for 10 minutes. | The cookie holds only an expiry time and a signature, so it can't be faked. |
+| `auth.py` | Console login: the desk password or the judge password, then a signed cookie. Five wrong tries lock you out for 10 minutes. | The cookie holds the expiry, the role and a signature, so a judge cookie can't be edited into a desk one. |
 | `main.py` | Builds the web app and plugs in all routes. Start it with `uvicorn app.main:app`. | One worker only, because the locks live in this one process. |
 | `main_paths.py` | Where the HTML pages are. | Kept apart so routes can import it without a loop. |
 
@@ -43,15 +43,16 @@ above it.
 | --- | --- |
 | `eval.py` | `POST /api/eval/conversations` and `.../{id}/messages`, exactly as the problem statement says. 404 for an unknown parcel, 503 when the TMS is down. |
 | `webhook.py` | `POST /api/tms/webhook/<secret>`. It only takes a parcel number and reads the NDR from the TMS itself. |
-| `chat.py` | `/c/<token>` (the customer's page) and its two API calls. 20 messages a minute per chat. |
-| `console.py` | `/api/console/*`: login, list, metrics, queue, one conversation, takeover, hand back, write as a person, correct a slot, demo chat, brands, failure lab. |
+| `chat.py` | `/c/<token>` (the customer's page) and its two API calls. 20 messages a minute per chat. `_suggest()` picks the quick-reply buttons. |
+| `console.py` | `/api/console/*`: login, session, list, metrics, queue, one conversation, takeover, hand back, write as a person, correct a slot, demo chat, brands, failure lab. |
 
 ## app/static/ (the pages)
 
+- `home.html`: the public page at `/`: the problem, how it works, and the measured proof.
 - `console.html`: the ops console. Plain HTML, CSS and JavaScript, no framework.
-- `chat.html`: the WhatsApp-style customer page.
+- `chat.html`: the WhatsApp-style customer page, with quick-reply buttons and a typing state.
 
-## tests/ (203 tests)
+## tests/ (488 tests)
 
 - `fake_tms.py` behaves like the real TMS: replays by key, books twice on a new key, loses replies after
   saving, forgets a key after a 422, and can be made slow or down.
@@ -66,9 +67,11 @@ above it.
 ## scripts/ (run by hand against the real sandbox)
 
 `probe_tms.py` and `probe_followups.py` (how the TMS behaves), `smoke_tms.py` (client and outbox),
-`smoke_intake.py` (polling), `run_samples.py` (scores chat files through the real endpoints).
+`smoke_intake.py` (polling), `run_samples.py` (scores chat files through the real endpoints, locally,
+on the server with `--base`, or from outside with `--remote`), `live_load.py` (30 chats at once on one key).
 
 ## deploy/ and the server files
 
 `Dockerfile` (the app container), `docker-compose.yml` (app plus Caddy), `Caddyfile` (HTTPS),
-`deploy/setup.sh` (one-time server setup), `deploy/update.sh` (pull and restart).
+`deploy/setup.sh` (one-time server setup), `deploy/update.sh` (pull and restart), `deploy/live-test.sh`
+(every live test), `deploy/restart-test.sh`, `deploy/check-gemini.sh`, `deploy/set-judge-password.sh`.

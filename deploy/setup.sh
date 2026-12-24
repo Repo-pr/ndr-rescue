@@ -34,7 +34,7 @@ mkdir -p data && sudo chown 1000:1000 data   # the app runs as uid 1000 inside t
 
 echo "== 4/7 Writing .env (secrets stay on this server)"
 if [ ! -f .env ]; then
-  if [ -z "${DOMAIN:-}" ]; then read -rp "Domain (for example 13-210-84-152.sslip.io): " DOMAIN </dev/tty; fi
+  if [ -z "${DOMAIN:-}" ]; then read -rp "Domain (for example ndr.example.com): " DOMAIN </dev/tty; fi
   while true; do
     read -rsp "Choose a console password (10+ characters: letters, digits, . _ @ ! % + = -): " ADMIN_PASSWORD </dev/tty; echo
     read -rsp "Type it again: " AGAIN </dev/tty; echo

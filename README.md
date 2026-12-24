@@ -3,11 +3,21 @@
 A chat agent that reaches customers whose cash-on-delivery parcel failed (an NDR), fixes what can be
 fixed, and writes the result into Dellivery's TMS exactly once. Built for India AI Open Round 2.
 
-- **Live:** https://13-210-84-152.sslip.io (console at `/console`), moving to https://ndr.priyanshuraj.xyz once its DNS works
+- **Live:** https://ndr.priyanshuraj.xyz (the console is at `/console`; judges get their own login)
 - **Discovery note:** [docs/discovery.md](docs/discovery.md)
 - **How every file works, in plain words:** [docs/how-it-works.md](docs/how-it-works.md)
-- **Proof:** [300 samples](docs/sample-results.md), [our own messier chats](docs/messy-results.md),
-  [what the TMS really does](docs/tms-probe.md), [cost per rescue](docs/cost.md)
+
+## Proof, measured
+
+| What | Result | Where |
+| --- | --- | --- |
+| Sample chats on the live site, 25 Dec 2026 | 279/279 | [live result](docs/live-sample-results.md) |
+| The 21 no-reply samples (need the server's clock, so run on the sandbox) | 300/300 with them | [all 300](docs/sample-results.md) |
+| 30 chats at the same moment on one TMS key, live | every write in the TMS exactly once (24 bookings, 6 returns) | [result](docs/live-load-results.md) |
+| Our own 35 harder chats (typos, emoji, mixed scripts) | 35/35 | [result](docs/messy-results.md) |
+| Automated tests | 488, run five times in a row before each commit | `tests/` |
+| What the TMS really does | probed and written down | [docs/tms-probe.md](docs/tms-probe.md) |
+| Cost per rescued parcel | about ₹1 (estimate, 40% rescue rate assumed) | [docs/cost.md](docs/cost.md) |
 
 ## What it does
 
@@ -20,8 +30,11 @@ fixed, and writes the result into Dellivery's TMS exactly once. Built for India 
 4. **Repeats the plan and waits for YES** before every write. Only STOP needs no YES.
 5. **Writes to the TMS safely:** every write is saved with its own Idempotency-Key before it is sent,
    retried with the same key, and finished after a crash.
-6. **Lets the desk see everything:** live list by rupees at risk, chat view with the rule behind every
-   reply, timeline, takeover, hand back, a needs-a-person queue, metrics and a slot correction flow.
+6. **Lets the desk see everything:** live list by rupees at risk, chat view with the reason behind every
+   reply, a timeline in plain sentences, takeover, hand back, a needs-a-person queue, metrics with a
+   tooltip each, and a slot correction flow. Works on a phone.
+7. **Makes replying easy for the customer:** quick-reply buttons for the day, the slot and Yes in their
+   language, which send ordinary text through the same agent and the same YES step.
 
 ## Run it on your computer
 
@@ -38,13 +51,16 @@ chat. Run the tests with `python -m pytest`.
 
 On a fresh Ubuntu 24.04 server (AWS Lightsail, $7 a month), with ports 80 and 443 open:
 ```
-curl -fsSL https://raw.githubusercontent.com/Repo-pr/ndr-rescue/main/deploy/setup.sh | DOMAIN=13-210-84-152.sslip.io bash
+curl -fsSL https://raw.githubusercontent.com/Repo-pr/ndr-rescue/main/deploy/setup.sh | DOMAIN=ndr.example.com bash
 ```
 It asks for the console password and an optional Gemini key on the server itself; nothing secret is in
 this repo. Then:
 - check it: `bash ~/ndr-rescue/deploy/check.sh`
 - update it: `bash ~/ndr-rescue/deploy/update.sh`
-- move it to a new domain: `bash ~/ndr-rescue/deploy/set-domain.sh ndr.priyanshuraj.xyz`
+- set the judge login: `bash ~/ndr-rescue/deploy/set-judge-password.sh`
+- add the Gemini key later: `bash ~/ndr-rescue/deploy/add-gemini-key.sh`
+- run every live test (samples, 30 at once, restart mid-write, Gemini): `bash ~/ndr-rescue/deploy/live-test.sh`
+- move it to a new domain: `bash ~/ndr-rescue/deploy/set-domain.sh ndr.example.com`
 
 On the server, sandbox NDRs are recorded but nobody is messaged automatically (`CONTACT_PER_RUN=0`),
 because sandbox customers can't reply. Use "Try a demo chat" in the console to play the customer.
@@ -89,7 +105,8 @@ Docker with automatic restart; the database lives on the server's disk with a da
   address, must answer one label from a fixed list, has 5 seconds, and never writes to the TMS or the
   customer: a label only picks a fixed reply, and every write still needs YES. Tests check each of
   these limits (`tests/test_step7.py`).
-- **In building it:** Claude helped write the code and tests. Every piece was checked by tests (203,
-  run five times in a row before each commit), by runs against the real TMS sandbox (probe, smoke
-  tests, the 300 samples, our own 35 chats, the failure lab), and by a code review that found nine
-  problems, each fixed with a failing test first.
+- **In building it:** Claude helped write the code and tests. Every piece was checked by tests (488,
+  run five times in a row before each commit), by runs against the real TMS sandbox and the live site
+  (probe, smoke tests, the samples, our own 35 chats, 30 chats at once, the failure lab), and by code
+  reviews whose findings were each fixed with a failing test first. The screens were checked in real
+  Chromium at 1440px and 390px.
