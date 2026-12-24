@@ -162,3 +162,62 @@ def test_console_page_is_served(ops):
     req = urllib.request.Request(f"http://127.0.0.1:{browser.port}/console")
     with urllib.request.urlopen(req, timeout=10) as resp:
         assert resp.status == 200 and b"Ops console" in resp.read()
+
+
+# ---------------------------------------------------------------- judge login
+@pytest.fixture
+def judge(ops, monkeypatch):
+    monkeypatch.setattr(config, "JUDGE_PASSWORD", "judge-password-1")
+    browser, store, tms, fake = ops
+    assert browser.call("POST", "/api/console/login", {"password": "judge-password-1"}) == (200, {"ok": True, "role": "judge"})
+    return ops
+
+
+def test_judge_can_look_at_everything(judge):
+    browser, store, *_ = judge
+    assert browser.call("GET", "/api/console/me") == (200, {"role": "judge"})
+    for path in ("/api/console/ndrs", "/api/console/metrics", "/api/console/queue", "/api/console/brands",
+                 f"/api/console/conversations/{_conv(store, 'AWB0001')}"):
+        assert browser.call("GET", path)[0] == 200
+
+
+def test_judge_cannot_change_brand_settings(judge):
+    browser, store, *_ = judge
+    body = {"tone": "formal", "actions": ["reattempt"], "languages": ["en"]}
+    assert browser.call("POST", "/api/console/brands/Plum", body)[0] == 403
+    assert store.rows("SELECT COUNT(*) n FROM brands")[0]["n"] == 0
+
+
+def test_judge_cannot_touch_a_live_customers_chat(judge):
+    browser, store, *_ = judge
+    c = _conv(store, "AWB0001")                                  # a live chat (channel chat)
+    assert browser.call("POST", f"/api/console/conversations/{c}/takeover")[0] == 403
+    assert browser.call("POST", f"/api/console/conversations/{c}/correct",
+                        {"date": "2026-12-24", "slot": "evening", "reason": "x"})[0] == 403
+
+
+def test_judge_can_act_on_a_demo_chat(judge):
+    browser, store, tms, _ = judge
+    conv_id, _ = agent.start(store, tms, tms.ndr("AWB0003"), channel="demo")
+    assert browser.call("POST", f"/api/console/conversations/{conv_id}/takeover")[0] == 200
+    assert browser.call("POST", f"/api/console/conversations/{conv_id}/messages", {"text": "Hi from the desk"})[0] == 200
+
+
+def test_ops_can_still_change_brand_settings(ops):
+    browser, store, *_ = ops
+    browser.call("POST", "/api/console/login", {"password": "right-password"})
+    body = {"tone": "formal", "actions": ["reattempt"], "languages": ["en"]}
+    assert browser.call("POST", "/api/console/brands/Plum", body)[0] == 200
+
+
+def test_no_judge_password_means_no_judge_login(ops, monkeypatch):
+    browser, *_ = ops
+    monkeypatch.setattr(config, "JUDGE_PASSWORD", "")
+    assert browser.call("POST", "/api/console/login", {"password": ""})[0] == 401
+
+
+def test_a_judge_cookie_edited_to_say_ops_is_refused():
+    token = auth.make_token("judge")
+    expiry, _, sig = token.split(".")
+    assert auth.role_of(token) == "judge"
+    assert auth.role_of(f"{expiry}.ops.{sig}") is None

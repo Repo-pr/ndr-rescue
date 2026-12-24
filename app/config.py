@@ -22,6 +22,8 @@ WEBHOOK_TOKEN = os.environ.get("WEBHOOK_TOKEN", "")
 
 # Ops console login. If ADMIN_PASSWORD is empty, nobody can log in.
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+# A second login for judges: they can look and try demo chats, not change settings.
+JUDGE_PASSWORD = os.environ.get("JUDGE_PASSWORD", "")
 # Signs the login cookie. Empty means a new random one each start (everyone logs in again).
 SESSION_SECRET = os.environ.get("SESSION_SECRET", "")
 

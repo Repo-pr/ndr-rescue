@@ -20,6 +20,7 @@ from app.templates import date_words, say, slot_words
 
 router = APIRouter(prefix="/api/console")
 login_needed = [Depends(auth.require_login)]
+ops_only = [Depends(auth.require_ops)]
 
 LABEL = {"poll": "live", "webhook": "live", "eval": "tester", "demo": "demo"}
 RESOLVED = ("done", "closed", "opted_out")
@@ -54,11 +55,17 @@ class Correction(BaseModel):
 @router.post("/login")
 def login(body: Login, request: Request, response: Response):
     ip = request.client.host if request.client else "?"
-    if not auth.password_ok(body.password, ip):
+    role = auth.login_role(body.password, ip)
+    if role is None:
         raise HTTPException(401, "Wrong password")
-    response.set_cookie(auth.COOKIE, auth.make_token(), max_age=auth.HOURS * 3600, httponly=True,
+    response.set_cookie(auth.COOKIE, auth.make_token(role), max_age=auth.HOURS * 3600, httponly=True,
                         secure=request.url.scheme == "https", samesite="strict")
-    return {"ok": True}
+    return {"ok": True, "role": role}
+
+
+@router.get("/me", dependencies=login_needed)
+def me(request: Request):
+    return {"role": request.state.role}
 
 
 @router.post("/logout")
@@ -187,6 +194,7 @@ def takeover(conv_id: str, request: Request):
     store = request.app.state.store
     with agent._lock(conv_id):
         conv = _conv(store, conv_id)
+        _may_act(request, conv)
         if conv["state"] == "opted_out":
             raise HTTPException(409, "The customer said STOP. We do not message them.")
         conv["state"] = "human"
@@ -200,6 +208,7 @@ def handback(conv_id: str, request: Request):
     store = request.app.state.store
     with agent._lock(conv_id):
         conv = _conv(store, conv_id)
+        _may_act(request, conv)
         if conv["state"] != "human":
             raise HTTPException(409, "Only a chat a person holds can be handed back")
         conv["state"], conv["unclear"] = "open", 0
@@ -214,6 +223,7 @@ def person_message(conv_id: str, body: Text, request: Request):
     """A person writes to the customer. Only while they hold the chat."""
     store = request.app.state.store
     conv = _conv(store, conv_id)
+    _may_act(request, conv)
     if conv["state"] != "human":
         raise HTTPException(409, "Take over the chat first")
     text = body.text.strip()[:1000]
@@ -228,6 +238,7 @@ def correct(conv_id: str, body: Correction, request: Request):
     """Fix a wrong reschedule: new slot to the TMS, then tell the customer."""
     store = request.app.state.store
     conv = _conv(store, conv_id)
+    _may_act(request, conv)
     if not body.reason.strip():
         raise HTTPException(422, "Say why, so the timeline explains it")
     tms = request.app.state.make_tms(conv["tms_key"])
@@ -244,6 +255,12 @@ def _conv(store, conv_id):
     if conv is None:
         raise HTTPException(404, "No such conversation")
     return conv
+
+
+def _may_act(request, conv):
+    """Judges may take over, write and correct only on demo chats, never a live customer's."""
+    if getattr(request.state, "role", "ops") != "ops" and conv.get("channel") != "demo":
+        raise HTTPException(403, "The judge login can act only on demo chats")
 
 
 def _public(conv):
@@ -286,7 +303,7 @@ def list_brands(request: Request):
             "languages": brands.LANGUAGES, "tones": brands.TONES}
 
 
-@router.post("/brands/{name}", dependencies=login_needed)
+@router.post("/brands/{name}", dependencies=ops_only)
 def save_brand(name: str, body: BrandSettings, request: Request):
     error = brands.save(request.app.state.store, name[:60], body.tone, body.actions, body.languages)
     if error:
