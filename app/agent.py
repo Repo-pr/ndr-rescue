@@ -268,6 +268,16 @@ def _reattempt(conv, found, plan, now):
         # Never guess the missing part: ask for it. (The hidden review caught
         # "kal 5 baje ke baad" being booked for the morning.)
         conv["state"] = "open"
+        if day and (problem := dates.day_problem(day, now)):
+            # A day we can't deliver on at all (a Sunday, too far ahead, or today
+            # with every slot started): say why and offer the nearest days.
+            conv["plan"] = {"action": "reattempt", "date": None, "slot": slot}
+            days = dates.nearest_days(day, now)
+            if not days:
+                return _handoff(conv, "no allowed delivery day left")
+            offer = say("or", lang).join(date_words(d, lang) for d in days)
+            return [say(f"why_{problem}", lang) + " " + say("offer_days", lang, days=offer)], \
+                f"day {day} not possible ({problem}): offered {', '.join(days)}"
         conv["plan"] = {"action": "reattempt", "date": day, "slot": slot}
         if day:
             return [say("ask_slot", lang, date=date_words(day, lang))], f"day {day} but no slot: asked for the slot"

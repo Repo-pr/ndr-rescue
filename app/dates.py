@@ -66,3 +66,34 @@ def nearest_valid(day_text, slot, now=None):
             if check_reattempt(day.isoformat(), s, now) is None:
                 return day.isoformat(), s
     return None
+
+
+def allowed_days(now=None):
+    """Days we can still deliver on: today to 3 days ahead, not Sunday, with at
+    least one slot that has not started. Used for the day buttons and offers."""
+    now = now or now_ist()
+    days = [now.date() + timedelta(days=i) for i in range(4)]
+    return [d.isoformat() for d in days if any(check_reattempt(d.isoformat(), s, now) is None for s in SLOTS)]
+
+
+def day_problem(day_text, now=None):
+    """Why no slot at all can be booked on this day (SUNDAY, OUT_OF_WINDOW,
+    SLOT_PASSED, BAD_DATE), or None if some slot is still allowed."""
+    if day_text in allowed_days(now):
+        return None
+    reasons = [check_reattempt(day_text, s, now) for s in SLOTS]
+    for r in ("BAD_DATE", "SUNDAY", "OUT_OF_WINDOW", "SLOT_PASSED"):
+        if r in reasons:
+            return r
+    return reasons[0]
+
+
+def nearest_days(day_text, now=None, n=2):
+    """The n allowed days closest to the one asked for, in date order."""
+    try:
+        wanted = date.fromisoformat(day_text)
+    except (TypeError, ValueError):
+        wanted = (now or now_ist()).date()
+    days = allowed_days(now)
+    days.sort(key=lambda d: (abs((date.fromisoformat(d) - wanted).days), -(date.fromisoformat(d) - wanted).days))
+    return sorted(days[:n])

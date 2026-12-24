@@ -125,6 +125,13 @@ T = {
         "hi": "धन्यवाद। आपका अनुरोध प्रोसेस हो रहा है। पूरा होते ही यहाँ पुष्टि करूँगा।",
         "ta": "நன்றி. உங்கள் கோரிக்கை செயலாக்கப்படுகிறது. முடிந்ததும் இங்கே உறுதிப்படுத்துவேன்.",
     },
+    "offer_days": {
+        "en": "The nearest days we can come are {days}. Which day suits you?",
+        "hinglish": "Sabse paas ke din {days} hain. Kaunsa din theek rahega?",
+        "hi": "सबसे नज़दीकी दिन {days} हैं। कौन सा दिन ठीक रहेगा?",
+        "ta": "நாங்கள் வரக்கூடிய அருகிலுள்ள நாட்கள் {days}. எந்த நாள் உங்களுக்கு சரி?",
+    },
+    "or": {"en": " or ", "hinglish": " ya ", "hi": " या ", "ta": " அல்லது "},
     "ask_slot": {
         "en": "Thanks. What time on {date}: morning, afternoon or evening?",
         "hinglish": "Dhanyavaad. {date} ko kis samay: subah, dopahar ya shaam?",
