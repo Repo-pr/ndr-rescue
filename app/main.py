@@ -44,6 +44,10 @@ def create_app(store=None, make_tms=None, run_jobs=None):
     app.include_router(console_router)
     app.include_router(chat_router)
 
+    @app.get("/", include_in_schema=False)
+    def home_page():                         # public: what this is, and measured proof
+        return FileResponse(STATIC / "home.html")
+
     @app.get("/console", include_in_schema=False)
     def console_page():
         return FileResponse(STATIC / "console.html")

@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NDR Rescue for Dellivery</title>
+<meta name="description" content="A chat agent that rescues failed cash-on-delivery parcels in English, Hinglish, Hindi and Tamil, and writes each fix into the TMS exactly once.">
+<style>
+  /* One small style sheet, no framework. The same colours as the console. */
+  :root { --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --bg:#f8fafc; --card:#fff;
+          --accent:#4338ca; --accent-soft:#eef2ff; --good:#047857; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+         color:var(--ink); background:var(--bg); }
+  a { color:var(--accent); }
+  a:focus-visible, .btn:focus-visible { outline:3px solid #a5b4fc; outline-offset:2px; }
+  .wrap { max-width:1040px; margin:0 auto; padding:0 20px; }
+  nav { display:flex; align-items:center; justify-content:space-between; padding:18px 0; }
+  .logo { font-weight:700; letter-spacing:-.01em; display:flex; align-items:center; gap:10px; }
+  .logo i { width:28px; height:28px; border-radius:8px; background:var(--accent); display:inline-grid;
+            place-items:center; color:#fff; font-style:normal; font-size:15px; }
+  .btn { display:inline-block; padding:11px 18px; border-radius:10px; font-weight:600; text-decoration:none;
+         border:1px solid var(--line); background:var(--card); color:var(--ink); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  header.hero { padding:48px 0 40px; }
+  .eyebrow { color:var(--accent); font-weight:600; font-size:14px; letter-spacing:.04em; text-transform:uppercase; }
+  h1 { font-size:clamp(30px, 5vw, 48px); line-height:1.15; letter-spacing:-.02em; margin:10px 0 16px; max-width:760px; }
+  .lead { font-size:18px; color:var(--muted); max-width:680px; margin:0 0 26px; }
+  .actions { display:flex; gap:12px; flex-wrap:wrap; }
+  section { padding:40px 0; border-top:1px solid var(--line); }
+  h2 { font-size:24px; letter-spacing:-.01em; margin:0 0 6px; }
+  .sub { color:var(--muted); margin:0 0 22px; }
+  .grid { display:grid; gap:14px; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; }
+  .big { font-size:30px; font-weight:700; letter-spacing:-.02em; line-height:1.2; }
+  .card p { margin:6px 0 0; color:var(--muted); font-size:15px; }
+  .step b { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%;
+            background:var(--accent-soft); color:var(--accent); margin-bottom:8px; }
+  .step h3 { margin:0; font-size:17px; }
+  .proof { display:grid; gap:10px; }
+  .proof .row { display:grid; grid-template-columns:150px 1fr; gap:16px; align-items:baseline;
+                background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 18px; }
+  .proof .num { font-size:24px; font-weight:700; color:var(--good); }
+  .proof .row p { margin:0; }
+  .proof small { color:var(--muted); display:block; }
+  .source { font-size:13px; color:var(--muted); margin-top:14px; }
+  footer { padding:28px 0 40px; color:var(--muted); font-size:14px; border-top:1px solid var(--line); }
+  @media (max-width:600px) {
+    header.hero { padding:20px 0 28px; }
+    .lead { font-size:16px; }
+    .proof .row { grid-template-columns:1fr; gap:2px; }
+    nav .btn { padding:8px 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav aria-label="Main">
+    <span class="logo"><i aria-hidden="true">N</i>NDR Rescue</span>
+    <a class="btn" href="/console">Open the console</a>
+  </nav>
+
+  <header class="hero">
+    <div class="eyebrow">For Dellivery's delivery desk</div>
+    <h1>Rescue failed cash-on-delivery parcels before they go back.</h1>
+    <p class="lead">When a delivery fails, NDR Rescue messages the customer within minutes, in English,
+      Hinglish, Hindi or Tamil. It fixes the slot, the address or the payment, asks the customer to confirm,
+      and writes the result into the TMS exactly once.</p>
+    <div class="actions">
+      <a class="btn primary" href="/console">Open the console</a>
+      <a class="btn" href="https://github.com/Repo-pr/ndr-rescue">See the code</a>
+    </div>
+  </header>
+
+  <section aria-labelledby="problem">
+    <h2 id="problem">The problem</h2>
+    <p class="sub">Today a 40-person desk phones customers from a spreadsheet.</p>
+    <div class="grid">
+      <div class="card"><div class="big">18%</div><p>of cash-on-delivery parcels fail on the first try.</p></div>
+      <div class="card"><div class="big">About 35%</div><p>of those customers are reached by phone, often after the parcel is already marked for return.</p></div>
+      <div class="card"><div class="big">₹150 to ₹200</div><p>lost by the brand on every parcel that goes back.</p></div>
+    </div>
+    <p class="source">Source: Dellivery's client brief and kick-off call in the pilot pack.</p>
+  </section>
+
+  <section aria-labelledby="how">
+    <h2 id="how">How it works</h2>
+    <p class="sub">Four steps, and a person can take over any chat at any time.</p>
+    <div class="grid">
+      <div class="card step"><b>1</b><h3>Spot the failure</h3><p>It reads new failed deliveries from the TMS every minute, and from its webhook, so none is missed.</p></div>
+      <div class="card step"><b>2</b><h3>Reach the customer</h3><p>It writes in the customer's language and follows them if they switch.</p></div>
+      <div class="card step"><b>3</b><h3>Understand and confirm</h3><p>Rules read the reply first. An AI model is asked only when the rules can't, and sees masked text only. Nothing is written until the customer says yes.</p></div>
+      <div class="card step"><b>4</b><h3>Write it once</h3><p>Each change is saved with its own key before it is sent, and retried with the same key, so a slot is never booked twice.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="proof">
+    <h2 id="proof">Measured proof</h2>
+    <p class="sub">Every number here was measured against the real TMS sandbox. Each links to its full result.</p>
+    <div class="proof">
+      <div class="row"><span class="num">279 / 279</span><p>sample chats correct on this live site, 25 Dec 2026.
+        <small>The other 21 samples, where the customer never replies, need a server-side clock and pass on the sandbox (300/300).
+        <a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/live-sample-results.md">Live result</a> ·
+        <a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/sample-results.md">All 300</a></small></p></div>
+      <div class="row"><span class="num">30 / 30</span><p>chats at the same moment on one TMS key, each write in the TMS exactly once, 25 Dec 2026.
+        <small><a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/live-load-results.md">Result</a></small></p></div>
+      <div class="row"><span class="num">35 / 35</span><p>harder chats we wrote ourselves: typos, emoji, mixed scripts, split pincodes.
+        <small><a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/messy-results.md">Result</a></small></p></div>
+      <div class="row"><span class="num">About ₹1</span><p>per rescued parcel, against a limit of ₹10.
+        <small>An estimate: measured message and AI counts, with a 40% rescue rate assumed.
+        <a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/cost.md">How it is worked out</a></small></p></div>
+    </div>
+  </section>
+
+  <footer>
+    Built for AccioJob India AI Open, Round 2. This page holds no customer data; all tests use sandbox parcels.
+    · <a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/discovery.md">Discovery note</a>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,5 +1,6 @@
 """The two /api/eval endpoints, called over real HTTP like the organisers will."""
 import json
+import re
 import socket
 import threading
 import time
@@ -146,3 +147,11 @@ def test_health_still_answers(api):
     server, _ = api
     with urllib.request.urlopen(f"http://127.0.0.1:{server.port}/health", timeout=10) as resp:
         assert resp.status == 200
+
+
+def test_home_page_is_public_and_links_to_the_console_and_repo(api):
+    server, _ = api
+    with urllib.request.urlopen(f"http://127.0.0.1:{server.port}/", timeout=10) as resp:
+        html = resp.read().decode()
+    assert resp.status == 200 and 'href="/console"' in html and "github.com/Repo-pr/ndr-rescue" in html
+    assert not re.search(r"\b[6-9]\d{9}\b", html)          # no phone numbers
