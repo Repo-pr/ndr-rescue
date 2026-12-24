@@ -144,6 +144,11 @@ def _decide(store, tms, conv, found, now, text=""):
     if conv["state"] == "confirm" and found.get("yes") and not found.get("no") and not changes \
             and not found.get("money"):
         return _execute(store, tms, conv, plan, now)
+    if conv["state"] == "confirm" and plan.get("action") == "rto" and found.get("return") \
+            and not found.get("no") and not changes and not found.get("money"):
+        # We asked "shall we return it?" and they said "yes cancel" / "return kar do":
+        # asking for the return IS the yes. ("cancel mat karo" is never a return.)
+        return _execute(store, tms, conv, plan, now)
 
     prefix = [say("no_promise_short", lang)] if found.get("money") and changes else []
 

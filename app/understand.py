@@ -326,7 +326,12 @@ def read_slot(text):
 PIN_WORDS = r"(pincode|pin code|pin|zip|पिनकोड|पिन|பின்கோடு|பின்)"
 NEAR_BEFORE = r"^(near|landmark|opp\.?|opposite|behind|next to|beside)\s+"
 NEAR_AFTER = r"\s+(ke paas|ke pass|के पास|அருகில்)$"
-INTRO = (r"^(it is|it's|its|address is|my address is|my new address is|new address is|correct address is|"
+INTRO = (r"^(my (home|house|flat|delivery) address is|my (house|home|flat) is|the delivery address is|"
+         r"delivery address is|the address is|i live at|i stay at|i'?m at|we live at|"
+         r"mera ghar ka (address|pata) hai|mera ghar ka (address|pata)|mera ghar hai|mera ghar|ghar ka (address|pata) hai|"
+         r"मेरा घर का पता है|मेरे घर का पता है|मेरा घर है|मेरा घर|घर का पता है|घर का पता|"
+         r"என் வீட்டு முகவரி|என் வீடு|எங்க வீடு|\ben veettu mugavari\b|\ben veedu\b|\benga veedu\b|"
+         r"it is|it's|its|address is|my address is|my new address is|new address is|correct address is|"
          r"address:|full address:|mera address hai|mera address|address hai|mera pata hai|naya address|"
          r"मेरा पता है|मेरा पता|पता है|என் முகவரி|முகவரி)\s*")
 # Filler before an address: "no, Flat 7 ..." or "haan ji, House 3 ...".
