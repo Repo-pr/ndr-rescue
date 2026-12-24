@@ -113,7 +113,10 @@ def write(store, tms, awb, action, payload):
 
     # 1. Checks that may call the TMS happen BEFORE the lock.
     reason, payload = _check(tms, action, payload, deadline)
-    if reason:
+    # The pincode could not be checked because the TMS is not answering: save the
+    # write but DON'T send it. flush() checks the pincode first and sends it then.
+    hold = reason == "PINCODE_UNCHECKED"
+    if reason and not hold:
         return Outcome("invalid", reason)
     body = _body(payload)
 
@@ -131,14 +134,19 @@ def write(store, tms, awb, action, payload):
             row = {"tenant": tms.tenant, "awb": awb, "action": action, "payload": body,
                    "idem_key": f"ndr-{uuid.uuid4().hex}", "status": "pending", "attempts": 0}
             row["id"] = store.run(
-                "INSERT INTO outbox(tenant, awb, action, payload, idem_key, status, attempts,"
-                " created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
-                (tms.tenant, awb, action, body, row["idem_key"], "pending", 0, _now(), _now()))
+                "INSERT INTO outbox(tenant, awb, action, payload, idem_key, status, attempts, error,"
+                " created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (tms.tenant, awb, action, body, row["idem_key"], "pending", 0,
+                 "PINCODE_UNCHECKED" if hold else None, _now(), _now()))
             timeline.add(store, tms.tenant, awb, "write_saved", action=action, key=row["idem_key"],
                          why="saved with its key before sending")
         else:
             row = choice
 
+    if hold:
+        timeline.add(store, tms.tenant, awb, "write_result", action=action, code="PINCODE_UNCHECKED",
+                     why="TMS not answering: pincode not checked yet, so the address waits")
+        return Outcome("pending", "PINCODE_UNCHECKED")
     # 3. Send outside the lock.
     return _send(store, tms, row, deadline)
 
@@ -229,9 +237,25 @@ def flush(store, tms):
         payload = json.loads(row["payload"])
         if row["action"] == "reattempt" and check_reattempt(payload["date"], payload["slot"]):
             results.append(_settle_late(store, tms, row))
+        elif row["action"] == "address" and row["error"] == "PINCODE_UNCHECKED":
+            results.append(_check_then_send(store, tms, row, payload))
         else:
             results.append(_send(store, tms, row))
     return results
+
+
+def _check_then_send(store, tms, row, payload):
+    """An address saved while the TMS was down. Check its pincode now; send it
+    only if the pincode is served. Never send an address we could not check."""
+    reason, _ = _check(tms, "address", payload, tms.clock() + WRITE_BUDGET)
+    if reason == "PINCODE_UNCHECKED":
+        return Outcome("pending", reason)                # still down: try again next minute
+    if reason:                                           # bad or not served: a person tells the customer
+        timeline.add(store, row["tenant"], row["awb"], "write_result", action="address", code=reason,
+                     why="pincode checked later and refused: not sent")
+        return _finish(store, row, "rejected", reason)
+    store.change("UPDATE outbox SET error=NULL WHERE id=? AND status='pending'", (row["id"],))
+    return _send(store, tms, row)
 
 
 def _settle_late(store, tms, row):

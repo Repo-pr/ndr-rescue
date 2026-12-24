@@ -169,7 +169,8 @@ def test_whole_address_with_no_commas():
 # ---------------------------------------------------------------- 7. "take it back" on a refused parcel
 @pytest.mark.parametrize("text", ["Take it back", "please take it back", "take back the parcel",
                                   "wapas le jao", "isko wapas le jaao", "वापस ले जाओ", "திருப்பி எடுத்துட்டு போங்க",
-                                  "thirumbi eduthuttu ponga"])
+                                  "thirumbi eduthuttu ponga", "return kar do", "isko return kar dijiye",
+                                  "wapas bhej do", "रिटर्न कर दो", "return pannunga"])
 def test_take_it_back_is_a_return(store, tms, fake, text):
     c, _ = begin(store, tms, fake, reason="CUSTOMER_REFUSED")
     say(store, tms, c, text)
@@ -195,3 +196,12 @@ def test_google_pay_in_tamil_starts_the_pay_online_plan(store, tms, fake):
 def test_roman_tamil_maalai_is_evening(text, day):
     found = r(text)
     assert found.get("slot") == "evening" and found.get("day") == day
+
+
+def test_return_kar_do_then_haan_confirms_one_return(store, tms, fake):
+    """Found by the 30-chats-at-once test: "return kar do" was read as a plain yes."""
+    c, _ = begin(store, tms, fake, reason="CUSTOMER_REFUSED")
+    say(store, tms, c, "return kar do")
+    assert plan(store, c) == {"action": "rto"}
+    say(store, tms, c, "haan")
+    assert fake.ships["AWB0001"]["status"] == "RTO_CONFIRMED"

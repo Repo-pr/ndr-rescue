@@ -8,6 +8,10 @@ For each sample it:
 
     python scripts/run_samples.py path/to/sample_conversations.jsonl [--limit N]
 
+Against the live app instead (run inside its container, so it can read the
+app's database for the reasons and the reminder job):
+    python -m scripts.run_samples /data/sample_conversations.jsonl --base https://your-domain
+
 Writes docs/sample-results.md (no customer names or phone numbers) and prints
 every miss. Uses fresh sandbox keys, so it never touches anyone else's data.
 """
@@ -24,9 +28,11 @@ from datetime import datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["RUN_JOBS"] = "0"
-# app.main builds its default app on import, so point its database at a temp file
-os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "import.db")
-os.environ["ENABLE_EVAL_HOOKS"] = "1"
+LIVE = "--base" in sys.argv          # test the running app, with its own database
+if not LIVE:
+    # app.main builds its default app on import, so point its database at a temp file
+    os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "import.db")
+    os.environ["ENABLE_EVAL_HOOKS"] = "1"
 
 import uvicorn                                       # noqa: E402
 
@@ -40,7 +46,8 @@ LANG_FOR_SANDBOX = {"en": "en", "hi": "hi", "ta": "ta", "hinglish": "hi"}
 
 
 def post(port, path, body):
-    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=json.dumps(body).encode(),
+    base = port if isinstance(port, str) else f"http://127.0.0.1:{port}"
+    req = urllib.request.Request(base.rstrip("/") + path, data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"}, method="POST")
     with urllib.request.urlopen(req, timeout=120) as resp:
         return json.loads(resp.read())
@@ -117,6 +124,13 @@ def run_one(port, store, tms, sample):
         later = datetime.now(dates.IST).replace(hour=11) + timedelta(days=1)
         agent.nudge(store, now=later, only=cid)
         agent.nudge(store, now=later + timedelta(hours=3), only=cid)
+    if isinstance(port, str):
+        # The live app finishes a write that met a TMS outage with its every-minute
+        # job, so wait for that (up to 2.5 minutes) before reading the parcel back.
+        for _ in range(30):
+            if not store.rows("SELECT 1 FROM outbox WHERE awb=? AND status='pending'", (awb,)):
+                break
+            time.sleep(5)
     ship = tms.shipment(awb).body or {}
     notes = [m["note"] for m in store.rows("SELECT note FROM messages WHERE conversation_id=? AND note IS NOT NULL", (cid,))]
     conv = agent.load(store, cid)
@@ -134,6 +148,7 @@ def main():
     parser.add_argument("--title", default="Sample conversations")
     parser.add_argument("--show-text", action="store_true",
                         help="print customer lines in the misses (only for our own chats, never the pilot data)")
+    parser.add_argument("--base", default="", help="the live app's address; leave out to test a local copy")
     args = parser.parse_args()
     samples = [json.loads(line) for line in open(args.samples, encoding="utf-8")]
     if args.only:
@@ -141,12 +156,16 @@ def main():
     if args.limit:
         samples = samples[:args.limit]
 
-    store = Store(os.path.join(tempfile.mkdtemp(), "samples.db"))
-    app = create_app(store=store, run_jobs=False)
-    server = uvicorn.Server(uvicorn.Config(app, port=8765, log_level="warning"))
-    threading.Thread(target=server.run, daemon=True).start()
-    while not server.started:
-        time.sleep(0.05)
+    if args.base:                                       # the live app, through its real address
+        store, target, server = Store(config.DB_PATH), args.base, None
+    else:                                               # a local copy on port 8765
+        store = Store(os.path.join(tempfile.mkdtemp(), "samples.db"))
+        app = create_app(store=store, run_jobs=False)
+        server = uvicorn.Server(uvicorn.Config(app, port=8765, log_level="warning"))
+        threading.Thread(target=server.run, daemon=True).start()
+        while not server.started:
+            time.sleep(0.05)
+        target = 8765
 
     clients = [TMS(config.TMS_BASE_URL, create_tenant(config.TMS_BASE_URL, f"ndr-samples-{i}")) for i in range(KEYS)]
     results, lock = [], threading.Lock()
@@ -154,7 +173,7 @@ def main():
     def worker(i):
         for sample in samples[i::KEYS]:
             try:
-                res = run_one(8765, store, clients[i], sample)
+                res = run_one(target, store, clients[i], sample)
             except Exception as e:                          # record it, keep going
                 res = {"id": sample["conversation_id"], "language": sample["language"],
                        "action": sample["gold"]["action"], "problems": [f"crash: {type(e).__name__}: {e}"]}
@@ -168,8 +187,10 @@ def main():
         t.start()
     for t in threads:
         t.join()
-    server.should_exit = True
+    if server:
+        server.should_exit = True
     write_report(results, time.time() - started, args)
+    return 0 if all(not r["problems"] for r in results) else 1
 
 
 def write_report(results, seconds, args):
@@ -181,7 +202,7 @@ def write_report(results, seconds, args):
     ok = sum(not r["problems"] for r in results)
     lines = [f"# {args.title}: {ok}/{len(results)} correct",
              "", f"Run {dates.now_ist():%d %b %Y %H:%M} IST against the real TMS sandbox, through the real "
-             f"/api/eval endpoints, in {seconds:.0f} s.",
+             f"/api/eval endpoints{' of the live app' if getattr(args, 'base', '') else ''}, in {seconds:.0f} s.",
              ("The 300 samples hold only about 130 different conversations, so this score proves less than it "
               "looks. Our own messier chats are scored in docs/messy-results.md." if "Sample" in args.title else
               "Chats we wrote ourselves (tests/data/messy_chats.jsonl): typos, emoji, mixed scripts, insults with "
@@ -201,4 +222,4 @@ def write_report(results, seconds, args):
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

@@ -7,6 +7,9 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+# The live tests (deploy/live-test.sh) run from inside this container.
+COPY scripts ./scripts
+COPY tests/data ./tests/data
 
 # Run as a normal user, not root, so a bug can't change the system.
 # uid 1000 matches the first user on the server (ubuntu), who owns ./data.

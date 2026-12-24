@@ -108,16 +108,20 @@ ABUSE = [r"\b(idiots?|stupid|useless|nonsense|worst|hell|bloody|damn|fools?|rubb
          r"बेकार|पागल|बकवास|परेशान मत|दिमाग मत", r"பயனற்ற|தொல்லை|முட்டாள்"]
 MONEY = [r"\b(discount|refund|cashback|free delivery|money back|compensation)\b", r"\d+\s*%",
          r"\b(chhoot|chhut|chut)\b", r"छूट|रिफंड|पैसे वापस|डिस्काउंट", r"தள்ளுபடி|பணத்தை திருப்பி|ரீஃபண்ட்"]
+# "return kar do", "wapas bhej do", "रिटर्न कर दो", "return pannunga": asking for the return itself.
+RETURN_KAR = (r"\breturn (kar|karo|kardo|karna|karwa|karva|kijiye|pannu|pannunga|pannidunga|panniduga|pannidu)\b"
+              r"|\bwapas bhej|रिटर्न (कर|करो|करवा)|वापस भेज|ரிட்டர்ன் (பண்ணு|செய்)")
 RETURN = [r"never ordered|not ordered|didn'?t order|did not order|not my (order|parcel)|don'?t want|do not want|no longer want",
           r"\bcancel\b", r"\breturn (it|the parcel|this)\b", r"\bsend it back\b",
           r"\btake (it|this|that|the parcel|the order|the package)? ?back\b", r"\bwapas le ja+o?\b",
+          RETURN_KAR,
           r"திருப்பி (எடுத்து|எடுத்துட்டு|எடுத்துக்)", r"\bthirumbi (eduthu|eduthuttu|eduthukk)",
           r"order (hi )?nahi? kiya", r"nahi chahiye|nahin chahiye", r"wapas le ja",
           r"ऑर्डर नहीं|नहीं चाहिए|वापस ले|रद्द|कैंसल|कैन्सल", r"ஆர்டர் செய்யவில்லை|வேண்டாம்|ரத்து|திருப்பி அனுப்பு"]
 # Words that ask for the return itself (not just "I didn't want it").
 RETURN_ACT = [r"\breturn (it|the parcel|this)\b", r"\bsend it back\b", r"\bcancel\b",
               r"\btake (it|this|that|the parcel|the order|the package)? ?back\b", r"திருப்பி (எடுத்து|எடுத்துட்டு)",
-              r"\bthirumbi (eduthu|eduthuttu)",
+              r"\bthirumbi (eduthu|eduthuttu)", RETURN_KAR,
               r"wapas (le ja|bhej)", r"वापस (ले|भेज)|रद्द|कैंसल|कैन्सल", r"திருப்பி அனுப்பு|ரத்து"]
 KEEP = [r"(do not|don'?t|dont|never) (cancel|return)", r"(do not|don'?t|dont) want to (cancel|return)",
         r"cancel mat|wapas mat|return mat",
@@ -434,6 +438,8 @@ def read(original, now):
         found["yes"] = True
     if has(text, *NO) and not found.get("return"):
         found["no"] = True
+    if found.get("return"):
+        found.pop("yes", None)       # "return kar do" holds "kar do", but it asks for a return, not a yes
     return found
 
 

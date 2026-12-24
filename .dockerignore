@@ -2,8 +2,8 @@
 .env
 data
 *.db*
-tests
-scripts
+tests/*
+!tests/data
 docs
 probe_report.json
 __pycache__

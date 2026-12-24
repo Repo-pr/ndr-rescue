@@ -117,12 +117,34 @@ def test_address_pincode_is_checked_before_writing(store, tms, fake):
     assert outbox.write(store, tms, "AWB0003", "address", {**addr, "pincode": "110016"}).result == "done"
 
 
-def test_address_is_not_written_when_the_pincode_cannot_be_checked(store, clock, fake):
+def test_address_is_not_sent_while_the_pincode_cannot_be_checked(store, clock, fake):
+    """Found on the real sandbox: two runs of 5xx on the pincode check sent the
+    chat to a person. Now the address is saved, held, and sent only after a
+    later check says the pincode is served."""
     tms = make_client(fake, clock, max_tries=1)
     fake.down = True
     out = outbox.write(store, tms, "AWB0003", "address",
                        {"line1": "Flat 1", "landmark": "Park", "city": "Delhi", "pincode": "110016"})
-    assert out.code == "PINCODE_UNCHECKED" and rows(store) == []
+    assert (out.result, out.code) == ("pending", "PINCODE_UNCHECKED")
+    assert fake.writes_sent() == 0                       # never sent unchecked
+    outbox.flush(store, tms)                              # still down: still held
+    assert fake.writes_sent() == 0 and rows(store)[0]["status"] == "pending"
+    fake.down = False
+    outbox.flush(store, tms)
+    assert rows(store)[0]["status"] == "done" and fake.writes_sent() == 1
+    outbox.flush(store, tms)
+    assert fake.writes_sent() == 1                        # once only
+
+
+def test_a_held_address_whose_pincode_turns_out_unserved_is_never_sent(store, clock, fake):
+    tms = make_client(fake, clock, max_tries=1)
+    fake.down = True
+    outbox.write(store, tms, "AWB0003", "address",
+                 {"line1": "Flat 1", "landmark": "Park", "city": "Delhi", "pincode": "999999"})
+    fake.down = False
+    outbox.flush(store, tms)
+    assert rows(store)[0]["status"] == "rejected" and rows(store)[0]["error"] == "NOT_SERVICEABLE"
+    assert fake.writes_sent() == 0
 
 
 def test_a_tms_refusal_is_recorded_not_retried(store, tms, fake):
