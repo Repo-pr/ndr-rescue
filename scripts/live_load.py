@@ -1,6 +1,7 @@
 """30 chats at the same moment on ONE TMS key, against the running app.
 
     python -m scripts.live_load --base https://your-domain [--chats 30]
+    python scripts/live_load.py --base https://your-domain --db ""   (from outside the server)
 
 What it does, step by step:
 1. Makes one fresh TMS sandbox key (so no real data is touched) and 30 new
@@ -67,7 +68,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", required=True, help="the app's address, e.g. https://ndr.example.com")
     parser.add_argument("--chats", type=int, default=30)
-    parser.add_argument("--db", default=config.DB_PATH, help="the app's database, to see unsent writes")
+    parser.add_argument("--db", default=config.DB_PATH,
+                        help='the app\'s database, to see unsent writes; "" from outside the server (waits 2 minutes)')
     args = parser.parse_args()
     kinds = (KINDS * 2)[:args.chats]
 
@@ -107,9 +109,12 @@ def main():
     print(f"All chats answered in {time.time() - started_at:.0f} s. {sum(said_yes)} said yes.", flush=True)
 
     # The app may still be waiting out the key's limit: its every-minute job sends what is left.
-    store = Store(args.db)
+    store = Store(args.db) if args.db else None
+    if store is None:
+        print("Waiting 2 minutes, then reading every parcel back ...", flush=True)
+        time.sleep(120)
     wait_until = time.time() + 600
-    while True:
+    while store is not None:
         left = store.rows("SELECT COUNT(*) n FROM outbox WHERE status='pending' AND awb IN (%s)"
                           % ",".join("?" * len(awbs)), tuple(awbs))[0]["n"]
         if left == 0 or time.time() > wait_until:
@@ -131,12 +136,13 @@ def main():
             problems.append(f"chat {i + 1} ({kind}): {'could not read it' if writes is None else len(writes)} "
                             f"writes in the TMS history")
     outbox = store.rows("SELECT status, COUNT(*) n FROM outbox WHERE awb IN (%s) GROUP BY status"
-                        % ",".join("?" * len(awbs)), tuple(awbs))
+                        % ",".join("?" * len(awbs)), tuple(awbs)) if store else []
 
     print()
     print(f"Re-attempts booked exactly once: {counts['re-attempt'][1]}/{counts['re-attempt'][0]}")
     print(f"Returns confirmed exactly once:  {counts['return'][1]}/{counts['return'][0]}")
-    print("Writes in the app's outbox: " + ", ".join(f"{r['n']} {r['status']}" for r in outbox))
+    if outbox:
+        print("Writes in the app's outbox: " + ", ".join(f"{r['n']} {r['status']}" for r in outbox))
     print(f"Total time: {time.time() - started_at:.0f} s")
     for p in problems:
         print("  problem:", p)

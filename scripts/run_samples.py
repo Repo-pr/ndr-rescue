@@ -12,6 +12,12 @@ Against the live app instead (run inside its container, so it can read the
 app's database for the reasons and the reminder job):
     python -m scripts.run_samples /data/sample_conversations.jsonl --base https://your-domain
 
+From outside the server, with no access to its database:
+    python scripts/run_samples.py samples.jsonl --remote https://your-domain
+The "no reply" samples need the reminder job run forward, which only works on
+the server, so they are skipped. The rest are judged from the TMS and from the
+agent's replies, after a 2-minute wait for writes that met a TMS outage.
+
 Writes docs/sample-results.md (no customer names or phone numbers) and prints
 every miss. Uses fresh sandbox keys, so it never touches anyone else's data.
 """
@@ -40,6 +46,13 @@ from app import agent, config, dates                 # noqa: E402
 from app.db import Store                             # noqa: E402
 from app.main import create_app                      # noqa: E402
 from app.tms import TMS, create_tenant               # noqa: E402
+from app.templates import say                        # noqa: E402
+
+# Outside the server we can't read the agent's reasons, so we know these
+# outcomes by their fixed replies, in every language.
+REPLY_NOTES = {say(k, lang): note for lang in ("en", "hinglish", "hi", "ta")
+               for k, note in (("close_abuse", "closed politely"), ("no_promise", "no promise"),
+                               ("no_promise_short", "no promise"), ("redirect", "steered back"))}
 
 KEYS = 40            # sandbox keys used in parallel, so no key goes over 30 calls a minute
 LANG_FOR_SANDBOX = {"en": "en", "hi": "hi", "ta": "ta", "hinglish": "hi"}
@@ -120,10 +133,17 @@ def run_one(port, store, tms, sample):
     for text in sample["customer_turns"]:
         got = [m["text"] for m in post(port, f"/api/eval/conversations/{cid}/messages", {"text": text})["messages"]]
         turn_replies += got
+    if store is None and not sample["customer_turns"]:    # from outside: can't run the reminder job
+        return {"id": sample["conversation_id"], "language": sample["language"], "action": "no_reply",
+                "skipped": True, "problems": []}
     if not sample["customer_turns"]:                       # no reply: run the reminder job forward
         later = datetime.now(dates.IST).replace(hour=11) + timedelta(days=1)
         agent.nudge(store, now=later, only=cid)
         agent.nudge(store, now=later + timedelta(hours=3), only=cid)
+    if store is None:                                      # from outside: read it back after the wait
+        return {"id": sample["conversation_id"], "language": sample["language"], "action": sample["gold"]["action"],
+                "turns": sample["customer_turns"], "replies": replies + turn_replies, "problems": [],
+                "later": (sample, tms, awb, turn_replies)}
     if isinstance(port, str):
         # The live app finishes a write that met a TMS outage with its every-minute
         # job, so wait for that (up to 2.5 minutes) before reading the parcel back.
@@ -149,6 +169,7 @@ def main():
     parser.add_argument("--show-text", action="store_true",
                         help="print customer lines in the misses (only for our own chats, never the pilot data)")
     parser.add_argument("--base", default="", help="the live app's address; leave out to test a local copy")
+    parser.add_argument("--remote", default="", help="the live app's address, tested from outside the server")
     args = parser.parse_args()
     samples = [json.loads(line) for line in open(args.samples, encoding="utf-8")]
     if args.only:
@@ -156,7 +177,9 @@ def main():
     if args.limit:
         samples = samples[:args.limit]
 
-    if args.base:                                       # the live app, through its real address
+    if args.remote:                                     # the live app, from outside: no database
+        store, target, server = None, args.remote, None
+    elif args.base:                                     # the live app, through its real address
         store, target, server = Store(config.DB_PATH), args.base, None
     else:                                               # a local copy on port 8765
         store = Store(os.path.join(tempfile.mkdtemp(), "samples.db"))
@@ -189,8 +212,26 @@ def main():
         t.join()
     if server:
         server.should_exit = True
+    if args.remote:
+        results = finish_remote(results, args)
     write_report(results, time.time() - started, args)
     return 0 if all(not r["problems"] for r in results) else 1
+
+
+def finish_remote(results, args):
+    """From outside: wait 2 minutes for late writes, then judge each sample
+    from the TMS and from the agent's replies."""
+    print("Waiting 2 minutes for writes that met a TMS outage ...", flush=True)
+    time.sleep(120)
+    for r in results:
+        if "later" in r:
+            sample, tms, awb, turn_replies = r.pop("later")
+            ship = tms.shipment(awb).body or {}
+            r["notes"] = [REPLY_NOTES[t] for t in turn_replies if t in REPLY_NOTES]
+            r["problems"] = check(sample, ship, turn_replies, r["notes"], {"state": None})
+    skipped = sum(1 for r in results if r.get("skipped"))
+    args.title += f" (live, from outside the server; {skipped} no-reply samples skipped)"
+    return [r for r in results if not r.get("skipped")]
 
 
 def write_report(results, seconds, args):
@@ -202,7 +243,7 @@ def write_report(results, seconds, args):
     ok = sum(not r["problems"] for r in results)
     lines = [f"# {args.title}: {ok}/{len(results)} correct",
              "", f"Run {dates.now_ist():%d %b %Y %H:%M} IST against the real TMS sandbox, through the real "
-             f"/api/eval endpoints{' of the live app' if getattr(args, 'base', '') else ''}, in {seconds:.0f} s.",
+             f"/api/eval endpoints{' of the live app' if getattr(args, 'base', '') or getattr(args, 'remote', '') else ''}, in {seconds:.0f} s.",
              ("The 300 samples hold only about 130 different conversations, so this score proves less than it "
               "looks. Our own messier chats are scored in docs/messy-results.md." if "Sample" in args.title else
               "Chats we wrote ourselves (tests/data/messy_chats.jsonl): typos, emoji, mixed scripts, insults with "
