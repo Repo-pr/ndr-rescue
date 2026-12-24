@@ -63,6 +63,13 @@ def login(body: Login, request: Request, response: Response):
     return {"ok": True, "role": role}
 
 
+@router.get("/session")
+def session(request: Request):
+    """Is this browser logged in? Answers 200 either way, so opening the
+    console before logging in leaves no error in the browser's console."""
+    return {"role": auth.role_of(request.cookies.get(auth.COOKIE))}
+
+
 @router.get("/me", dependencies=login_needed)
 def me(request: Request):
     return {"role": request.state.role}
@@ -176,21 +183,36 @@ def conversation(conv_id: str, request: Request):
             "summary": summary(conv, messages, writes)}
 
 
+REASON_WORDS = {"CUSTOMER_NOT_REACHABLE": "Customer not reachable", "ADDRESS_ISSUE": "Address problem",
+                "FUTURE_DELIVERY_REQUESTED": "Asked for a later day", "CUSTOMER_REFUSED": "Refused at the door",
+                "COD_NOT_READY": "Cash not ready"}
+LANG_WORDS = {"en": "English", "hinglish": "Hinglish", "hi": "Hindi", "ta": "Tamil"}
+STATE_WORDS = {"open": "talking", "confirm": "waiting for the customer's yes", "processing": "sending to the TMS",
+               "human": "needs a person", "done": "done", "closed": "closed politely", "opted_out": "opted out"}
+ACTION_WORDS = {"reattempt": "re-attempt", "address": "new address", "prepaid": "pay online", "rto": "return",
+                "opt_out": "opt-out"}
+WRITE_WORDS = {"done": "saved in the TMS", "pending": "waiting to send", "rejected": "refused by the TMS",
+               "superseded": "replaced by a later change", "needs_human": "a person must decide"}
+
+
 def summary(conv, messages, writes):
     """The ready summary a person reads before taking over, in plain words."""
     said = [m["text"] for m in messages if m["sender"] == "customer"][-2:]
     why = next((m["note"] for m in reversed(messages) if m["note"]), "")
     plan = conv["plan"] or {}
-    lines = [f"{conv['reason'].replace('_', ' ').lower()}, COD Rs {conv['cod_amount'] or 0}, "
-             f"language {conv['lang']}, state {conv['state']}."]
+    lines = [f"{REASON_WORDS.get(conv['reason'], conv['reason'])}, ₹{conv['cod_amount'] or 0:,} cash on delivery, "
+             f"{LANG_WORDS.get(conv['lang'], conv['lang'])}. Now: {STATE_WORDS.get(conv['state'], conv['state'])}."]
     if said:
         lines.append("Customer last said: " + " / ".join(f'"{s}"' for s in said))
     if plan.get("action"):
-        lines.append("Plan on the table: " + ", ".join(f"{k} {v}" for k, v in plan.items() if k != "address"))
+        bits = [ACTION_WORDS.get(plan["action"], plan["action"])] + \
+               [str(v) for k, v in plan.items() if k not in ("action", "address") and v]
+        lines.append("Waiting for yes on: " + ", ".join(bits))
     if why:
-        lines.append(f"Last decision: {why}")
+        lines.append(f"Agent's last reason: {why}")
     for w in writes:
-        lines.append(f"Write {w['action']}: {w['status']}" + (f" ({w['error']})" if w["error"] else ""))
+        lines.append(f"{ACTION_WORDS.get(w['action'], w['action']).capitalize()}: {WRITE_WORDS.get(w['status'], w['status'])}"
+                     + (f" ({w['error']})" if w["error"] else ""))
     return lines
 
 

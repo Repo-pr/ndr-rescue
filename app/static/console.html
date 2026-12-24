@@ -5,294 +5,481 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NDR Rescue · Ops console</title>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#667085; --line:#e4e7ec;
-          --accent:#2563eb; --good:#067647; --warn:#b54708; --bad:#b42318; }
-  * { box-sizing: border-box; }
-  /* The hidden attribute must always win, even over "#login { display:flex }" below. */
+  /* Plain CSS, no framework. Colours chosen for strong contrast (WCAG AA). */
+  :root { --bg:#f8fafc; --card:#fff; --ink:#0f172a; --muted:#475569; --faint:#64748b; --line:#e2e8f0;
+          --accent:#4338ca; --accent-soft:#eef2ff; --good:#047857; --good-soft:#ecfdf5;
+          --warn:#b45309; --warn-soft:#fffbeb; --bad:#b91c1c; --bad-soft:#fef2f2;
+          --radius:12px; --gap:16px; }
+  * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
-  header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 16px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
-  header h1 { font-size:16px; margin:0; flex:1; }
-  button, select, input, textarea { font:inherit; }
-  button { border:1px solid var(--line); background:var(--card); border-radius:8px; padding:6px 12px; cursor:pointer; }
-  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
-  button:disabled { opacity:.5; cursor:default; }
-  input, select, textarea { border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:#fff; }
-  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; padding:12px 16px 0; }
-  .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
-  .tile b { display:block; font-size:20px; }
-  .tile span { color:var(--muted); font-size:12px; }
-  .labels { padding:8px 16px 0; color:var(--muted); font-size:12px; }
-  .labels button.on { background:var(--ink); color:#fff; }
-  main { display:grid; grid-template-columns: minmax(320px, 1fr) 1.3fr; gap:12px; padding:12px 16px; }
-  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; display:flex; flex-direction:column; min-height:60vh; }
-  .filters { display:flex; flex-wrap:wrap; gap:6px; padding:10px; border-bottom:1px solid var(--line); }
-  .filters input { flex:1; min-width:120px; }
-  .list { overflow:auto; max-height:70vh; }
-  .row { padding:9px 12px; border-bottom:1px solid var(--line); cursor:pointer; display:grid; grid-template-columns:1fr auto; gap:2px 8px; }
-  .row:hover, .row.sel { background:#eef4ff; }
-  .row .rs { font-weight:600; text-align:right; }
-  .muted { color:var(--muted); font-size:12px; }
-  .pill { display:inline-block; padding:0 7px; border-radius:99px; font-size:11px; border:1px solid var(--line); }
-  .pill.human { color:var(--warn); border-color:var(--warn); }
-  .pill.done { color:var(--good); border-color:var(--good); }
-  .pill.tester, .pill.demo { background:#f2f4f7; }
-  .detail { padding:12px; overflow:auto; max-height:78vh; }
-  .chat { display:flex; flex-direction:column; gap:6px; margin:10px 0; }
-  .msg { max-width:85%; padding:7px 10px; border-radius:10px; white-space:pre-wrap; overflow-wrap:anywhere; }
-  .msg.customer { align-self:flex-start; background:#f2f4f7; }
-  .msg.agent { align-self:flex-end; background:#dbeafe; }
-  .msg.person { align-self:flex-end; background:#fef0c7; }
+  body { margin:0; font:14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; color:var(--ink); background:var(--bg); }
+  button, select, input, textarea { font:inherit; color:inherit; }
+  :focus-visible { outline:3px solid #a5b4fc; outline-offset:2px; }
+  .btn { border:1px solid var(--line); background:var(--card); border-radius:10px; padding:8px 14px; cursor:pointer; font-weight:500; }
+  .btn:hover { border-color:#cbd5e1; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn:disabled { opacity:.55; cursor:default; }
+  .link { background:none; border:none; color:var(--accent); cursor:pointer; padding:0; text-decoration:underline; }
+  input, select, textarea { border:1px solid var(--line); border-radius:10px; padding:8px 10px; background:#fff; }
+  a { color:var(--accent); }
+  .muted { color:var(--muted); }
+  .small { font-size:12px; }
+
+  /* Login */
+  #login { max-width:360px; margin:12vh auto; background:var(--card); border:1px solid var(--line); border-radius:16px;
+           padding:28px; display:flex; flex-direction:column; gap:10px; box-shadow:0 10px 30px rgba(15,23,42,.06); }
+  #login h1 { font-size:20px; margin:0; }
+  .err { color:var(--bad); font-size:13px; min-height:1.2em; }
+
+  /* Top bar */
+  .top { display:flex; align-items:center; gap:12px; padding:12px 24px; background:var(--card); border-bottom:1px solid var(--line);
+         position:sticky; top:0; z-index:5; }
+  .logo { display:flex; align-items:center; gap:10px; font-weight:700; font-size:15px; margin-right:auto; color:inherit; text-decoration:none; }
+  .logo i { width:28px; height:28px; border-radius:8px; background:var(--accent); color:#fff; display:inline-grid; place-items:center; font-style:normal; }
+  .badge { font-size:12px; font-weight:500; padding:2px 8px; border-radius:999px; background:var(--accent-soft); color:var(--accent); }
+  .top nav { display:flex; gap:8px; flex-wrap:wrap; }
+
+  .page { max-width:1440px; margin:0 auto; padding:20px 24px 40px; }
+  .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  .seg { display:inline-flex; background:#e9eef5; border-radius:10px; padding:3px; }
+  .seg button { border:none; background:none; padding:6px 12px; border-radius:8px; cursor:pointer; color:var(--muted); font-weight:500; }
+  .seg button[aria-pressed="true"] { background:var(--card); color:var(--ink); box-shadow:0 1px 2px rgba(15,23,42,.12); }
+
+  /* Metric tiles: hover or focus a tile to read what it means */
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px; margin-bottom:var(--gap); }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; position:relative; }
+  .tile .v { font-size:24px; font-weight:700; letter-spacing:-.01em; line-height:1.2; }
+  .tile .k { color:var(--muted); font-size:13px; }
+  .tip { position:absolute; left:12px; right:12px; top:100%; margin-top:6px; z-index:4; background:var(--ink); color:#fff;
+         border-radius:10px; padding:10px 12px; font-size:12px; line-height:1.45; display:none; }
+  .tile:hover .tip, .tile:focus .tip { display:block; }
+
+  /* Two panels: the list, and one shipment */
+  .grid { display:grid; grid-template-columns:minmax(340px, 420px) 1fr; gap:var(--gap); align-items:start; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
+  .filters { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:12px; border-bottom:1px solid var(--line); }
+  .filters input { grid-column:1 / -1; }
+  .list { max-height:calc(100vh - 330px); min-height:280px; overflow:auto; }
+  .row { display:grid; grid-template-columns:1fr auto; gap:2px 10px; padding:12px 14px; border:none; border-bottom:1px solid var(--line);
+         background:none; width:100%; text-align:left; cursor:pointer; }
+  .row:hover { background:#f8fafc; }
+  .row[aria-current="true"] { background:var(--accent-soft); }
+  .awb { font-weight:600; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:13px; }
+  .row .amt { font-weight:600; text-align:right; }
+  .row .sub { color:var(--muted); font-size:12px; }
+  .pill { display:inline-block; font-size:12px; font-weight:500; padding:1px 8px; border-radius:999px; background:#f1f5f9; color:var(--muted); white-space:nowrap; }
+  .pill.good { background:var(--good-soft); color:var(--good); }
+  .pill.warn { background:var(--warn-soft); color:var(--warn); }
+  .pill.bad { background:var(--bad-soft); color:var(--bad); }
+  .pill.info { background:var(--accent-soft); color:var(--accent); }
+  .empty { padding:28px 20px; text-align:center; color:var(--muted); }
+  .empty b { display:block; color:var(--ink); font-size:15px; margin-bottom:4px; }
+
+  /* One shipment */
+  .detail { padding:20px 22px; min-height:420px; }
+  .back { display:none; margin-bottom:12px; }
+  .head { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:flex-start; margin-bottom:12px; }
+  .head h2 { font-size:18px; margin:0 0 4px; }
+  .facts { display:flex; gap:6px; flex-wrap:wrap; align-items:center; color:var(--muted); }
+  .sec { margin-top:22px; }
+  .sec > h3 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--faint); margin:0 0 10px; }
+  .box { border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; background:#fcfdff; overflow-x:auto; }
+  .summary { margin:6px 0 0; padding-left:18px; }
+  .chat { display:flex; flex-direction:column; gap:8px; }
+  .msg { max-width:78%; padding:9px 12px; border-radius:14px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .msg.customer { align-self:flex-start; background:#f1f5f9; border-top-left-radius:4px; }
+  .msg.agent { align-self:flex-end; background:var(--accent-soft); border-top-right-radius:4px; }
+  .msg.person { align-self:flex-end; background:var(--warn-soft); border-top-right-radius:4px; }
   .msg.system { align-self:center; background:none; color:var(--muted); font-size:12px; }
-  .why { font-size:11px; color:var(--muted); margin-top:2px; }
-  .box { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:8px 0; background:#fcfcfd; overflow-x:auto; }
-  .box h3 { font-size:13px; margin:0 0 6px; }
-  table { width:100%; border-collapse:collapse; font-size:12px; }
-  td, th { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
-  .actions { display:flex; flex-wrap:wrap; gap:6px; }
-  #login { max-width:320px; margin:12vh auto; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:10px; }
-  .err { color:var(--bad); font-size:13px; min-height:1em; }
-  @media (max-width: 800px) { main { grid-template-columns:1fr; } .list { max-height:40vh; } }
-  /* Phones: 16px fields so iPhones don't zoom in on tap, bigger buttons for thumbs,
-     one scroll for the whole page instead of boxes that scroll inside it. */
+  .msg .who { font-size:11px; font-weight:600; color:var(--faint); display:block; margin-bottom:2px; }
+  .msg .why { font-size:12px; color:var(--muted); margin-top:5px; border-top:1px dashed #c7d2fe; padding-top:4px; }
+  .writes { display:flex; flex-direction:column; gap:8px; }
+  .write { display:flex; gap:10px; align-items:flex-start; justify-content:space-between; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .tl { list-style:none; margin:0 0 0 6px; padding:0 0 0 18px; border-left:2px solid var(--line); }
+  .tl li { position:relative; padding:0 0 14px 6px; }
+  .tl li::before { content:""; position:absolute; left:-26px; top:3px; width:14px; height:14px; border-radius:50%; background:#cbd5e1; border:3px solid var(--card); }
+  .tl li.good::before { background:var(--good); } .tl li.warn::before { background:var(--warn); }
+  .tl li.bad::before { background:var(--bad); } .tl li.info::before { background:var(--accent); }
+  .tl .t { font-size:12px; color:var(--faint); }
+  .form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .form input[type=text] { flex:1; min-width:180px; }
+  .note { margin-top:8px; font-size:13px; }
+  .note.ok { color:var(--good); } .note.no { color:var(--bad); }
+  .welcome { max-width:560px; margin:24px auto; text-align:center; }
+  .welcome h2 { font-size:20px; margin:10px 0 6px; }
+  .steps { text-align:left; margin:18px auto; display:grid; gap:10px; max-width:440px; }
+  .steps div { display:flex; gap:10px; align-items:flex-start; }
+  .steps b.n { flex:none; width:24px; height:24px; border-radius:50%; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; font-size:12px; }
+  .checks { display:flex; gap:14px; flex-wrap:wrap; margin:6px 0 10px; }
+  .spin { display:inline-block; width:14px; height:14px; border:2px solid #c7d2fe; border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; vertical-align:-2px; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 16px; border-radius:10px; z-index:20; max-width:90vw; }
+  .toast.bad { background:var(--bad); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns:1fr; }
+    .list { max-height:none; }
+  }
+  /* Phones: 16px fields so iPhones don't zoom in, and room for thumbs. */
   @media (max-width: 600px) {
     input, select, textarea { font-size:16px; }
-    button { min-height:40px; }
-    header, .tiles, .labels, main { padding-left:8px; padding-right:8px; }
-    .panel { min-height:0; }
-    .detail { max-height:none; }
+    .btn { min-height:40px; }
+    .top { padding:10px 12px; }
+    .page { padding:12px 12px 32px; }
     .msg { max-width:92%; }
-    td, th { padding:4px; }
   }
 </style>
 </head>
 <body>
 <form id="login" hidden>
-  <h2 style="margin:0">NDR Rescue console</h2>
-  <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
-  <button class="primary">Log in</button>
-  <div class="err" id="loginErr"></div>
+  <h1>NDR Rescue console</h1>
+  <p class="muted" style="margin:0 0 6px">Log in with the desk password or the judge password.</p>
+  <label class="small muted" for="pw">Password</label>
+  <input id="pw" type="password" autocomplete="current-password" required>
+  <button class="btn primary">Log in</button>
+  <div class="err" id="loginErr" role="alert"></div>
 </form>
 
 <div id="app" hidden>
-  <header>
-    <h1>NDR Rescue · Ops console <span class="pill" id="roleBadge" hidden>Judge view: look around and try demo chats</span></h1>
-    <span class="muted" id="updated"></span>
-    <button id="demoBtn">Try a demo chat</button>
-    <button id="brandBtn">Brand settings</button>
-    <button id="labBtn">Failure lab</button>
-    <button id="logout">Log out</button>
+  <header class="top">
+    <a class="logo" href="/"><i aria-hidden="true">N</i><span>NDR Rescue</span><span class="badge" id="roleBadge" hidden>Judge view</span></a>
+    <nav aria-label="Console">
+      <button class="btn primary" id="demoBtn">Try a demo chat</button>
+      <button class="btn" id="labBtn">Failure lab</button>
+      <button class="btn" id="brandBtn">Brand settings</button>
+      <button class="btn" id="logout">Log out</button>
+    </nav>
   </header>
-  <div class="labels">Showing data for:
-    <button data-label="live" class="on">Live NDRs</button>
-    <button data-label="tester">Tester chats</button>
-    <button data-label="demo">Demo (failure lab)</button>
-  </div>
-  <div class="tiles" id="tiles"></div>
-  <main>
-    <section class="panel">
-      <div class="filters">
-        <input id="q" placeholder="Search AWB">
-        <select id="status"><option value="open">Open</option><option value="closed">Closed</option><option value="all">All</option></select>
-        <select id="state">
-          <option value="">Any chat state</option><option value="none">Not contacted</option>
-          <option value="open">Talking</option><option value="confirm">Waiting for YES</option>
-          <option value="processing">Write in progress</option><option value="human">Needs a person</option>
-          <option value="done">Done</option><option value="closed">Closed politely</option><option value="opted_out">Opted out</option>
-        </select>
-        <select id="reason">
-          <option value="">Any reason</option><option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option>
-          <option>FUTURE_DELIVERY_REQUESTED</option><option>CUSTOMER_REFUSED</option><option>COD_NOT_READY</option>
-        </select>
-        <button id="queueBtn">Needs a person</button>
+
+  <main class="page">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="Which data">
+        <button data-label="live" aria-pressed="true">Live NDRs</button>
+        <button data-label="tester" aria-pressed="false">Tester chats</button>
+        <button data-label="demo" aria-pressed="false">Demo chats</button>
       </div>
-      <div class="list" id="list"></div>
-    </section>
-    <section class="panel"><div class="detail" id="detail"><p class="muted">Pick a shipment to see the chat and why each step happened.</p></div></section>
+      <span class="muted small" id="updated" aria-live="polite"></span>
+    </div>
+    <div class="tiles" id="tiles"><div class="tile"><span class="spin"></span> Loading the numbers…</div></div>
+
+    <div class="grid">
+      <section class="panel" aria-label="Shipments">
+        <div class="filters">
+          <input id="q" type="search" placeholder="Search by AWB" aria-label="Search by AWB">
+          <select id="status" aria-label="NDR status"><option value="open">Open NDRs</option><option value="closed">Closed NDRs</option><option value="all">All NDRs</option></select>
+          <select id="state" aria-label="Chat state"></select>
+          <select id="reason" aria-label="Reason"></select>
+          <button class="btn" id="queueBtn" aria-pressed="false">Needs a person</button>
+        </div>
+        <div class="list" id="list" aria-live="polite"></div>
+      </section>
+      <section class="panel" aria-label="Details"><div class="detail" id="detail"></div></section>
+    </div>
   </main>
 </div>
+<div class="toast" id="toast" role="status" hidden></div>
 
 <script>
-// Small helpers. Everything the page shows comes from /api/console/*; nothing is made up here.
+// Everything shown comes from /api/console/*. Nothing here is made up.
 const $ = (id) => document.getElementById(id);
-const rupees = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");   // ₹1,23,456
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let label = "live", current = null, role = "ops";
+const rupees = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");          // ₹1,23,456
+const day = (iso) => new Date(iso + "T00:00:00").toLocaleDateString("en-IN", {weekday: "short", day: "numeric", month: "short"});
+const when = (iso) => new Date(iso).toLocaleString("en-IN", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit"});
+
+// Plain words for the codes the server uses.
+const STATE = {none: ["Not contacted", ""], open: ["Talking", "info"], confirm: ["Waiting for yes", "info"],
+  processing: ["Sending to the TMS", "warn"], human: ["Needs a person", "bad"], done: ["Done", "good"],
+  closed: ["Closed politely", ""], opted_out: ["Opted out", ""]};
+const REASON = {CUSTOMER_NOT_REACHABLE: "Customer not reachable", ADDRESS_ISSUE: "Address problem",
+  FUTURE_DELIVERY_REQUESTED: "Asked for a later day", CUSTOMER_REFUSED: "Refused at the door", COD_NOT_READY: "Cash not ready"};
+const LANG = {en: "English", hinglish: "Hinglish", hi: "Hindi", ta: "Tamil"};
+const ACTION = {reattempt: "Re-attempt", address: "New address", prepaid: "Pay online", rto: "Return to brand", opt_out: "Opt-out"};
+
+let label = "live", current = null, role = "ops", queueMode = false, pollTimer = null;
+
+// The agent's reasons are short notes for people; swap the codes in them for words.
+function niceWhy(note) {
+  let t = String(note || "");
+  for (const [code, words] of Object.entries(REASON)) t = t.replaceAll(code, words.toLowerCase());
+  return t.replace(/^YES: /, "Customer said yes: ").replace(/outbox said done/, "the TMS saved it")
+          .replace(/outbox said pending/, "waiting to send").replace(/\boutbox said\b/, "result:");
+}
+
+function pill(state) { const [text, tone] = STATE[state || "none"] || [state, ""]; return `<span class="pill ${tone}">${esc(text)}</span>`; }
+
+function toast(text, bad) {               // a message on the page instead of alert()
+  const t = $("toast"); t.textContent = text; t.className = "toast" + (bad ? " bad" : ""); t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => (t.hidden = true), 4000);
+}
 
 async function api(path, opts = {}) {
   const res = await fetch("/api/console" + path, {headers: {"Content-Type": "application/json"}, ...opts});
-  if (res.status === 401) { showLogin(); throw new Error("login"); }
+  if (res.status === 401 && path !== "/login") { showLogin(); throw new Error("Please log in again"); }
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.detail || res.statusText);
+  if (!res.ok) throw new Error(typeof body.detail === "string" ? body.detail : "Something went wrong (" + res.status + ")");
   return body;
 }
 const post = (path, data) => api(path, {method: "POST", body: JSON.stringify(data || {})});
 
+// ------------------------------------------------------------ login
 function showLogin() { $("app").hidden = true; $("login").hidden = false; $("pw").focus(); }
 $("login").onsubmit = async (e) => {
   e.preventDefault(); $("loginErr").textContent = "";
-  try { await post("/login", {password: $("pw").value}); $("pw").value = ""; start(); }
-  catch (err) { $("loginErr").textContent = err.message === "login" ? "Wrong password" : err.message; }
+  try { await post("/login", {password: $("pw").value}); $("pw").value = ""; await start(); }
+  catch (err) { $("loginErr").textContent = err.message; }
 };
-$("logout").onclick = async () => { await post("/logout"); showLogin(); };
+$("logout").onclick = async () => { try { await post("/logout"); } catch (e) {} showLogin(); };
 
+// ------------------------------------------------------------ numbers
 async function loadMetrics() {
-  const m = (await api("/metrics"))[label];
-  const mins = m.median_minutes_to_resolve;
-  const time = mins == null ? "–" : mins < 1 ? "under 1 min" : mins < 90 ? Math.round(mins) + " min" : (mins / 60).toFixed(1) + " h";
-  // [label, value, what it means]
-  const tiles = [
-    ["Contacted", m.contacted, "Customers we messaged about a failed delivery."],
-    ["Resolved", m.resolved, "Chats that ended, or whose outcome (new slot, address, online payment or return) is already in the TMS."],
-    ["Rescued", m.rescued + (m.rescued_pct == null ? "" : ` (${m.rescued_pct}%)`), "Resolved chats where the parcel stays with the customer: a new slot, a fixed address or a switch to paying online. Always part of Resolved. The % is of Contacted."],
-    ["Median time to resolve", time, "Half of resolved chats took less than this, from our first message to the outcome in the TMS."],
-    ["₹ rescued", rupees(m.rupees_rescued), "Cash-on-delivery value of the rescued parcels."],
-    ["Needs a person", m.needs_person, "Chats handed to the desk: damage, already paid, 'call me', or not understood three times."]];
-  if (label === "live") tiles.push(["Open NDRs", m.open_ndrs, "Failed deliveries in the TMS that are still open."],
-                                   ["₹ at risk", rupees(m.rupees_at_risk), "Cash-on-delivery value of the open NDRs."]);
-  $("tiles").innerHTML = tiles.map(([k, v, why]) =>
-    `<div class="tile" title="${esc(why)}" tabindex="0" aria-label="${esc(k)}: ${esc(v)}. ${esc(why)}"><b>${esc(v)}</b><span>${esc(k)} ⓘ</span></div>`).join("");
-  $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
+  try {
+    const m = (await api("/metrics"))[label];
+    const mins = m.median_minutes_to_resolve;
+    const time = mins == null ? "–" : mins < 1 ? "under 1 min" : mins < 90 ? Math.round(mins) + " min" : (mins / 60).toFixed(1) + " h";
+    const tiles = [   // [name, value, what it means]
+      ["Contacted", m.contacted, "Customers we messaged about a failed delivery."],
+      ["Resolved", m.resolved, "Chats that ended, or whose outcome (new slot, new address, online payment or return) is already in the TMS."],
+      ["Rescued", m.rescued + (m.rescued_pct == null ? "" : ` · ${m.rescued_pct}%`), "Resolved chats where the parcel stays with the customer: a new slot, a fixed address or paying online. Always part of Resolved. The % is of Contacted."],
+      ["Median time to resolve", time, "Half of resolved chats took less than this, from our first message to the outcome in the TMS."],
+      ["₹ rescued", rupees(m.rupees_rescued), "Cash-on-delivery value of the rescued parcels."],
+      ["Needs a person", m.needs_person, "Chats handed to the desk: damage, already paid, 'call me', or not understood three times."]];
+    if (label === "live") tiles.push(["Open NDRs", m.open_ndrs, "Failed deliveries in the TMS that are still open."],
+                                     ["₹ at risk", rupees(m.rupees_at_risk), "Cash-on-delivery value of the open NDRs."]);
+    $("tiles").innerHTML = tiles.map(([k, v, why], i) => `<div class="tile" tabindex="0" aria-describedby="tip${i}">
+      <div class="v">${esc(v)}</div><div class="k">${esc(k)} <span aria-hidden="true">ⓘ</span></div>
+      <div class="tip" role="tooltip" id="tip${i}">${esc(why)}</div></div>`).join("");
+    $("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN", {hour: "numeric", minute: "2-digit"});
+  } catch (err) { $("tiles").innerHTML = `<div class="tile"><span class="muted">Couldn't load the numbers. ${esc(err.message)}</span></div>`; }
+}
+
+// ------------------------------------------------------------ the list
+$("state").innerHTML = `<option value="">Any chat state</option>` + Object.entries(STATE).map(([k, [t]]) => `<option value="${k}">${t}</option>`).join("");
+$("reason").innerHTML = `<option value="">Any reason</option>` + Object.entries(REASON).map(([k, t]) => `<option value="${k}">${t}</option>`).join("");
+
+function rowHtml(r, state) {
+  const id = r.conversation_id || r.id || "";
+  return `<button class="row" data-conv="${esc(id)}" aria-current="${id !== "" && id === current}">
+    <span><span class="awb">${esc(r.awb)}</span> ${pill(state ?? r.state)}</span>
+    <span class="amt">${rupees(r.cod_amount)}</span>
+    <span class="sub">${esc(REASON[r.reason] || r.reason || "")}${r.brand ? " · " + esc(r.brand) : ""}${r.city ? " · " + esc(r.city) : ""}</span>
+    <span class="sub">${esc(LANG[r.lang] || "Language not set")}</span></button>`;
 }
 
 async function loadList() {
+  queueMode = false; $("queueBtn").setAttribute("aria-pressed", "false");
+  $("list").innerHTML = `<div class="empty"><span class="spin"></span> Loading shipments…</div>`;
   const p = new URLSearchParams({label, status: $("status").value, state: $("state").value, reason: $("reason").value, q: $("q").value});
-  const rows = await api("/ndrs?" + p);
-  $("list").innerHTML = rows.length ? rows.map((r) => `
-    <div class="row ${r.conversation_id && r.conversation_id === current ? "sel" : ""}" data-conv="${esc(r.conversation_id || "")}">
-      <div><b>${esc(r.awb)}</b> <span class="pill ${esc(r.state || "")}">${esc(r.state || "not contacted")}</span>
-        ${r.label !== "live" ? `<span class="pill ${esc(r.label)}">${esc(r.label)}</span>` : ""}</div>
-      <div class="rs">Rs ${esc(r.cod_amount ?? 0)}</div>
-      <div class="muted">${esc(r.brand)} · ${esc((r.reason || "").replaceAll("_", " ").toLowerCase())} · ${esc(r.city || "")}</div>
-      <div class="muted">${esc(r.lang || "lang ?")}</div>
-    </div>`).join("") : `<p class="muted" style="padding:12px">Nothing matches.</p>`;
-  document.querySelectorAll(".row").forEach((el) => el.onclick = () => el.dataset.conv ? openConv(el.dataset.conv) :
-    ($("detail").innerHTML = `<p class="muted">Not contacted yet. The agent contacts the most rupees at risk first.</p>`));
+  try {
+    const rows = await api("/ndrs?" + p);
+    $("list").innerHTML = rows.length ? rows.map((r) => rowHtml(r)).join("") : emptyList();
+    bindRows();
+  } catch (err) { $("list").innerHTML = `<div class="empty"><b>Couldn't load shipments</b>${esc(err.message)} <button class="link" id="retry">Try again</button></div>`; $("retry").onclick = loadList; }
+}
+function emptyList() {
+  if (label === "demo") return `<div class="empty"><b>No demo chats yet</b>Start one with "Try a demo chat" at the top.</div>`;
+  if (label === "tester") return `<div class="empty"><b>No tester chats yet</b>Chats started through the test endpoints show here.</div>`;
+  return `<div class="empty"><b>Nothing matches</b>New failed deliveries show here within a minute of reaching the TMS.</div>`;
+}
+function bindRows() {
+  document.querySelectorAll(".row").forEach((el) => el.onclick = () => el.dataset.conv ? openConv(el.dataset.conv) : notContacted());
+}
+function notContacted() {
+  openDetail(`<div class="empty"><b>Not contacted yet</b>The agent messages the customers with the most rupees at risk first.</div>`);
 }
 
-async function loadQueue() {
-  const qd = await api("/queue");
-  $("list").innerHTML = `<div class="box" style="margin:10px"><h3>Chats waiting for a person (${qd.chats.length})</h3></div>` +
-    qd.chats.map((c) => `<div class="row" data-conv="${esc(c.id)}"><div><b>${esc(c.awb)}</b> <span class="pill ${esc(c.label)}">${esc(c.label)}</span></div>
-      <div class="rs">Rs ${esc(c.cod_amount ?? 0)}</div><div class="muted">${esc(c.reason)} · ${esc(c.lang)}</div><div></div></div>`).join("") +
-    `<div class="box" style="margin:10px"><h3>Writes a person must decide (${qd.writes.length})</h3>` +
-    qd.writes.map((w) => `<div class="muted">${esc(w.awb)} · ${esc(w.action)} · ${esc(w.error)}</div>`).join("") + `</div>`;
-  document.querySelectorAll(".row").forEach((el) => el.onclick = () => openConv(el.dataset.conv));
-}
-
-const KIND = {ndr_found: "NDR found", contacted: "Customer contacted", write_saved: "Write saved (before sending)",
-  write_sent: "Write sent", write_result: "Write settled", correction: "Slot corrected by a person",
-  takeover: "Person took over", handback: "Handed back to the agent", ndr_closed: "NDR closed"};
-
-async function openConv(id) {
-  current = id;
-  const d = await api("/conversations/" + id), c = d.conversation;
-  const chat = d.messages.map((m) => `<div class="msg ${esc(m.sender)}">${esc(m.text)}${m.note ? `<div class="why">why: ${esc(m.note)}</div>` : ""}</div>`).join("");
-  const tl = d.timeline.filter((i) => !i.kind.startsWith("message_")).map((i) => {
-    const extra = Object.entries(i).filter(([k]) => !["at", "kind"].includes(k)).map(([k, v]) => `${esc(k)}: ${esc(typeof v === "object" ? JSON.stringify(v) : v)}`).join(" · ");
-    return `<tr><td class="muted">${esc(new Date(i.at).toLocaleString())}</td><td><b>${esc(KIND[i.kind] || i.kind)}</b><div class="muted">${extra}</div></td></tr>`;
-  }).join("");
-  const writes = d.writes.map((w) => `<tr><td>${esc(w.action)}</td><td>${esc(w.status)}</td><td>${esc(w.attempts)}</td><td class="muted">${esc(w.error || "")}</td><td class="muted">${esc(JSON.stringify(w.payload))}</td></tr>`).join("");
-  const human = c.state === "human";
-  const mayAct = role === "ops" || c.channel === "demo";     // judges act on demo chats only
-  $("detail").innerHTML = `
-    <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-      <div><b>${esc(c.awb)}</b> · ${esc(c.brand)} · Rs ${esc(c.cod_amount ?? 0)} · <span class="pill ${esc(c.state)}">${esc(c.state)}</span></div>
-      <div class="actions">
-        ${!mayAct ? `<span class="muted">Judge view: actions only on demo chats</span>` : human ? `<button id="handback">Hand back to agent</button>` : `<button id="takeover" ${c.state === "opted_out" ? "disabled" : ""}>Take over</button>`}
-      </div>
-    </div>
-    ${c.chat_token ? `<div class="muted">Customer chat: <a href="/c/${esc(c.chat_token)}" target="_blank" rel="noreferrer">open the customer's view</a></div>` : `<div class="muted">Tester chat (through the eval endpoints, no chat page)</div>`}
-    <div class="box"><h3>Summary for a person</h3>${d.summary.map((l) => `<div>${esc(l)}</div>`).join("")}</div>
-    <div class="chat">${chat}</div>
-    ${human && mayAct ? `<div class="actions"><input id="say" placeholder="Write to the customer" style="flex:1"><button class="primary" id="send">Send</button></div>` : ""}
-    <div class="box" ${mayAct ? "" : "hidden"}><h3>Fix a wrong reschedule</h3>
-      <div class="actions"><input id="cdate" type="date"><select id="cslot"><option>morning</option><option>afternoon</option><option>evening</option></select>
-      <input id="creason" placeholder="Why (shown on the timeline)" style="flex:1"><button id="correct">Correct slot</button></div>
-      <div class="muted" id="cmsg"></div></div>
-    <div class="box"><h3>Writes to the TMS</h3><table><tr><th>Action</th><th>Status</th><th>Sends</th><th>Code</th><th>What</th></tr>${writes || "<tr><td colspan=5 class=muted>None yet</td></tr>"}</table></div>
-    <div class="box"><h3>Timeline: what happened and why</h3><table>${tl}</table></div>`;
-  if ($("takeover")) $("takeover").onclick = () => post(`/conversations/${id}/takeover`).then(() => openConv(id)).catch(alert);
-  if ($("handback")) $("handback").onclick = () => post(`/conversations/${id}/handback`).then(() => openConv(id)).catch(alert);
-  if ($("send")) $("send").onclick = () => post(`/conversations/${id}/messages`, {text: $("say").value}).then(() => openConv(id)).catch(alert);
-  if ($("correct")) $("correct").onclick = async () => {
-    try { const r = await post(`/conversations/${id}/correct`, {date: $("cdate").value, slot: $("cslot").value, reason: $("creason").value});
-          $("cmsg").textContent = r.result === "done" ? "Corrected and the customer was told." : `Not done: ${r.result} ${r.code || ""}`; openConv(id); }
-    catch (err) { $("cmsg").textContent = err.message; }
-  };
-}
-
-$("demoBtn").onclick = () => {
-  $("detail").innerHTML = `<div class="box"><h3>Try the customer side</h3>
-    <p class="muted">Makes a new test parcel in the TMS sandbox and opens its chat. It is labelled demo and never counted as live.</p>
-    <div class="actions"><select id="dreason"><option>CUSTOMER_NOT_REACHABLE</option><option>ADDRESS_ISSUE</option>
-      <option>FUTURE_DELIVERY_REQUESTED</option><option>CUSTOMER_REFUSED</option><option>COD_NOT_READY</option></select>
-      <select id="dlang"><option value="en">English</option><option value="hinglish">Hinglish</option><option value="hi">Hindi</option><option value="ta">Tamil</option></select>
-      <button class="primary" id="dgo">Start</button></div><div class="muted" id="dmsg"></div></div>`;
-  $("dgo").onclick = async () => {
-    $("dmsg").textContent = "Creating…";
-    try { const r = await post("/demo", {reason: $("dreason").value, language: $("dlang").value});
-          $("dmsg").innerHTML = `Ready: <a href="${esc(r.chat_path)}" target="_blank" rel="noreferrer">open the customer chat</a> for ${esc(r.awb)}.`; }
-    catch (err) { $("dmsg").textContent = err.message; }
-  };
+$("queueBtn").onclick = async () => {
+  if (queueMode) return loadList();
+  queueMode = true; $("queueBtn").setAttribute("aria-pressed", "true");
+  try {
+    const q = await api("/queue");
+    $("list").innerHTML = (q.chats.length ? q.chats.map((c) => rowHtml(c, "human")).join("") : `<div class="empty"><b>No one is waiting</b>Chats the agent hands to the desk show here.</div>`) +
+      (q.writes.length ? `<div class="empty" style="text-align:left"><b>Changes a person must decide (${q.writes.length})</b>` +
+        q.writes.map((w) => `<div>${esc(w.awb)}: ${esc(ACTION[w.action] || w.action)}, ${esc(w.error || "")}</div>`).join("") + `</div>` : "");
+    bindRows();
+  } catch (err) { toast(err.message, true); }
 };
 
+// ------------------------------------------------------------ one shipment
+function openDetail(html) { $("detail").innerHTML = `<button class="btn back" id="back">← Back to the list</button>` + html; $("back").onclick = closeDetail; document.body.classList.add("detail-open"); }
+function closeDetail() { document.body.classList.remove("detail-open"); clearInterval(pollTimer); }
+
+function writeLine(w) {   // one change sent to the TMS, as a sentence
+  const p = w.payload || {};
+  const what = w.action === "reattempt" ? `Deliver again on ${day(p.date)}, ${p.slot}`
+    : w.action === "address" ? "New address: " + [p.line1, p.landmark && "near " + p.landmark, p.city, p.pincode].filter(Boolean).join(", ")
+    : w.action === "prepaid" ? "Switch to paying online" : w.action === "rto" ? "Send the parcel back to the brand"
+    : w.action === "opt_out" ? "Stop all messages to this customer" : w.action;
+  const [status, tone] = w.status === "done" ? ["Saved in the TMS", "good"] : w.status === "pending" ? ["Waiting to send", "warn"]
+    : w.status === "rejected" ? ["TMS said no: " + (w.error || ""), "bad"] : w.status === "superseded" ? ["Replaced by a later change", ""]
+    : w.status === "needs_human" ? ["A person must decide", "bad"] : [w.status, ""];
+  const note = w.status === "pending" ? (w.error === "PINCODE_UNCHECKED" ? " · held until the pincode can be checked" : " · will be sent again with the same key") : "";
+  return `<div class="write"><div><b>${esc(ACTION[w.action] || w.action)}</b><div>${esc(what)}</div>
+    <div class="small muted">Sent ${esc(w.attempts)} time${w.attempts === 1 ? "" : "s"}${w.updated_at ? " · " + esc(when(w.updated_at)) : ""}${esc(note)}</div></div>
+    <span class="pill ${tone}">${esc(status)}</span></div>`;
+}
+
+function timelineItem(i) {   // one event, as a sentence with a coloured dot
+  const act = ACTION[i.action] || i.action || "";
+  const source = {poll: "TMS list", webhook: "TMS webhook", eval: "test endpoint", demo: "demo"}[i.source] || i.source;
+  const map = {
+    ndr_found: [`Failed delivery found${source ? " (" + source + ")" : ""}${i.attempt ? ", attempt " + i.attempt : ""}`, "info"],
+    contacted: ["First message sent to the customer", "info"],
+    write_saved: [`${act} saved with its own key, before sending`, ""],
+    write_sent: [i.result === "done" ? `${act} sent to the TMS and saved` : `${act} sent to the TMS: ${i.result}${i.code ? " (" + i.code + ")" : ""}`,
+                 i.result === "done" ? "good" : i.result === "pending" ? "warn" : "bad"],
+    write_result: [`${act}: ${i.code || i.result || ""}`, "warn"],
+    correction: ["Slot corrected by a person", "warn"],
+    takeover: ["A person took over the chat", "warn"],
+    handback: ["Handed back to the agent", "info"],
+    ndr_closed: ["NDR closed in the TMS", "good"]};
+  const [text, tone] = map[i.kind] || [i.kind.replaceAll("_", " "), ""];
+  const tries = Array.isArray(i.tries) && i.tries.length > 1 ? ` after ${i.tries.length} tries` : "";
+  return `<li class="${tone}"><div>${esc(text + tries)}</div>${i.why && i.kind !== "write_saved" ? `<div class="small muted">${esc(niceWhy(i.why))}</div>` : ""}<div class="t">${esc(when(i.at))}</div></li>`;
+}
+
+async function openConv(id, quiet) {
+  if (!quiet) clearInterval(pollTimer);
+  current = id;
+  document.querySelectorAll(".row").forEach((el) => el.setAttribute("aria-current", String(el.dataset.conv === id)));
+  if (!quiet) openDetail(`<div class="empty"><span class="spin"></span> Loading the chat…</div>`);
+  let d;
+  try { d = await api("/conversations/" + id); }
+  catch (err) { openDetail(`<div class="empty"><b>Couldn't load this chat</b>${esc(err.message)}</div>`); return; }
+  const c = d.conversation, human = c.state === "human";
+  const mayAct = role === "ops" || c.channel === "demo";     // judges act on demo chats only
+  const who = {customer: "Customer", person: "Desk", agent: "Agent", system: "Note"};
+  const chat = d.messages.map((m) => `<div class="msg ${esc(m.sender)}"><span class="who">${esc(who[m.sender] || m.sender)} · ${esc(when(m.created_at))}</span>${esc(m.text)}${m.note && m.sender !== "customer" ? `<div class="why">Why: ${esc(niceWhy(m.note))}</div>` : ""}</div>`).join("");
+  const events = d.timeline.filter((i) => !i.kind.startsWith("message_"));
+  openDetail(`
+    <div class="head"><div><h2 class="awb">${esc(c.awb)}</h2>
+      <div class="facts">${pill(c.state)} <span>${esc(c.brand)}</span>·<span>${rupees(c.cod_amount)} cash on delivery</span>·<span>${esc(REASON[c.reason] || c.reason)}</span>·<span>${esc(LANG[c.lang] || c.lang)}</span></div></div>
+      <div class="form">${!mayAct ? `<span class="small muted">Judges can act on demo chats only</span>`
+        : human ? `<button class="btn primary" id="handback">Hand back to the agent</button>`
+        : `<button class="btn" id="takeover" ${c.state === "opted_out" ? "disabled" : ""}>Take over</button>`}</div></div>
+    ${c.chat_token ? `<p class="small"><a href="/c/${esc(c.chat_token)}" target="_blank" rel="noreferrer">Open the customer's view ↗</a></p>` : `<p class="small muted">Tester chat: it came through the test endpoints, so it has no customer page.</p>`}
+    <div class="box"><b>Summary for a person</b><ul class="summary">${d.summary.map((l) => `<li>${esc(niceWhy(l))}</li>`).join("")}</ul></div>
+    <div class="sec"><h3>Chat</h3><div class="chat">${chat || `<div class="muted">No messages yet.</div>`}</div>
+      ${human && mayAct ? `<form class="form" id="sayForm" style="margin-top:12px"><input type="text" id="say" placeholder="Write to the customer" aria-label="Message to the customer" required><button class="btn primary">Send</button></form>` : ""}</div>
+    <div class="sec"><h3>Changes sent to the TMS</h3><div class="writes">${d.writes.map(writeLine).join("") || `<div class="muted">Nothing sent yet. Nothing is sent until the customer says yes.</div>`}</div></div>
+    <div class="sec"><h3>What happened, and why</h3><ol class="tl">${events.map(timelineItem).join("") || `<li>No events yet.</li>`}</ol></div>
+    ${mayAct ? `<div class="sec"><h3>Fix a wrong re-attempt</h3><div class="box"><form class="form" id="fixForm">
+        <input type="date" id="cdate" aria-label="New date" required><select id="cslot" aria-label="New slot"><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select>
+        <input type="text" id="creason" placeholder="Why (shown on the timeline)" aria-label="Why" required><button class="btn">Correct the slot</button></form>
+        <div class="note" id="cmsg"></div></div></div>` : ""}`);
+  if ($("takeover")) $("takeover").onclick = () => act(() => post(`/conversations/${id}/takeover`), id, "You hold this chat now. The agent is quiet.");
+  if ($("handback")) $("handback").onclick = () => act(() => post(`/conversations/${id}/handback`), id, "The agent has the chat again.");
+  if ($("sayForm")) $("sayForm").onsubmit = (e) => { e.preventDefault(); act(() => post(`/conversations/${id}/messages`, {text: $("say").value}), id, "Sent to the customer."); };
+  if ($("fixForm")) $("fixForm").onsubmit = async (e) => {
+    e.preventDefault();
+    try { const r = await post(`/conversations/${id}/correct`, {date: $("cdate").value, slot: $("cslot").value, reason: $("creason").value});
+          if (r.result === "done") { toast("Corrected, and the customer was told."); openConv(id, true); }
+          else { $("cmsg").className = "note no"; $("cmsg").textContent = "Not changed: " + (r.code || r.result); } }
+    catch (err) { $("cmsg").className = "note no"; $("cmsg").textContent = err.message; }
+  };
+}
+async function act(call, id, done) {
+  try { await call(); toast(done); openConv(id, true); } catch (err) { toast(err.message, true); }
+}
+
+// ------------------------------------------------------------ demo chat: the first step for judges
+function welcome() {
+  $("detail").innerHTML = `<div class="welcome"><span class="badge">Start here</span><h2>See the agent work in two minutes</h2>
+    <p class="muted">A demo makes a new test parcel in the TMS sandbox. Nothing real is touched, and demo chats are never counted as live.</p>
+    <div class="steps"><div><b class="n">1</b><span>Press <b>Try a demo chat</b>, and pick a reason and a language.</span></div>
+      <div><b class="n">2</b><span>Reply as the customer in the chat that opens, for example "kal shaam ko aana".</span></div>
+      <div><b class="n">3</b><span>Watch the chat, the reason for each reply, and the change sent to the TMS appear here.</span></div></div>
+    <button class="btn primary" id="welcomeDemo">Try a demo chat</button></div>`;
+  $("welcomeDemo").onclick = demo;
+}
+function demo() {
+  clearInterval(pollTimer); current = null;
+  openDetail(`<h2 style="margin-top:0">Try a demo chat</h2>
+    <p class="muted">Pick why the delivery failed and the customer's language. The customer's chat opens in a new tab, and it shows here as you reply.</p>
+    <form class="form" id="demoForm"><select id="dreason" aria-label="Reason">${Object.entries(REASON).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select>
+      <select id="dlang" aria-label="Language">${Object.entries(LANG).map(([k, t]) => `<option value="${k}">${t}</option>`).join("")}</select>
+      <button class="btn primary" id="dgo">Start the demo</button></form><div class="note" id="dmsg" aria-live="polite"></div>`);
+  $("demoForm").onsubmit = async (e) => {
+    e.preventDefault(); $("dgo").disabled = true; $("dmsg").className = "note"; $("dmsg").innerHTML = `<span class="spin"></span> Making a test parcel in the TMS sandbox…`;
+    try {
+      const r = await post("/demo", {reason: $("dreason").value, language: $("dlang").value});
+      window.open(r.chat_path, "_blank", "noopener");
+      label = "demo"; setLabelButtons(); loadMetrics(); await loadList();
+      watch(r.conversation_id, r.chat_path);
+    } catch (err) { $("dmsg").className = "note no"; $("dmsg").textContent = err.message; $("dgo").disabled = false; }
+  };
+}
+function watch(id) {   // refresh an open demo chat every 3 seconds, so the replies show up here
+  openConv(id);
+  pollTimer = setInterval(() => { if (current === id && !$("app").hidden) openConv(id, true); else clearInterval(pollTimer); }, 3000);
+}
+$("demoBtn").onclick = demo;
+
+// ------------------------------------------------------------ failure lab
 async function showLab() {
-  const r = await api("/lab");
-  const res = r.state === "done" ? `
-    <div class="tiles" style="padding:0">
-      <div class="tile"><b>${esc(r.double_bookings)}</b><span>Parcels booked twice</span></div>
-      <div class="tile"><b>${esc(Object.keys(r.bookings).length - r.not_booked)}/${esc(Object.keys(r.bookings).length)}</b><span>Parcels booked once</span></div>
-      <div class="tile"><b>${esc(r.customer_yes_messages)}</b><span>"Yes" messages sent at once</span></div>
-      <div class="tile"><b>${esc(r.lost_after_saved)}</b><span>Replies lost after the TMS saved</span></div>
-      <div class="tile"><b>${esc(r.failed_before_sending)}</b><span>Calls failed with 500</span></div>
-    </div>
-    <table>${Object.entries(r.bookings).map(([a, n]) => `<tr><td>${esc(a)}</td><td>${esc(n)} booking${n === 1 ? "" : "s"} in the TMS history</td></tr>`).join("")}</table>`
-    : r.state === "running" ? `<p>Running… this takes a minute or two, because it stays inside the TMS rate limit.</p>`
-    : r.state === "failed" ? `<p class="err">${esc(r.error)}</p>` : "";
-  $("detail").innerHTML = `<h3>Failure lab (demo parcels only)</h3>
-    <p class="muted">Makes ${esc(r.parcels || 6)} new test parcels in the TMS sandbox and books each while we break things on purpose:
-    some write replies are lost after the TMS saved them, some calls fail with a 500, and the same "yes" arrives three times at once.
-    Then it reads every parcel's history back from the real TMS and counts the bookings.</p>
-    <button class="primary" id="labGo" ${r.state === "running" ? "disabled" : ""}>Run the failure lab</button>
-    <div style="margin-top:10px">${res}</div>`;
-  $("labGo").onclick = async () => { try { await post("/lab"); } catch (e) { alert(e.message); } showLab(); };
-  if (r.state === "running") setTimeout(showLab, 4000);
+  clearInterval(pollTimer); current = null;
+  let r;
+  try { r = await api("/lab"); } catch (err) { openDetail(`<div class="empty"><b>Couldn't load the failure lab</b>${esc(err.message)}</div>`); return; }
+  const total = Object.keys(r.bookings || {}).length;
+  const result = r.state === "done" ? `
+    <div class="tiles" style="margin-top:14px">
+      <div class="tile"><div class="v">${esc(r.double_bookings)}</div><div class="k">Parcels booked twice</div></div>
+      <div class="tile"><div class="v">${esc(total - r.not_booked)} / ${esc(total)}</div><div class="k">Parcels booked once</div></div>
+      <div class="tile"><div class="v">${esc(r.customer_yes_messages)}</div><div class="k">"Yes" sent at the same moment</div></div>
+      <div class="tile"><div class="v">${esc(r.lost_after_saved)}</div><div class="k">Replies lost after the TMS saved</div></div>
+      <div class="tile"><div class="v">${esc(r.failed_before_sending)}</div><div class="k">Calls that failed with 500</div></div></div>
+    <table><tr><th>Parcel</th><th>Bookings in the TMS history</th></tr>${Object.entries(r.bookings).map(([a, n]) => `<tr><td class="awb">${esc(a)}</td><td><span class="pill ${n === 1 ? "good" : "bad"}">${esc(n)}</span></td></tr>`).join("")}</table>`
+    : r.state === "running" ? `<p><span class="spin"></span> Running. This takes a minute or two, because it stays inside the TMS limit of 30 calls a minute.</p>`
+    : r.state === "failed" ? `<p class="note no">${esc(r.error)}</p>` : "";
+  openDetail(`<h2 style="margin-top:0">Failure lab</h2>
+    <p class="muted">Makes ${esc(r.parcels || 6)} test parcels in the TMS sandbox and books each one while things break on purpose:
+    some replies are lost after the TMS saved them, some calls fail with a 500, and the same "yes" arrives three times at once.
+    Then it reads each parcel's history back from the real TMS and counts the bookings. The right answer is one each.</p>
+    <button class="btn primary" id="labGo" ${r.state === "running" ? "disabled" : ""}>Run the failure lab</button>${result}`);
+  $("labGo").onclick = async () => { try { await post("/lab"); } catch (e) { toast(e.message, true); } showLab(); };
+  if (r.state === "running") setTimeout(() => { if ($("labGo")) showLab(); }, 4000);
 }
 $("labBtn").onclick = showLab;
 
+// ------------------------------------------------------------ brand settings
 $("brandBtn").onclick = async () => {
-  const b = await api("/brands");
-  $("detail").innerHTML = `<h3>Brand settings</h3><p class="muted">Tone changes greetings only. Actions the brand does not allow go to a person.</p>` +
-    b.brands.map((br, i) => `<div class="box"><h3>${esc(br.name)}</h3>
-      <div class="actions">Tone <select id="tone${i}">${b.tones.map((t) => `<option ${t === br.tone ? "selected" : ""}>${t}</option>`).join("")}</select></div>
-      <div class="actions">Actions ${b.actions.map((a) => `<label><input type="checkbox" class="act${i}" value="${a}" ${br.actions.includes(a) ? "checked" : ""}> ${a}</label>`).join("")}</div>
-      <div class="actions">Languages ${b.languages.map((l) => `<label><input type="checkbox" class="lang${i}" value="${l}" ${br.languages.includes(l) ? "checked" : ""}> ${l}</label>`).join("")}</div>
-      ${role === "ops" ? `<button data-i="${i}" data-name="${esc(br.name)}" class="saveBrand">Save</button>` : `<span class="muted">Judge view: settings can't be changed</span>`} <span class="muted" id="bmsg${i}"></span></div>`).join("");
-  document.querySelectorAll(".saveBrand").forEach((btn) => btn.onclick = async () => {
-    const i = btn.dataset.i, pick = (cls) => [...document.querySelectorAll("." + cls + i)].filter((x) => x.checked).map((x) => x.value);
-    try { await post("/brands/" + encodeURIComponent(btn.dataset.name), {tone: $("tone" + i).value, actions: pick("act"), languages: pick("lang")});
-          $("bmsg" + i).textContent = "Saved"; }
-    catch (err) { $("bmsg" + i).textContent = err.message; }
+  clearInterval(pollTimer); current = null;
+  let b;
+  try { b = await api("/brands"); } catch (err) { toast(err.message, true); return; }
+  const nice = {reattempt: "New delivery slot", address: "Address change", prepaid: "Pay online", rto: "Return"};
+  const off = role === "judge" ? "disabled" : "";
+  openDetail(`<h2 style="margin-top:0">Brand settings</h2>
+    <p class="muted">Tone changes the greeting only. Anything a brand does not allow goes to a person.${role === "judge" ? " Judges can look at these, but not change them." : ""}</p>` +
+    b.brands.map((br, i) => `<form class="box sec brandForm" data-i="${i}" data-name="${esc(br.name)}"><b>${esc(br.name)}</b>
+      <div class="checks"><label>Tone <select id="tone${i}" ${off}>${b.tones.map((t) => `<option ${t === br.tone ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
+      <div class="small muted">What the agent may do</div><div class="checks">${b.actions.map((a) => `<label><input type="checkbox" class="act${i}" value="${a}" ${br.actions.includes(a) ? "checked" : ""} ${off}> ${esc(nice[a] || a)}</label>`).join("")}</div>
+      <div class="small muted">Languages</div><div class="checks">${b.languages.map((l) => `<label><input type="checkbox" class="lang${i}" value="${l}" ${br.languages.includes(l) ? "checked" : ""} ${off}> ${esc(LANG[l] || l)}</label>`).join("")}</div>
+      ${role === "ops" ? `<button class="btn primary">Save ${esc(br.name)}</button>` : ""}</form>`).join(""));
+  document.querySelectorAll(".brandForm").forEach((f) => f.onsubmit = async (e) => {
+    e.preventDefault();
+    const i = f.dataset.i, pick = (cls) => [...document.querySelectorAll("." + cls + i)].filter((x) => x.checked).map((x) => x.value);
+    try { await post("/brands/" + encodeURIComponent(f.dataset.name), {tone: $("tone" + i).value, actions: pick("act"), languages: pick("lang")});
+          toast(f.dataset.name + " saved."); }
+    catch (err) { toast(err.message, true); }
   });
 };
 
-document.querySelectorAll("[data-label]").forEach((b) => b.onclick = () => {
-  label = b.dataset.label; document.querySelectorAll("[data-label]").forEach((x) => x.classList.toggle("on", x === b)); refresh();
-});
+// ------------------------------------------------------------ start
+function setLabelButtons() { document.querySelectorAll("[data-label]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.label === label))); }
+document.querySelectorAll("[data-label]").forEach((b) => b.onclick = () => { label = b.dataset.label; setLabelButtons(); loadMetrics(); loadList(); });
 ["status", "state", "reason"].forEach((id) => $(id).onchange = loadList);
 $("q").oninput = () => { clearTimeout(window._qt); window._qt = setTimeout(loadList, 250); };
-$("queueBtn").onclick = loadQueue;
 
-async function refresh() { try { await Promise.all([loadMetrics(), loadList()]); } catch (e) { /* login shown */ } }
 async function start() {
   $("login").hidden = true; $("app").hidden = false;
   role = (await api("/me")).role;
   $("roleBadge").hidden = role !== "judge";
-  await refresh();
+  welcome(); loadMetrics(); loadList();
 }
-setInterval(() => { if (!$("app").hidden) loadMetrics().catch(() => {}); }, 15000);   // live tiles
-api("/metrics").then(start).catch(() => {});
+setInterval(() => { if (!$("app").hidden) loadMetrics(); }, 15000);
+fetch("/api/console/session").then((r) => r.json()).then((s) => (s.role ? start() : showLogin())).catch(showLogin);
 </script>
 </body>
 </html>

@@ -234,3 +234,10 @@ def test_rescued_is_always_part_of_resolved(ops):
     store.change("UPDATE conversations SET state='open' WHERE id=?", (c,))   # chat goes on after the write
     _, m = browser.call("GET", "/api/console/metrics")
     assert m["live"]["rescued"] == 1 and m["live"]["resolved"] >= m["live"]["rescued"]
+
+
+def test_session_answers_without_login(ops):
+    browser, *_ = ops
+    assert browser.call("GET", "/api/console/session") == (200, {"role": None})
+    browser.call("POST", "/api/console/login", {"password": "right-password"})
+    assert browser.call("GET", "/api/console/session") == (200, {"role": "ops"})
