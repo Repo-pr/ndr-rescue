@@ -3,7 +3,7 @@
 A chat agent that reaches customers whose cash-on-delivery parcel failed (an NDR), fixes what can be
 fixed, and writes the result into Dellivery's TMS exactly once. Built for India AI Open Round 2.
 
-- **Live:** https://ndr.priyanshuraj.xyz (console at `/console`)
+- **Live:** https://13-210-84-152.sslip.io (console at `/console`), moving to https://ndr.priyanshuraj.xyz once its DNS works
 - **Discovery note:** [docs/discovery.md](docs/discovery.md)
 - **How every file works, in plain words:** [docs/how-it-works.md](docs/how-it-works.md)
 - **Proof:** [300 samples](docs/sample-results.md), [our own messier chats](docs/messy-results.md),
@@ -36,12 +36,18 @@ chat. Run the tests with `python -m pytest`.
 
 ## Put it on a server
 
-On a fresh Ubuntu 24.04 server (AWS Lightsail, $7 a month), with the domain pointing at it:
+On a fresh Ubuntu 24.04 server (AWS Lightsail, $7 a month), with ports 80 and 443 open:
 ```
-curl -fsSL https://raw.githubusercontent.com/Repo-pr/ndr-rescue/main/deploy/setup.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Repo-pr/ndr-rescue/main/deploy/setup.sh | DOMAIN=13-210-84-152.sslip.io bash
 ```
 It asks for the console password and an optional Gemini key on the server itself; nothing secret is in
-this repo. Update later with `bash ~/ndr-rescue/deploy/update.sh`.
+this repo. Then:
+- check it: `bash ~/ndr-rescue/deploy/check.sh`
+- update it: `bash ~/ndr-rescue/deploy/update.sh`
+- move it to a new domain: `bash ~/ndr-rescue/deploy/set-domain.sh ndr.priyanshuraj.xyz`
+
+On the server, sandbox NDRs are recorded but nobody is messaged automatically (`CONTACT_PER_RUN=0`),
+because sandbox customers can't reply. Use "Try a demo chat" in the console to play the customer.
 
 ## Test hooks (as the problem statement specifies)
 
