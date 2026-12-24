@@ -7,59 +7,109 @@
 <title>Delivery chat</title>
 <style>
   * { box-sizing: border-box; }
-  /* The hidden attribute must always win, even over "#login { display:flex }" below. */
   [hidden] { display:none !important; }
   body { margin:0; font:15px/1.4 system-ui, -apple-system, "Segoe UI", "Noto Sans", sans-serif; background:#e5ddd5; height:100vh; height:100dvh; display:flex; flex-direction:column; }
   header { background:#075e54; color:#fff; padding:12px 16px; display:flex; align-items:center; gap:10px; }
   header .dot { width:36px; height:36px; border-radius:50%; background:#25d366; display:grid; place-items:center; font-weight:700; }
-  header small { display:block; opacity:.8; font-size:12px; }
+  header small { display:block; opacity:.85; font-size:12px; }
   #msgs { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:6px; }
   .m { max-width:80%; padding:7px 10px 4px; border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere; box-shadow:0 1px 1px rgba(0,0,0,.1); }
   .us { align-self:flex-start; background:#fff; border-top-left-radius:0; }
   .you { align-self:flex-end; background:#dcf8c6; border-top-right-radius:0; }
-  .t { display:block; text-align:right; font-size:11px; color:#667; margin-top:2px; }
+  .t { display:block; text-align:right; font-size:11px; color:#556; margin-top:2px; }
+  .typing { align-self:flex-start; background:#fff; border-radius:8px; border-top-left-radius:0; padding:10px 12px; box-shadow:0 1px 1px rgba(0,0,0,.1); }
+  .typing i { display:inline-block; width:7px; height:7px; margin:0 2px; border-radius:50%; background:#8696a0; animation:blink 1.2s infinite; }
+  .typing i:nth-child(2) { animation-delay:.2s; } .typing i:nth-child(3) { animation-delay:.4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity:.3; } 40% { opacity:1; } }
+  /* Quick replies: tap one and it is sent as ordinary text, like typing it. */
+  #quick { display:flex; gap:8px; overflow-x:auto; padding:8px 10px 0; background:#f0f0f0; scrollbar-width:none; }
+  #quick button { flex:none; border:1px solid #075e54; background:#fff; color:#075e54; border-radius:18px; padding:7px 14px; font:inherit; font-size:14px; cursor:pointer; }
+  #quick button.yes { background:#075e54; color:#fff; }
+  #quick button:disabled { opacity:.5; }
   form { display:flex; gap:8px; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); background:#f0f0f0; }
   input { flex:1; min-width:0; border:none; border-radius:20px; padding:10px 14px; font:inherit; font-size:16px; }  /* 16px: iPhones zoom in on smaller fields */
-  button { flex:none; border:none; border-radius:50%; width:44px; height:44px; background:#075e54; color:#fff; font-size:18px; cursor:pointer; }
+  #b { flex:none; border:none; border-radius:50%; width:44px; height:44px; background:#075e54; color:#fff; font-size:18px; cursor:pointer; }
   button:disabled { opacity:.5; }
-  .note { text-align:center; color:#555; font-size:12px; padding:20px; }
+  :focus-visible { outline:3px solid #25d366; outline-offset:2px; }
+  .note { text-align:center; color:#444; font-size:12px; padding:20px; }
+  .err { align-self:center; background:#fde8e8; color:#9b1c1c; border-radius:8px; padding:6px 10px; font-size:13px; }
 </style>
 </head>
 <body>
-<header><div class="dot">D</div><div><b id="title">Dellivery</b><small>Delivery help · replies in seconds</small></div></header>
-<div id="msgs"><div class="note">Loading…</div></div>
+<header><div class="dot" aria-hidden="true">D</div><div><b id="title">Dellivery</b><small id="status">Delivery help · replies in seconds</small></div></header>
+<div id="msgs" aria-live="polite"><div class="note">Loading…</div></div>
+<div id="quick" role="group" aria-label="Quick replies" hidden></div>
 <form id="f"><input id="text" maxlength="500" placeholder="Type a message" autocomplete="off" aria-label="Message"><button id="b" aria-label="Send">➤</button></form>
 <script>
 // The token is the last part of the address: /c/<token>. It is the only key to this chat.
 const token = location.pathname.split("/").pop();
-const msgs = document.getElementById("msgs"), text = document.getElementById("text"), btn = document.getElementById("b");
-let shown = -1;
+const $ = (id) => document.getElementById(id);
+const msgs = $("msgs"), text = $("text"), btn = $("b");
+let shown = -1, sending = false, last = null;
+
+// Quick replies in the customer's language. Each one is just the text a
+// customer would type, so the agent reads it exactly like a typed message.
+const WORDS = {
+  en:       {tomorrow: "Tomorrow", dayafter: "Day after tomorrow", morning: "Morning", afternoon: "Afternoon", evening: "Evening", yes: "Yes", no: "No", typing: "typing…"},
+  hinglish: {tomorrow: "Kal", dayafter: "Parso", morning: "Subah", afternoon: "Dopahar", evening: "Shaam", yes: "Haan", no: "Nahi", typing: "typing…"},
+  hi:       {tomorrow: "कल", dayafter: "परसों", morning: "सुबह", afternoon: "दोपहर", evening: "शाम", yes: "हाँ", no: "नहीं", typing: "लिख रहे हैं…"},
+  ta:       {tomorrow: "நாளை", dayafter: "நாளை மறுநாள்", morning: "காலை", afternoon: "மதியம்", evening: "மாலை", yes: "ஆம்", no: "இல்லை", typing: "தட்டச்சு செய்கிறது…"},
+};
+const GROUPS = {day: ["tomorrow", "dayafter"], slot: ["morning", "afternoon", "evening"], yes: ["yes"], no: ["no"]};
 
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function words() { return WORDS[last && last.lang] || WORDS.en; }
+
 function draw(data) {
-  document.getElementById("title").textContent = "Dellivery" + (data.brand ? " · " + data.brand : "");
-  if (data.messages.length === shown) return;                     // nothing new: don't jump the scroll
+  last = data;
+  $("title").textContent = "Dellivery" + (data.brand ? " · " + data.brand : "");
+  drawQuick();
+  if (data.messages.length === shown && !sending) return;          // nothing new: don't jump the scroll
   shown = data.messages.length;
   msgs.innerHTML = data.messages.map((m) =>
-    `<div class="m ${m.from}">${esc(m.text)}<span class="t">${new Date(m.at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</span></div>`).join("");
+    `<div class="m ${m.from}">${esc(m.text)}<span class="t">${new Date(m.at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</span></div>`).join("")
+    + (sending ? `<div class="typing" aria-label="${esc(words().typing)}"><i></i><i></i><i></i></div>` : "");
   msgs.scrollTop = msgs.scrollHeight;
 }
+function drawQuick() {
+  const keys = (last && last.suggest || []).flatMap((g) => GROUPS[g] || []);
+  $("quick").hidden = !keys.length;
+  $("quick").innerHTML = keys.map((k) => `<button type="button" class="${k === "yes" ? "yes" : ""}" data-say="${esc(words()[k])}" ${sending ? "disabled" : ""}>${esc(words()[k])}</button>`).join("");
+  document.querySelectorAll("#quick button").forEach((b) => b.onclick = () => send(b.dataset.say));
+}
+
 async function load() {
   const r = await fetch(`/api/chat/${encodeURIComponent(token)}`);
   if (r.status === 404) { msgs.innerHTML = `<div class="note">This chat link is not valid.</div>`; return false; }
-  draw(await r.json()); return true;
+  if (r.ok) draw(await r.json());
+  return true;
 }
-document.getElementById("f").onsubmit = async (e) => {
-  e.preventDefault();
-  const t = text.value.trim(); if (!t) return;
-  btn.disabled = true; text.value = "";
+
+async function send(t) {
+  t = (t || "").trim(); if (!t || sending) return;
+  sending = true; btn.disabled = true; text.value = "";
+  // Show the customer's message at once, then the "typing" dots until the reply comes.
+  last.messages = [...last.messages, {from: "you", text: t, at: new Date().toISOString()}];
+  $("status").textContent = words().typing; draw(last);
   try {
     const r = await fetch(`/api/chat/${encodeURIComponent(token)}/messages`,
       {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({text: t})});
-    if (r.ok) draw(await r.json()); else { text.value = t; alert((await r.json()).detail || "Could not send"); }
-  } finally { btn.disabled = false; text.focus(); }
-};
-load().then((ok) => { if (ok) setInterval(load, 4000); });   // a person from our team may reply too
+    sending = false;
+    if (r.ok) draw(await r.json());
+    else {
+      const detail = (await r.json().catch(() => ({}))).detail || "Could not send. Please try again.";
+      await load(); text.value = t;
+      msgs.insertAdjacentHTML("beforeend", `<div class="err" role="alert">${esc(detail)}</div>`); msgs.scrollTop = msgs.scrollHeight;
+    }
+  } catch (e) {
+    sending = false; text.value = t; await load().catch(() => {});
+    msgs.insertAdjacentHTML("beforeend", `<div class="err" role="alert">No connection. Please try again.</div>`);
+  } finally {
+    sending = false; btn.disabled = false; $("status").textContent = "Delivery help · replies in seconds"; drawQuick(); text.focus();
+  }
+}
+$("f").onsubmit = (e) => { e.preventDefault(); send(text.value); };
+load().then((ok) => { if (ok) setInterval(() => { if (!sending) load(); }, 4000); });   // a person from our team may reply too
 </script>
 </body>
 </html>

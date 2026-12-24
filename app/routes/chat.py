@@ -52,10 +52,26 @@ def _conv(store, token):
     return agent.load(store, rows[0]["id"])
 
 
+def _suggest(conv):
+    """Which quick replies fit now: yes/no to confirm, or the missing day or
+    slot. The page shows them in the customer's language and sends them as
+    ordinary text, through the same agent and the same YES step."""
+    state, plan = conv["state"], conv["plan"] or {}
+    if state == "confirm":
+        return ["yes", "no"]
+    if state != "open":
+        return []                                   # done, closed, opted out, or with a person
+    if plan.get("action") == "reattempt":
+        return ["day"] if not plan.get("date") else ["slot"] if not plan.get("slot") else []
+    if not plan and conv["reason"] in ("CUSTOMER_NOT_REACHABLE", "FUTURE_DELIVERY_REQUESTED"):
+        return ["day", "slot"]
+    return []
+
+
 def _view(store, conv):
     msgs = store.rows("SELECT sender, text, created_at FROM messages WHERE conversation_id=? AND sender!='system'"
                       " ORDER BY id", (conv["id"],))
-    return {"brand": conv["brand"], "lang": conv["lang"],
+    return {"brand": conv["brand"], "lang": conv["lang"], "suggest": _suggest(conv),
             "messages": [{"from": "you" if m["sender"] == "customer" else "us", "text": m["text"],
                           "at": m["created_at"]} for m in msgs]}
 
