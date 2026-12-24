@@ -7,6 +7,7 @@ The agent never writes to the TMS directly. It calls outbox.write(), which
 saves the write with its key first. Only STOP is written without a YES.
 """
 import json
+import re
 import logging
 import threading
 import uuid
@@ -136,6 +137,8 @@ def _decide(store, tms, conv, found, now, text=""):
         return _handoff(conv, f"hand to a person: {found['handoff']}")
 
     plan = conv["plan"] or {}
+    if (landmark := _plain_landmark(plan, found, text)):
+        found = {**found, "address": {"line1": None, "landmark": landmark, "pincode": None, "bad_pincode": None}}
     changes = _changes(found, plan, now)
 
     if conv["state"] == "confirm" and found.get("yes") and not found.get("no") and not changes \
@@ -280,6 +283,27 @@ def _reattempt(conv, found, plan, now):
 
 
 # ---------------------------------------------------------------- address
+PLACE_NOT = r"[?]|\d{5,}|^(what|which|why|how|kya|kaun|kaise|kahan|where)\b"
+
+
+def _plain_landmark(plan, found, text):
+    """We asked only for a landmark and got a plain place name back ("City
+    Stadium", "शिव मंदिर"): that is the landmark. Only then, and only when the
+    rules found nothing else in it (no yes/no, day, slot, STOP, pincode...)."""
+    if plan.get("action") != "address_draft" or not (plan.get("line1") and plan.get("pincode")) \
+            or plan.get("landmark"):
+        return None
+    if any(k in found for k in ("yes", "no", "stop", "day", "slot", "address", "address_line", "pincode_only",
+                                "handoff", "abuse", "money", "prepaid", "return", "off_topic")):
+        return None
+    words = re.sub(r"^(near|landmark|opp\.?|opposite)\s+", "", text.strip(" .!।"), flags=re.I).strip()
+    words = re.sub(r"\s+(ke paas|ke pass|के पास|அருகில்)$", "", words, flags=re.I).strip()
+    if not words or len(words) > 60 or len(words.split()) > 6 or re.search(PLACE_NOT, words.lower()) \
+            or not re.search(r"[^\W\d_]", words):
+        return None
+    return words
+
+
 def _is_address(conv, found, plan):
     """Address flow only when there is a real address in play: a pincode, or
     an address already being collected, or an address problem. WHY: "come

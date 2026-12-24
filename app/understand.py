@@ -72,9 +72,10 @@ def language(text):
 
 # ---------------------------------------------------------------- yes / no
 YES = [r"^(yes|yeah|yep|yup|ya|ok|okay|okk|kk?|sure|correct|right|confirm|confirmed|done|fine|perfect)\b", r"👍|✅",
+       r"^(ye+s+|yea+h?|yah|yas+|ys)\b",                       # "yess", "yesss", "yea"
        r"\b(yes|correct|confirm)\b", r"that'?s right", r"\bhaa?n\b", r"\bha\b", r"\bji\b",
        r"\b(theek|thik) hai\b", r"\bsahi( hai)?\b", r"\bbilkul\b", r"\bkar do\b",
-       r"हाँ|हां|^जी|ठीक है|सही है|बिल्कुल", r"ஆம்|ஆமாம்|சரி",
+       r"हाँ|हां|^जी|ठीक है|सही है|बिल्कुल", r"ஆம்|ஆமாம்|ஆமா|சரி",
        r"\b(aamaa?|aama|sari|seri|okay da|ok da)\b"]
 NO = [r"^(no|nope|nah|not)\b", r"\bwrong\b", r"\b(nahi|nahin|nai|na)\b", r"\bgalat\b",
       r"^नहीं|^ना\b|गलत", r"^இல்லை|தவறு|^வேண்டாம்", r"\b(illa|illai|venam|vendam)\b"]
@@ -82,9 +83,21 @@ NO = [r"^(no|nope|nah|not)\b", r"\bwrong\b", r"\b(nahi|nahin|nai|na)\b", r"\bgal
 # ---------------------------------------------------------------- opt-out, abuse, money
 MESSAGING = r"(message|messages|messaging|msg|msgs|sms|text|texts|texting|sending|calls?|calling|whatsapp|bhejna|bhejo)"
 STOP = [r"^(stop|unsubscribe|stop all|end|quit)[.! ]*$",
-        rf"\bstop\b.*\b{MESSAGING}\b", rf"\b{MESSAGING}\b.*\b(band|mat bhejo|mat karo)\b",
+        rf"\bstop\b.*\b{MESSAGING}\b(?!.*\b(today|tomorrow|kal|aaj)\b)", rf"\b{MESSAGING}\b.*\b(band|mat bhejo|mat karo)\b",
         r"\bbhejna band\b", r"मैसेज (मत|बंद)|संदेश (मत|बंद)|मत भेजो",
         r"நிறுத்து|அனுப்ப வேண்டாம்",
+        # "remove my number", "take me off your list", "unsubscribe me"
+        r"\b(remove|delete|erase)\b.*\b(my|this)\s+(number|no\.?|contact|mobile)\b",
+        r"\btake me off\b|\bremove me from\b|^unsubscribe\b",
+        r"\b(don'?t|do not)\s+want\s+(any\s+)?(more\s+)?(messages|texts|msgs|sms)\b",
+        r"\bnumber\b.*\b(hata|hatao|hata do|delete kar|remove kar)", r"\b(hata|hatao)\b.*\bnumber\b",
+        rf"\b{MESSAGING}\b.*\b(karna |bhejna )?band\b",
+        r"(मैसेज|मेसेज|संदेश|एसएमएस)\s*(करना|भेजना)?\s*बंद", r"नंबर\s*(हटा|डिलीट)",
+        # Tamil: "அனுப்பாதீங்க" (don't send), "பண்ணாதீங்க" (don't do), "நம்பரை நீக்குங்கள்" (remove my number)
+        r"அனுப்பாதீ|அனுப்பாதே|அனுப்பவேண்டாம்", r"(மெசேஜ்|மெசேஜ|செய்தி)\s*(பண்ணாதீ|போடாதீ|வேண்டாம்)",
+        r"(நம்பர|நம்பரை|எண்ணை)\s*(நீக்கு|ரிமூவ்|டெலீட்)",
+        r"\b(anuppadh?ee?nga|anuppadhe|anuppa vendam|anupadheenga)\b",
+        r"\bnumber\b.*\b(remove|delete|neekk?u)\w*\s*(pannunga|pannu|pannidunga)",
         # Everyday words, not only STOP: "don't message me again", "no more messages".
         r"\b(don'?t|dont|do not|never|pls don'?t)\s+(message|text|msg|sms|whatsapp|contact)\s+(me|us)\b",
         r"\bno more\s+(messages|texts|msgs|sms)\b",
@@ -97,16 +110,21 @@ MONEY = [r"\b(discount|refund|cashback|free delivery|money back|compensation)\b"
          r"\b(chhoot|chhut|chut)\b", r"छूट|रिफंड|पैसे वापस|डिस्काउंट", r"தள்ளுபடி|பணத்தை திருப்பி|ரீஃபண்ட்"]
 RETURN = [r"never ordered|not ordered|didn'?t order|did not order|not my (order|parcel)|don'?t want|do not want|no longer want",
           r"\bcancel\b", r"\breturn (it|the parcel|this)\b", r"\bsend it back\b",
+          r"\btake (it|this|that|the parcel|the order|the package)? ?back\b", r"\bwapas le ja+o?\b",
+          r"திருப்பி (எடுத்து|எடுத்துட்டு|எடுத்துக்)", r"\bthirumbi (eduthu|eduthuttu|eduthukk)",
           r"order (hi )?nahi? kiya", r"nahi chahiye|nahin chahiye", r"wapas le ja",
           r"ऑर्डर नहीं|नहीं चाहिए|वापस ले|रद्द|कैंसल|कैन्सल", r"ஆர்டர் செய்யவில்லை|வேண்டாம்|ரத்து|திருப்பி அனுப்பு"]
 # Words that ask for the return itself (not just "I didn't want it").
-RETURN_ACT = [r"\breturn (it|the parcel|this)\b", r"\bsend it back\b", r"\bcancel\b", r"\btake it back\b",
+RETURN_ACT = [r"\breturn (it|the parcel|this)\b", r"\bsend it back\b", r"\bcancel\b",
+              r"\btake (it|this|that|the parcel|the order|the package)? ?back\b", r"திருப்பி (எடுத்து|எடுத்துட்டு)",
+              r"\bthirumbi (eduthu|eduthuttu)",
               r"wapas (le ja|bhej)", r"वापस (ले|भेज)|रद्द|कैंसल|कैन्सल", r"திருப்பி அனுப்பு|ரத்து"]
 KEEP = [r"(do not|don'?t|dont|never) (cancel|return)", r"(do not|don'?t|dont) want to (cancel|return)",
         r"cancel mat|wapas mat|return mat",
         r"रद्द मत|वापस मत", r"ரத்து செய்ய வேண்டாம்"]
-PREPAID = [r"\b(online|upi|gpay|google pay|phonepe|paytm|payment link|pay link|pay now|card)\b",
-           r"ऑनलाइन|भुगतान|यूपीआई", r"ஆன்லைன்|செலுத்த"]
+PREPAID = [r"\b(online|upi|gpay|g pay|google ?pay|phone ?pe|paytm|payment link|pay link|pay now|card)",
+           r"ऑनलाइन|भुगतान|यूपीआई|गूगल ?पे|जी ?पे|फ़ोन ?पे|फोन ?पे|पेटीएम",
+           r"ஆன்லைன்|செலுத்த|கூகுள் ?பே|ஜி ?பே|போன் ?பே|பேடிஎம்|யுபிஐ|யூபிஐ"]
 HELP = [r"^(help|human|agent|person)[.! ]*$", r"talk to (a )?(person|human|someone|agent)"]
 # Things only a person should handle (each gives the reason we hand over).
 HANDOFF = {
@@ -135,7 +153,7 @@ SLOTS = {
                 r"\b(kaalai|kaalaila|kalaila|kaalayil|kaalaiyil)\b"],
     "afternoon": [r"\b(afternoon|aftrnoon|afternun)\b", r"\bnoon\b", r"\bdopahar\b", r"दोपहर", r"மதியம்|மத்தியானம்",
                   r"\b(madhiyam|mathiyam|madiyam|mathiyanam|madhiyanam)\b"],
-    "evening": [r"\b(evening|evng|eveng|evenin|eve)\b", r"\bnight\b", r"\b(shaam|sham|raat)\b", r"शाम|रात",
+    "evening": [r"\b(evening|evng|eveng|evenin|eve)\b", r"\b(maalai|malai|maalaila|maalaiyil|maalaiku|maalaikku)\b", r"\bnight\b", r"\b(shaam|sham|raat)\b", r"शाम|रात",
                 r"மாலை|இரவு|சாயங்காலம்|சாயந்திரம்", r"\b(saayangalam|sayangalam|saayankalam|sayankalam|saayandhiram|iravu)\b"],
 }
 WEEKDAYS = [  # Monday first, like Python's weekday()
@@ -168,6 +186,13 @@ AFTER_THAT = r"after that|\buske ba+d\b|\bus ke ba+d\b|उसके बाद|�
 CLAUSE = r"[,.;।!?]|\bbut\b|\blekin\b|\bmagar\b|लेकिन|ஆனால்"
 
 
+# "On 25th evening", "25 tarikh", "25 तारीख", "25ஆம் தேதி": a day of the month with no month name.
+# Not "1st floor" or "2nd cross", which are parts of an address.
+DAY_NUMBER = (r"\b(\d{1,2})(?:st|nd|rd|th)\b(?!\s*(floor|flr|cross|main|street|st\b|block|stage|phase|sector|lane|road|rd\b|avenue|ave\b))"
+              r"|\bon (?:the )?(\d{1,2})\b(?!\s*(%|items?|pcs|rs|rupees|baje|bje|am|pm|o'?clock|[:.]\d))"
+              r"|\b(\d{1,2})\s*(?:tarikh|tareekh|tarik|tareek)\b|(\d{1,2})\s*तारीख|(\d{1,2})\s*(?:ஆம்|ம்)?\s*தேதி")
+
+
 def _days_in(clause, now):
     """(day, position) for every day named in one part of a sentence."""
     found, rest = [], clause
@@ -188,6 +213,14 @@ def _days_in(clause, now):
         g = m.groups()
         num, month = (int(g[0]), g[2]) if g[0].isdigit() else (int(g[1]), g[0])
         off = _offset_to(now, num, MONTHS.index(month[:3]) + 1)
+        if off is not None:
+            found.append((off, m.start(), m.end()))
+    elif (m := re.search(DAY_NUMBER, rest)):
+        num = int(next(g for g in m.groups() if g))
+        off = _offset_to(now, num, now.month)                 # "25th": this month, or next if it has passed
+        if off is None or off > 31:
+            nxt = (now.replace(day=1) + timedelta(days=32))
+            off = _offset_to(now, num, nxt.month)
         if off is not None:
             found.append((off, m.start(), m.end()))
     return sorted(found, key=lambda f: f[1])
@@ -277,7 +310,9 @@ def read_slot(text):
     for slot, patterns in SLOTS.items():
         for p in patterns:
             for m in re.finditer(p, text):
-                if re.search(NOT_BEFORE, text[:m.start()]) or re.search(NOT_AFTER, text[m.end():]):
+                before = text[:m.start()]
+                leading_no = re.fullmatch(r"\s*((no|nahi|nahin|nai|nope)[\s,!.]*)+", before)
+                if (re.search(NOT_BEFORE, before) and not leading_no) or re.search(NOT_AFTER, text[m.end():]):
                     continue
                 return slot
     return _clock_slot(text)
@@ -315,6 +350,9 @@ def read_address(original):
     text = re.sub(INTRO, "", text, flags=re.I)
 
     line_parts, landmark, pincode, bad_pin = [], None, None, None
+    # "near post office pincode is 560041": no commas, so put them in before the pincode and the landmark.
+    text = re.sub(rf"\s+(?={PIN_WORDS}\s*(?:is\s*|:\s*)?\d)", ", ", text, flags=re.I)
+    text = re.sub(r"(?<=\S)\s+(?=(near|landmark|opposite|opp\.|behind|next to|beside)\s)", ", ", text, flags=re.I)
     parts = [p.strip(" .।") for p in text.split(",") if p.strip(" .।")]
     while parts and re.fullmatch(FILLER, parts[0].lower()):
         parts.pop(0)                                  # never save "no," as part of the address
@@ -322,7 +360,7 @@ def read_address(original):
         parts[0] = re.sub(INTRO, "", parts[0], flags=re.I).strip()
     for part in [p for p in parts if p]:
         low = part.lower()
-        pin_match = re.fullmatch(rf"(?:{PIN_WORDS}\s*:?\s*)?(\d{{5,7}})", low)
+        pin_match = re.fullmatch(rf"(?:{PIN_WORDS}\s*(?:is\s*)?:?\s*)?(\d{{5,7}})", low)
         if pin_match:
             digits = pin_match.group(2)
             if len(digits) == 6:
