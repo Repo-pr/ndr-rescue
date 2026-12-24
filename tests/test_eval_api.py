@@ -129,3 +129,20 @@ def test_opted_out_in_the_tms_means_silence_from_the_start(api):
     fake.ships["AWB0002"]["opted_out"] = True
     _, body = server.post("/api/eval/conversations", {"awb": "AWB0002", "tms_api_key": "tms_tester"})
     assert body["messages"] == []
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"])
+def test_api_docs_pages_are_off(api, path):
+    server, _ = api
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{server.port}{path}", timeout=10) as resp:
+            code = resp.status
+    except urllib.error.HTTPError as e:
+        code = e.code
+    assert code == 404
+
+
+def test_health_still_answers(api):
+    server, _ = api
+    with urllib.request.urlopen(f"http://127.0.0.1:{server.port}/health", timeout=10) as resp:
+        assert resp.status == 200

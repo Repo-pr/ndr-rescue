@@ -27,7 +27,10 @@ def create_app(store=None, make_tms=None, run_jobs=None):
             jobs.start(store, make_tms)
         yield
 
-    app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
+    # No /docs, /redoc or /openapi.json: they would list every route, the test
+    # hooks included, to anyone on the internet. The routes are in docs/how-it-works.md.
+    app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan,
+                  docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store, app.state.make_tms = store, make_tms
 
     @app.get("/health")
