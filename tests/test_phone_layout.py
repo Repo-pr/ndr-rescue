@@ -34,3 +34,10 @@ def test_long_words_wrap_instead_of_widening_the_page():
     css = page("console.html")
     assert re.search(r"\.msg \{[^}]*overflow-wrap:anywhere", css)
     assert re.search(r"\.box \{[^}]*overflow-x:auto", css)     # wide tables scroll inside their box
+
+
+def test_hidden_always_wins():
+    """Bug found in the screen review: after login the login box stayed on
+    screen, because "#login { display:flex }" beat the hidden attribute."""
+    for name in ("console.html", "chat.html"):
+        assert "[hidden] { display:none !important; }" in page(name)
