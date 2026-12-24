@@ -115,6 +115,7 @@
 <script>
 // Small helpers. Everything the page shows comes from /api/console/*; nothing is made up here.
 const $ = (id) => document.getElementById(id);
+const rupees = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");   // ₹1,23,456
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let label = "live", current = null, role = "ops";
 
@@ -137,12 +138,20 @@ $("logout").onclick = async () => { await post("/logout"); showLogin(); };
 
 async function loadMetrics() {
   const m = (await api("/metrics"))[label];
-  const pct = m.rescued_pct == null ? "–" : m.rescued_pct + "%";
-  const mins = m.median_minutes_to_resolve == null ? "–" : m.median_minutes_to_resolve + " min";
-  const tiles = [["Contacted", m.contacted], ["Resolved", m.resolved], ["Rescued", pct],
-                 ["Median time to resolve", mins], ["Rs rescued", "Rs " + m.rupees_rescued], ["Needs a person", m.needs_person]];
-  if (label === "live") tiles.push(["Open NDRs", m.open_ndrs], ["Rs at risk", "Rs " + m.rupees_at_risk]);
-  $("tiles").innerHTML = tiles.map(([k, v]) => `<div class="tile"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  const mins = m.median_minutes_to_resolve;
+  const time = mins == null ? "–" : mins < 1 ? "under 1 min" : mins < 90 ? Math.round(mins) + " min" : (mins / 60).toFixed(1) + " h";
+  // [label, value, what it means]
+  const tiles = [
+    ["Contacted", m.contacted, "Customers we messaged about a failed delivery."],
+    ["Resolved", m.resolved, "Chats that ended, or whose outcome (new slot, address, online payment or return) is already in the TMS."],
+    ["Rescued", m.rescued + (m.rescued_pct == null ? "" : ` (${m.rescued_pct}%)`), "Resolved chats where the parcel stays with the customer: a new slot, a fixed address or a switch to paying online. Always part of Resolved. The % is of Contacted."],
+    ["Median time to resolve", time, "Half of resolved chats took less than this, from our first message to the outcome in the TMS."],
+    ["₹ rescued", rupees(m.rupees_rescued), "Cash-on-delivery value of the rescued parcels."],
+    ["Needs a person", m.needs_person, "Chats handed to the desk: damage, already paid, 'call me', or not understood three times."]];
+  if (label === "live") tiles.push(["Open NDRs", m.open_ndrs, "Failed deliveries in the TMS that are still open."],
+                                   ["₹ at risk", rupees(m.rupees_at_risk), "Cash-on-delivery value of the open NDRs."]);
+  $("tiles").innerHTML = tiles.map(([k, v, why]) =>
+    `<div class="tile" title="${esc(why)}" tabindex="0" aria-label="${esc(k)}: ${esc(v)}. ${esc(why)}"><b>${esc(v)}</b><span>${esc(k)} ⓘ</span></div>`).join("");
   $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
 }
 

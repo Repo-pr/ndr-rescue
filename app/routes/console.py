@@ -114,11 +114,16 @@ def metrics(request: Request):
     rescued_writes = {(r["tenant"], r["awb"]): r["updated_at"] for r in store.rows(
         "SELECT tenant, awb, MIN(updated_at) updated_at FROM outbox WHERE status='done'"
         " AND action IN ('reattempt','address','prepaid') GROUP BY tenant, awb")}
+    returned = {(r["tenant"], r["awb"]) for r in store.rows(
+        "SELECT DISTINCT tenant, awb FROM outbox WHERE status='done' AND action='rto'")}
     out = {}
     for lab in ("live", "tester", "demo"):
         mine = [c for c in convs if LABEL.get(c["source"], "tester") == lab]
-        resolved = [c for c in mine if c["state"] in RESOLVED]
-        rescued = [c for c in mine if (c["tenant"], c["awb"]) in rescued_writes]
+        # Resolved: the chat ended, or the TMS already has its outcome (a rescue or a return).
+        # Rescued is always a part of resolved: a fixed address counts even if the chat goes on.
+        resolved = [c for c in mine if c["state"] in RESOLVED or (c["tenant"], c["awb"]) in rescued_writes
+                    or (c["tenant"], c["awb"]) in returned]
+        rescued = [c for c in resolved if (c["tenant"], c["awb"]) in rescued_writes]
         minutes = []
         for c in resolved:
             end = rescued_writes.get((c["tenant"], c["awb"])) or c["updated_at"]

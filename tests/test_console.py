@@ -221,3 +221,16 @@ def test_a_judge_cookie_edited_to_say_ops_is_refused():
     expiry, _, sig = token.split(".")
     assert auth.role_of(token) == "judge"
     assert auth.role_of(f"{expiry}.ops.{sig}") is None
+
+
+def test_rescued_is_always_part_of_resolved(ops):
+    """Screen review: a fixed address counted as rescued while the chat was
+    still open, so Rescued could be higher than Resolved."""
+    browser, store, tms, _ = ops
+    browser.call("POST", "/api/console/login", {"password": "right-password"})
+    c = _conv(store, "AWB0002")
+    agent.handle(store, tms, c, "tomorrow evening")
+    agent.handle(store, tms, c, "yes")
+    store.change("UPDATE conversations SET state='open' WHERE id=?", (c,))   # chat goes on after the write
+    _, m = browser.call("GET", "/api/console/metrics")
+    assert m["live"]["rescued"] == 1 and m["live"]["resolved"] >= m["live"]["rescued"]
