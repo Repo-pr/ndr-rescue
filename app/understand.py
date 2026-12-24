@@ -40,8 +40,10 @@ def clean(text):
 
 def join_pincode(text):
     """"pin 560 038": a pincode written in two halves is one pincode."""
-    return re.sub(r"(pincode|pin code|pin|पिनकोड|பின்கோடு)(\s*:?\s*)(\d{3}) (\d{3})\b", r"\1\2\3\4",
+    text = re.sub(r"(pincode|pin code|pin|पिनकोड|பின்கோடு)(\s*:?\s*)(\d{3}) (\d{3})\b", r"\1\2\3\4",
                   text, flags=re.IGNORECASE)
+    # A message that is only "400 012" is one pincode too.
+    return re.sub(r"^\s*(\d{3}) (\d{3})\s*$", r"\1\2", text)
 
 
 def words(text):
@@ -72,16 +74,22 @@ def language(text):
 YES = [r"^(yes|yeah|yep|yup|ya|ok|okay|okk|kk?|sure|correct|right|confirm|confirmed|done|fine|perfect)\b", r"👍|✅",
        r"\b(yes|correct|confirm)\b", r"that'?s right", r"\bhaa?n\b", r"\bha\b", r"\bji\b",
        r"\b(theek|thik) hai\b", r"\bsahi( hai)?\b", r"\bbilkul\b", r"\bkar do\b",
-       r"हाँ|हां|^जी|ठीक है|सही है|बिल्कुल", r"ஆம்|ஆமாம்|சரி"]
+       r"हाँ|हां|^जी|ठीक है|सही है|बिल्कुल", r"ஆம்|ஆமாம்|சரி",
+       r"\b(aamaa?|aama|sari|seri|okay da|ok da)\b"]
 NO = [r"^(no|nope|nah|not)\b", r"\bwrong\b", r"\b(nahi|nahin|nai|na)\b", r"\bgalat\b",
-      r"^नहीं|^ना\b|गलत", r"^இல்லை|தவறு"]
+      r"^नहीं|^ना\b|गलत", r"^இல்லை|தவறு|^வேண்டாம்", r"\b(illa|illai|venam|vendam)\b"]
 
 # ---------------------------------------------------------------- opt-out, abuse, money
 MESSAGING = r"(message|messages|messaging|msg|msgs|sms|text|texts|texting|sending|calls?|calling|whatsapp|bhejna|bhejo)"
 STOP = [r"^(stop|unsubscribe|stop all|end|quit)[.! ]*$",
         rf"\bstop\b.*\b{MESSAGING}\b", rf"\b{MESSAGING}\b.*\b(band|mat bhejo|mat karo)\b",
         r"\bbhejna band\b", r"मैसेज (मत|बंद)|संदेश (मत|बंद)|मत भेजो",
-        r"நிறுத்து|அனுப்ப வேண்டாம்"]
+        r"நிறுத்து|அனுப்ப வேண்டாம்",
+        # Everyday words, not only STOP: "don't message me again", "no more messages".
+        r"\b(don'?t|dont|do not|never|pls don'?t)\s+(message|text|msg|sms|whatsapp|contact)\s+(me|us)\b",
+        r"\bno more\s+(messages|texts|msgs|sms)\b",
+        rf"\b{MESSAGING}\b.*\b(mat|na)\s+(karo|karna|kariye|kijiye|bhejo|bhejna|karein)\b",
+        r"\b(message|msg)\s+(panna|anuppa|pannadheenga|panna vendam|anuppa vendam)\b.*\b(vendam|venam|pannadheenga)\b|\b(message|msg)\s+(pannadheenga|venam|vendam)\b"]
 ABUSE = [r"\b(idiots?|stupid|useless|nonsense|worst|hell|bloody|damn|fools?|rubbish|pathetic|shut up)\b",
          r"wasting my time", r"\b(pagal|bekaar|bekar|bakwaas|bakwas|ullu|dimaag mat khao)\b",
          r"बेकार|पागल|बकवास|परेशान मत|दिमाग मत", r"பயனற்ற|தொல்லை|முட்டாள்"]
@@ -90,8 +98,12 @@ MONEY = [r"\b(discount|refund|cashback|free delivery|money back|compensation)\b"
 RETURN = [r"never ordered|not ordered|didn'?t order|did not order|not my (order|parcel)|don'?t want|do not want|no longer want",
           r"\bcancel\b", r"\breturn (it|the parcel|this)\b", r"\bsend it back\b",
           r"order (hi )?nahi? kiya", r"nahi chahiye|nahin chahiye", r"wapas le ja",
-          r"ऑर्डर नहीं|नहीं चाहिए|वापस ले|रद्द", r"ஆர்டர் செய்யவில்லை|வேண்டாம்|ரத்து|திருப்பி அனுப்பு"]
-KEEP = [r"(do not|don'?t|dont|never) (cancel|return)", r"cancel mat|wapas mat|return mat",
+          r"ऑर्डर नहीं|नहीं चाहिए|वापस ले|रद्द|कैंसल|कैन्सल", r"ஆர்டர் செய்யவில்லை|வேண்டாம்|ரத்து|திருப்பி அனுப்பு"]
+# Words that ask for the return itself (not just "I didn't want it").
+RETURN_ACT = [r"\breturn (it|the parcel|this)\b", r"\bsend it back\b", r"\bcancel\b", r"\btake it back\b",
+              r"wapas (le ja|bhej)", r"वापस (ले|भेज)|रद्द|कैंसल|कैन्सल", r"திருப்பி அனுப்பு|ரத்து"]
+KEEP = [r"(do not|don'?t|dont|never) (cancel|return)", r"(do not|don'?t|dont) want to (cancel|return)",
+        r"cancel mat|wapas mat|return mat",
         r"रद्द मत|वापस मत", r"ரத்து செய்ய வேண்டாம்"]
 PREPAID = [r"\b(online|upi|gpay|google pay|phonepe|paytm|payment link|pay link|pay now|card)\b",
            r"ऑनलाइन|भुगतान|यूपीआई", r"ஆன்லைன்|செலுத்த"]
@@ -119,52 +131,90 @@ DELIVERY = [r"\b(deliver|delivery|come|bring|send|parcel|package|order|courier|s
 
 # ---------------------------------------------------------------- days and slots
 SLOTS = {
-    "morning": [r"\b(morning|mrng|morng|mornin)\b", r"\bsubah?\b", r"सुबह", r"காலை", r"\b(\d{1,2})\s*(am|a\.m\.)"],
-    "afternoon": [r"\b(afternoon|aftrnoon|afternun)\b", r"\bnoon\b", r"\bdopahar\b", r"दोपहर", r"மதியம்"],
-    "evening": [r"\b(evening|evng|eveng|evenin|eve)\b", r"\bnight\b", r"\b(shaam|sham|raat)\b", r"शाम|रात", r"மாலை|இரவு"],
+    "morning": [r"\b(morning|mrng|morng|mornin)\b", r"\bsubah?\b", r"सुबह", r"காலை",
+                r"\b(kaalai|kaalaila|kalaila|kaalayil|kaalaiyil)\b"],
+    "afternoon": [r"\b(afternoon|aftrnoon|afternun)\b", r"\bnoon\b", r"\bdopahar\b", r"दोपहर", r"மதியம்|மத்தியானம்",
+                  r"\b(madhiyam|mathiyam|madiyam|mathiyanam|madhiyanam)\b"],
+    "evening": [r"\b(evening|evng|eveng|evenin|eve)\b", r"\bnight\b", r"\b(shaam|sham|raat)\b", r"शाम|रात",
+                r"மாலை|இரவு|சாயங்காலம்|சாயந்திரம்", r"\b(saayangalam|sayangalam|saayankalam|sayankalam|saayandhiram|iravu)\b"],
 }
 WEEKDAYS = [  # Monday first, like Python's weekday()
-    [r"\bmon(day)?\b", r"\bsomvar\b", r"सोमवार", r"திங்கள்"],
-    [r"\btue(s|sday)?\b", r"\bmangalvar\b", r"मंगलवार", r"செவ்வாய்"],
-    [r"\bwed(nesday)?\b", r"\bbudhvar\b", r"बुधवार", r"புதன்"],
-    [r"\bthu(r|rs|rsday)?\b", r"\bguruvar\b", r"गुरुवार", r"வியாழன்"],
-    [r"\bfri(day)?\b", r"\bshukravar\b", r"शुक्रवार", r"வெள்ளி"],
-    [r"\bsat(urday)?\b", r"\bshanivar\b", r"शनिवार", r"சனி"],
-    [r"\bsun(day)?\b", r"\bravivar\b", r"रविवार", r"ஞாயிறு"],
+    [r"\bmon(day)?\b", r"\bsomvar\b", r"सोमवार", r"திங்கள்", r"\bthingal"],
+    [r"\btue(s|sday)?\b", r"\bmangalvar\b", r"मंगलवार", r"செவ்வாய்", r"\bsevvaai?"],
+    [r"\bwed(nesday)?\b", r"\bbudhvar\b", r"बुधवार", r"புதன்", r"\b(budhan|pudhan)"],
+    [r"\bthu(r|rs|rsday)?\b", r"\bguruvar\b", r"गुरुवार", r"வியாழன்|வியாழக்கிழமை", r"\b(viyazhan|viyalan|viyazha)"],
+    [r"\bfri(day)?\b", r"\bshukravar\b", r"शुक्रवार", r"வெள்ளி", r"\bvelli"],
+    [r"\bsat(urday)?\b", r"\bshanivar\b", r"शनिवार", r"சனி", r"\bsani\b|\bsani ?kizhamai"],
+    [r"\bsun(day)?\b", r"\bravivar\b", r"रविवार", r"ஞாயிறு", r"\b(nyayiru|gnayiru)"],
 ]
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
 PAST = r"\b(tha|thi|the|gaya|gayi|hua|was|were|missed)\b|था|थी|थे|गया|நேற்று"
 
 
-def read_day(text, now):
-    """Days from today (0 = today), or None. "parso" beats "kal", because in
-    "Kal main ghar pe nahi tha, parso aana" kal means yesterday."""
-    if has(text, r"day after tomorrow", r"\bparso(n|on)?\b", r"परसों", r"நாளை மறுநாள்"):
-        return 2
-    if has(text, r"\btomorrow\b", r"\btmrw\b", r"\btomorow\b", r"நாளை"):
-        return 1
-    # "kal" means yesterday OR tomorrow. Look only at its own part of the
-    # sentence: "Kal main ghar pe nahi tha" is yesterday, but in "Main ghar
-    # pe nahi tha, kal dopahar theek hai" the kal part has no past verb.
-    for clause in re.split(r"[,.;।!?]", text):
-        if has(clause, r"\bkal\b", r"कल") and not has(clause, PAST):
-            return 1
-    # "not home today. friday evening": a today that is negated is not the day asked for.
-    for clause in re.split(r"[,.;।!?]", text):
-        if has(clause, r"\btoday\b", r"\btonight\b", r"\baaj\b", r"आज", r"இன்று") \
-                and not has(clause, PAST, r"\b(not|nahi|nahin|no)\b", r"नहीं", r"இல்லை"):
-            return 0
+# Day words, longest first: "naalai maruthinam" (day after) also holds "naalai" (tomorrow).
+DAY_WORDS = [
+    (2, [r"day after tomorrow", r"\bday after\b", r"\bparso(n|on)?\b", r"परसों", r"நாளை மறுநாள்",
+         r"நாளன்னைக்கு|நாளன்னிக்கு", r"\bnaa?lai ?maru ?(thinam|naal)\b", r"\bnaa?lann?aikk?u\b"]),
+    (1, [r"\btomorrow\b", r"\btmrw\b", r"\btomorow\b", r"\btmr\b", r"\bkal\b", r"कल",
+         r"நாளை(க்கு|க்கி)?", r"\bnaa?lai(kku|ku|kki)?\b", r"\bnalaiku\b"]),
+    (0, [r"\btoday\b", r"\btonight\b", r"\baaj\b", r"आज", r"இன்று|இன்னைக்கு|இன்னிக்கு", r"\b(inniki|innaikku|indru)\b"]),
+]
+# "not tomorrow", "I can't tomorrow": English negations, anywhere in the part of the sentence.
+NEG_ANY = r"\b(not|cannot|can'?t|won'?t|unable|busy|out of town)\b"
+# Hindi and Tamil put "not" AFTER the day: "kal nahi", "நாளை இல்லை". ("nahi, kal" is "no, tomorrow".)
+NEG_AFTER = r"\b(nahi|nahin|nai|illa|illai|venam|vendam|mudiyathu)\b|नहीं|न हो|இல்லை|வேண்டாம்|முடியாது"
+# "Not home tomorrow, come after that": the day after the one they can't do.
+AFTER_THAT = r"after that|\buske ba+d\b|\bus ke ba+d\b|उसके बाद|அதுக்கு அப்புறம்|அதன் பிறகு|அதுக்கப்புறம்|\ba[dt]h?ukku ap+r[ao]m\b"
+CLAUSE = r"[,.;।!?]|\bbut\b|\blekin\b|\bmagar\b|लेकिन|ஆனால்"
+
+
+def _days_in(clause, now):
+    """(day, position) for every day named in one part of a sentence."""
+    found, rest = [], clause
+    for day, patterns in DAY_WORDS:
+        for p in patterns:
+            for m in re.finditer(p, rest):
+                found.append((day, m.start(), m.end()))
+            rest = re.sub(p, lambda m: " " * len(m.group(0)), rest)   # so "naalai maruthinam" isn't read twice
     for day, patterns in enumerate(WEEKDAYS):
-        if has(text, *patterns):
-            return (day - now.weekday()) % 7
-    m = re.search(r"\b(\d{1,2})(st|nd|rd|th)?\s*(" + "|".join(MONTHS) + r")", text) \
-        or re.search(r"\b(" + "|".join(MONTHS) + r")[a-z]*\s*(\d{1,2})\b", text)
+        for p in patterns:
+            m = re.search(p, rest)
+            if m:
+                found.append(((day - now.weekday()) % 7, m.start(), m.end()))
+                break
+    m = re.search(r"\b(\d{1,2})(st|nd|rd|th)?\s*(" + "|".join(MONTHS) + r")", rest) \
+        or re.search(r"\b(" + "|".join(MONTHS) + r")[a-z]*\s*(\d{1,2})\b", rest)
     if m:
-        groups = m.groups()
-        day_num = int(groups[0]) if groups[0].isdigit() else int(groups[1])
-        month_name = groups[2] if groups[0].isdigit() else groups[0]
-        return _offset_to(now, day_num, MONTHS.index(month_name[:3]) + 1)
-    return None
+        g = m.groups()
+        num, month = (int(g[0]), g[2]) if g[0].isdigit() else (int(g[1]), g[0])
+        off = _offset_to(now, num, MONTHS.index(month[:3]) + 1)
+        if off is not None:
+            found.append((off, m.start(), m.end()))
+    return sorted(found, key=lambda f: f[1])
+
+
+def read_day(text, now):
+    """Days from today (0 = today), or None. Never guessed: a day they say
+    they CAN'T do is not the day, and "kal" with a past verb means yesterday.
+
+    "Kal main ghar pe nahi tha, parso aana" -> 2. "aaj nahi, kal shaam" -> 1.
+    "Not home tomorrow, come after that" -> 2. "kal nahi" -> None (ask them).
+    """
+    wanted, refused = [], []
+    for clause in re.split(CLAUSE, text):
+        days = _days_in(clause, now)
+        if not days:
+            if has(clause, AFTER_THAT) and refused:
+                wanted.append(refused[-1] + 1)
+            continue
+        for day, start, end in days:
+            if day == 1 and has(clause, PAST) and has(clause[start:end], r"\bkal\b", r"कल"):
+                continue                                    # "kal ... tha": yesterday
+            negated = has(clause, NEG_ANY) or has(clause[end:], NEG_AFTER)
+            (refused if negated else wanted).append(day)
+        if has(clause, AFTER_THAT) and refused and not wanted:
+            wanted.append(refused[-1] + 1)
+    return wanted[0] if wanted else None
 
 
 def _offset_to(now, day_num, month):
@@ -180,33 +230,68 @@ def _offset_to(now, day_num, month):
 
 
 NOT_BEFORE = r"(\bnot|\bnahi|\bnahin)\s+$"
-NOT_AFTER = r"^\s+(nahi|nahin|नहीं|வேண்டாம்)"
+NOT_AFTER = r"^\s+(nahi|nahin|नहीं|வேண்டாம்|இல்லை|illa|venam)"
+
+
+# Slot windows in hours (IST). The same start times as dates.SLOT_START.
+WINDOWS = [("morning", 9, 13), ("afternoon", 13, 17), ("evening", 17, 21)]
+CLOCK = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|a\.m\.|pm|p\.m\.|baje|o'?clock|बजे|மணி\S*|mani\S*)"
+                   r"|\b(after|before|by|around|at|from)\s+(\d{1,2})(?:[:.](\d{2}))?\b(?!\s*(%|st|nd|rd|th|items?|pcs))")
+AFTER_WORDS = r"after|from|ke ba+d|के बाद|மேல்|பிறகு|அப்புறம்|\bmela\b|\bapram\b|\baprom\b"
+BEFORE_WORDS = r"before|\bby\b|se pehle|ke pehle|से पहले|முன்|\bmunnadi\b"
+
+
+def _clock_slot(text):
+    """'5 baje ke baad' -> evening, 'tomorrow 11 am' -> morning, 'before 12' -> morning."""
+    m = CLOCK.search(text)
+    if not m:
+        return None
+    hour = int(m.group(1) or m.group(5))
+    mark = (m.group(3) or "").replace(".", "")
+    if mark == "am":
+        hour = 0 if hour == 12 else hour
+    elif mark == "pm":
+        hour = hour if hour == 12 else hour + 12
+    elif hour <= 6:
+        hour += 12                       # "5 baje", "after 5": nobody means 5 in the morning
+    if hour > 23:
+        return None
+    near = text[max(0, m.start() - 12): m.end() + 15]
+    if has(near, AFTER_WORDS):           # free from this hour on
+        for name, start, end in WINDOWS:
+            if hour < end - 1:
+                return name
+        return "evening"
+    if has(near, BEFORE_WORDS):          # free until this hour
+        hour -= 1
+    for name, start, end in WINDOWS:
+        if hour < end:
+            return name
+    return "evening"
 
 
 def read_slot(text):
     """The slot asked for. "evening, not morning" is evening: a slot right
-    after "not" or right before "nahi" is the one they don't want."""
+    after "not" or right before "nahi" is the one they don't want. Slot words
+    win over clock times; a clock time alone is read with _clock_slot."""
     for slot, patterns in SLOTS.items():
         for p in patterns:
             for m in re.finditer(p, text):
                 if re.search(NOT_BEFORE, text[:m.start()]) or re.search(NOT_AFTER, text[m.end():]):
                     continue
-                if slot == "morning" and m.groups() and m.group(1) and m.group(1).isdigit():
-                    hour = int(m.group(1))
-                    return "morning" if hour < 12 else "afternoon"
                 return slot
-    m = re.search(r"\b(\d{1,2})\s*(pm|p\.m\.)", text)
-    if m:
-        hour = int(m.group(1))
-        return "afternoon" if hour < 5 or hour == 12 else "evening"
-    return None
+    return _clock_slot(text)
 
 
 # ---------------------------------------------------------------- address
 PIN_WORDS = r"(pincode|pin code|pin|zip|पिनकोड|पिन|பின்கோடு|பின்)"
 NEAR_BEFORE = r"^(near|landmark|opp\.?|opposite|behind|next to|beside)\s+"
 NEAR_AFTER = r"\s+(ke paas|ke pass|के पास|அருகில்)$"
-INTRO = r"^(it is|it's|its|address is|my address is|new address is|correct address is|address:|full address:)\s*"
+INTRO = (r"^(it is|it's|its|address is|my address is|my new address is|new address is|correct address is|"
+         r"address:|full address:|mera address hai|mera address|address hai|mera pata hai|naya address|"
+         r"मेरा पता है|मेरा पता|पता है|என் முகவரி|முகவரி)\s*")
+# Filler before an address: "no, Flat 7 ..." or "haan ji, House 3 ...".
+FILLER = r"^(no|nope|yes|ok|okay|haan|han|ji|nahi|sorry|hello|hi|अरे|हाँ|नहीं|ஆம்|இல்லை|sari)$"
 HOUSE = r"\b(flat|house|h\.? ?no|plot|door|shop|block|room|apartment|apt|floor|building|#)\b|\b[a-z]?-?\d+[a-z]?\b"
 
 
@@ -230,7 +315,12 @@ def read_address(original):
     text = re.sub(INTRO, "", text, flags=re.I)
 
     line_parts, landmark, pincode, bad_pin = [], None, None, None
-    for part in [p.strip(" .।") for p in text.split(",") if p.strip(" .।")]:
+    parts = [p.strip(" .।") for p in text.split(",") if p.strip(" .।")]
+    while parts and re.fullmatch(FILLER, parts[0].lower()):
+        parts.pop(0)                                  # never save "no," as part of the address
+    if parts:
+        parts[0] = re.sub(INTRO, "", parts[0], flags=re.I).strip()
+    for part in [p for p in parts if p]:
         low = part.lower()
         pin_match = re.fullmatch(rf"(?:{PIN_WORDS}\s*:?\s*)?(\d{{5,7}})", low)
         if pin_match:
@@ -279,6 +369,10 @@ def read(original, now):
         found["prepaid"] = True
     if has(text, *RETURN) and not has(text, *KEEP):
         found["return"] = True
+    if found.get("return") and (read_day(text, now) is not None or read_slot(text)) \
+            and not has(text, *RETURN_ACT):
+        # "I didn't want it, but send it tomorrow morning": a delivery request.
+        del found["return"]
     if "?" in text and has(text, *QUESTION) and not has(text, *DELIVERY) and not read_slot(text):
         found["off_topic"] = True
         return found
@@ -293,6 +387,9 @@ def read(original, now):
         address = None
     if address and (address["pincode"] or address["bad_pincode"] or address["landmark"]):
         found["address"] = address
+    elif address and address["line1"] and re.search(r"\d", address["line1"]) and "day" not in found \
+            and "slot" not in found and not read_pincode_only(text):
+        found["address_line"] = address["line1"]      # one piece of an address sent in parts
     elif (pin := read_pincode_only(text)):
         found["pincode_only"] = pin
     if has(text, *YES):

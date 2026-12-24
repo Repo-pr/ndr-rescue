@@ -15,4 +15,7 @@ USER ndr
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers"]
+# --forwarded-allow-ips "*": trust the visitor address that Caddy passes on, so
+# the login lockout counts each visitor, not Caddy. Safe because port 8000 is
+# only reachable from Caddy (docker-compose "expose", not "ports").
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "*"]

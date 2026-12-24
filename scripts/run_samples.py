@@ -58,6 +58,12 @@ def check(sample, ship, replies, notes, conv):
     today = dates.now_ist().date()
     if action == "reattempt":
         want = {"date": (today + timedelta(days=gold["day_offset"])).isoformat(), "slot": gold["slot"]}
+        if dates.check_reattempt(want["date"], want["slot"]):
+            # The sample was written for a day when this date was allowed. Run on
+            # another day it can be a Sunday or a passed slot, and then the right
+            # answer is the nearest allowed time, which the agent offers.
+            near = dates.nearest_valid(want["date"], want["slot"])
+            want = {"date": near[0], "slot": near[1]} if near else want
         if ship.get("next_attempt") != want:
             problems.append(f"next_attempt {ship.get('next_attempt')} != {want}")
         if ev.count("REATTEMPT_SCHEDULED") != 1:

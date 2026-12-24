@@ -125,6 +125,18 @@ T = {
         "hi": "धन्यवाद। आपका अनुरोध प्रोसेस हो रहा है। पूरा होते ही यहाँ पुष्टि करूँगा।",
         "ta": "நன்றி. உங்கள் கோரிக்கை செயலாக்கப்படுகிறது. முடிந்ததும் இங்கே உறுதிப்படுத்துவேன்.",
     },
+    "ask_slot": {
+        "en": "Thanks. What time on {date}: morning, afternoon or evening?",
+        "hinglish": "Dhanyavaad. {date} ko kis samay: subah, dopahar ya shaam?",
+        "hi": "धन्यवाद। {date} को किस समय: सुबह, दोपहर या शाम?",
+        "ta": "நன்றி. {date} அன்று எந்த நேரம்: காலை, மதியம் அல்லது மாலை?",
+    },
+    "ask_day": {
+        "en": "Thanks. Which day should we come in the {slot}? Today to 3 days ahead, not Sunday.",
+        "hinglish": "Dhanyavaad. {slot} mein kis din aayein? Aaj se 3 din tak, Sunday nahi.",
+        "hi": "धन्यवाद। {slot} में किस दिन आएँ? आज से 3 दिन तक, रविवार नहीं।",
+        "ta": "நன்றி. {slot} எந்த நாள் வரலாம்? இன்று முதல் 3 நாட்களுக்குள், ஞாயிறு தவிர.",
+    },
     "ask_when": {
         "en": "Sure. Which day should we deliver (today to 3 days ahead, not Sunday), and morning, afternoon or evening?",
         "hinglish": "Zaroor. Kis din deliver karein (aaj se 3 din tak, Sunday nahi), aur subah, dopahar ya shaam?",

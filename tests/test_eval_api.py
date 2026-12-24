@@ -19,12 +19,15 @@ from tests.fake_tms import FakeClock, FakeTMS
 class Server:
     """Start the real app with uvicorn on a free port, in a thread."""
 
-    def __init__(self, app):
+    def __init__(self, app, behind_proxy=False):
         sock = socket.socket()
         sock.bind(("127.0.0.1", 0))
         self.port = sock.getsockname()[1]
         sock.close()
-        self.server = uvicorn.Server(uvicorn.Config(app, port=self.port, log_level="warning"))
+        # behind_proxy: run like the Dockerfile does, trusting X-Forwarded-For from Caddy.
+        self.server = uvicorn.Server(uvicorn.Config(app, port=self.port, log_level="warning",
+                                                    proxy_headers=behind_proxy,
+                                                    forwarded_allow_ips="*" if behind_proxy else None))
         self.thread = threading.Thread(target=self.server.run, daemon=True)
         self.thread.start()
         while not self.server.started:

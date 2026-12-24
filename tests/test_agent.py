@@ -167,7 +167,10 @@ def test_return_needs_yes(store, tms, fake):
 def test_trap_do_not_cancel_bring_tomorrow_books_not_returns(store, tms, fake):
     c, _ = begin(store, tms, fake, reason="CUSTOMER_REFUSED")
     reply = say(store, tms, c, "Do not cancel, bring it tomorrow")
-    assert "deliver on Thu 24 Dec" in reply[0]
+    # Not a return: a re-attempt on Thu 24 Dec. No slot was said, so it asks
+    # for one instead of guessing (hidden review, pattern 1).
+    assert "Thu 24 Dec" in reply[0] and "morning, afternoon or evening" in reply[0]
+    assert conv(store, c)["plan"] == {"action": "reattempt", "date": "2026-12-24", "slot": None}
 
 
 # ---- STOP

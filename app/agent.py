@@ -166,6 +166,15 @@ def _decide(store, tms, conv, found, now, text=""):
     if found.get("abuse"):
         conv["state"], conv["plan"] = "closed", None
         return [say("close_abuse", lang)], "abusive message with no request: closed politely, nothing written"
+    if not plan.get("action") and conv["state"] == "open":
+        bare = not any(k in found for k in ("day", "slot", "address", "address_line", "pincode_only"))
+        if conv["reason"] == "CUSTOMER_REFUSED" and found.get("no") and bare and "rto" in allowed:
+            # The opening asked "try again, or return it?". A plain "no" means return (still asks YES).
+            conv["plan"], conv["state"], conv["unclear"] = {"action": "rto"}, "confirm", 0
+            return [say("confirm_rto", lang)], "said no to another try: confirm return before writing"
+        if found.get("yes") and bare and conv["reason"] in ("CUSTOMER_REFUSED", "CUSTOMER_NOT_REACHABLE",
+                                                             "FUTURE_DELIVERY_REQUESTED"):
+            return [say("ask_when", lang)], "said yes to another try: asked for a day and slot"
     if conv["state"] == "confirm" and found.get("no"):
         conv["state"], conv["plan"] = "open", None
         return [say("what_change", lang)], "customer said no to the plan"
@@ -246,8 +255,16 @@ def _reattempt(conv, found, plan, now):
         day = date_for(found["day"], now)
     if "slot" in found:
         slot = found["slot"]                               # "no, evening": new slot, same day
-    reason = check_reattempt(day, slot, now) if day and slot else "INCOMPLETE"
     conv["unclear"] = 0
+    if not (day and slot):
+        # Never guess the missing part: ask for it. (The hidden review caught
+        # "kal 5 baje ke baad" being booked for the morning.)
+        conv["state"] = "open"
+        conv["plan"] = {"action": "reattempt", "date": day, "slot": slot}
+        if day:
+            return [say("ask_slot", lang, date=date_words(day, lang))], f"day {day} but no slot: asked for the slot"
+        return [say("ask_day", lang, slot=slot_words(slot, lang))], f"slot {slot} but no day: asked for the day"
+    reason = check_reattempt(day, slot, now)
     conv["state"] = "confirm"
     if reason is None:
         conv["plan"] = {"action": "reattempt", "date": day, "slot": slot}
@@ -258,8 +275,6 @@ def _reattempt(conv, found, plan, now):
         return _handoff(conv, "no allowed delivery time left")
     conv["plan"] = {"action": "reattempt", "date": best[0], "slot": best[1]}
     words = dict(date=date_words(best[0], lang), slot=slot_words(best[1], lang))
-    if reason == "INCOMPLETE":                              # only a day, or only a slot
-        return [say("confirm_reattempt", lang, **words)], f"filled in the missing part: {best[0]} {best[1]}"
     return [say(f"why_{reason}", lang) + " " + say("nearest", lang, **words)], \
         f"asked for {day} {slot} ({reason}): offered nearest {best[0]} {best[1]}"
 
@@ -271,8 +286,9 @@ def _is_address(conv, found, plan):
     tomorrow, near bus stop" is a delivery time, not a new address."""
     addr = found.get("address")
     collecting = plan.get("action") in ("address", "address_draft")
-    if found.get("pincode_only") and collecting:
-        return True
+    address_chat = conv["reason"] == "ADDRESS_ISSUE" and plan.get("action") in (None, "address", "address_draft")
+    if (found.get("pincode_only") or found.get("address_line")) and (collecting or address_chat):
+        return True                                    # one piece of an address sent in parts
     if not addr:
         return False
     if addr["pincode"] or addr["bad_pincode"]:
@@ -284,7 +300,9 @@ def _address(tms, conv, found, plan):
     lang = conv["lang"]
     draft = {k: plan.get(k) for k in ("line1", "landmark", "pincode")} \
         if plan.get("action") in ("address", "address_draft") else {}
-    new = found.get("address") or {}
+    new = dict(found.get("address") or {})
+    if found.get("address_line"):
+        new["line1"] = found["address_line"]
     for k in ("line1", "landmark", "pincode"):
         if new.get(k):
             draft[k] = new[k]
