@@ -18,7 +18,7 @@ see and take over any chat.
 
 | Person | Needs | Our answer |
 | --- | --- | --- |
-| Ritu, ops head | Rescues, cost, one screen | Console metrics; about ₹1 per rescue (`docs/cost.md`) |
+| Ritu, ops head | Rescues, cost, one screen | Console metrics; about ₹4 per rescue with desk time (`docs/cost.md`) |
 | Fatima, desk lead | Hinglish, Tamil, Hindi script; polite exits | Rules in 4 languages; abuse closes politely |
 | Karan, TMS | No double bookings; poll, the webhook drops events | Key saved before sending; poll plus webhook |
 | Legal | STOP is final; no phone or address in AI logs | Silence forever after opt-out; masked text only |
