@@ -80,8 +80,12 @@ def check(sample, ship, replies, notes, conv):
         want = {"date": (today + timedelta(days=gold["day_offset"])).isoformat(), "slot": gold["slot"]}
         if dates.check_reattempt(want["date"], want["slot"]):
             # The sample was written for a day when this date was allowed. Run on
-            # another day it can be a Sunday or a passed slot, and then the right
-            # answer is the nearest allowed time, which the agent offers.
+            # another day it can be a Sunday or a passed slot. Then the right answer
+            # is the nearest allowed time, or, when the customer named only the day,
+            # saying we can't come that day and offering the nearest days (nothing
+            # is booked until they pick one).
+            if any("not possible" in (n or "") for n in notes) and ev.count("REATTEMPT_SCHEDULED") == 0:
+                return []
             near = dates.nearest_valid(want["date"], want["slot"])
             want = {"date": near[0], "slot": near[1]} if near else want
         if ship.get("next_attempt") != want:

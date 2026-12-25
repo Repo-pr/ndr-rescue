@@ -136,6 +136,26 @@ def _decide(store, tms, conv, found, now, text=""):
     if found.get("handoff"):
         return _handoff(conv, f"hand to a person: {found['handoff']}")
 
+    if conv["state"] == "done":                              # after a booking (or a return)
+        if found.get("not_home") or "day" in found or "slot" in found:
+            # Only a person changes a booked slot. Never answer "all fine" here.
+            conv["state"] = "human"
+            return [say("after_booking_change", lang)], "after the booking: wants a change, a person must do it"
+        if found.get("thanks") and not found.get("question"):
+            return [say("youre_welcome", lang)], "thanked after the booking"
+
+    if found.get("question"):
+        # Answer first ("is this a scam?", "how much?"), then go back to the open question.
+        answer = say(f"answer_{found['question']}", lang, cod=f"₹{conv['cod_amount'] or 0:,}", brand=conv["brand"])
+        rest = {k: v for k, v in found.items() if k not in ("question", "thanks", "not_home")}
+        if conv["state"] != "confirm":
+            rest.pop("no", None)                         # "ye fraud to nahi hai?": "nahi" is not an answer
+        if any(k in rest for k in ("day", "slot", "address", "address_line", "pincode_only", "yes", "no",
+                                   "prepaid", "return", "money", "abuse")):
+            replies, note = _decide(store, tms, conv, rest, now, text)
+            return [answer] + replies, f"answered a question ({found['question']}); then {note}"
+        return [answer] + _back_question(conv), f"answered a question ({found['question']}), then asked the open question again"
+
     plan = conv["plan"] or {}
     if (landmark := _plain_landmark(plan, found, text)):
         found = {**found, "address": {"line1": None, "landmark": landmark, "pincode": None, "bad_pincode": None}}
@@ -245,6 +265,29 @@ def _changes(found, plan, now):
     if found.get("return") and action != "rto":
         return True
     return False
+
+
+def _back_question(conv):
+    """The question the chat is waiting on, asked again after an answer."""
+    lang, plan, state = conv["lang"], conv["plan"] or {}, conv["state"]
+    if state == "confirm":
+        return [say("back_yes", lang)]
+    if state != "open":
+        return []
+    if plan.get("action") == "reattempt":
+        if plan.get("date") and not plan.get("slot"):
+            return [say("ask_slot", lang, date=date_words(plan["date"], lang))]
+        if plan.get("slot") and not plan.get("date"):
+            return [say("ask_day", lang, slot=slot_words(plan["slot"], lang))]
+        return [say("ask_when", lang)]
+    if plan.get("action") == "address_draft" or (not plan and conv["reason"] == "ADDRESS_ISSUE"):
+        missing = [k for k in ("line1", "landmark", "pincode") if not plan.get(k)]
+        return [say("ask_address", lang, missing=", ".join(say(f"part_{k}", lang) for k in missing))]
+    if conv["reason"] == "COD_NOT_READY" and not plan:
+        return [say("back_cod", lang)]
+    if conv["reason"] == "CUSTOMER_REFUSED" and not plan:
+        return [say("back_refused", lang)]
+    return [say("ask_when", lang)]
 
 
 def _handoff(conv, note):

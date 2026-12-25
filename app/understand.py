@@ -142,9 +142,51 @@ HANDOFF = {
                      r"भुगतान कर (दिया|चुका)|पैसे दे (दिए|चुका)", r"ஏற்கனவே (பணம் )?செலுத்தி"],
     "already_received": [r"already (received|got)|got it already|received it", r"mil (gaya|chuka)",
                          r"मिल (गया|चुका)", r"ஏற்கனவே கிடைத்த|கிடைத்துவிட்டது"],
+    # Things that went wrong on our side: a person must look, never a return or prepaid.
+    "delivered_not_received": [r"\b(shows?|says?|showing|marked|status)\b.*\bdelivered\b.*\b(not|never|didn'?t)\b",
+                               r"\bdelivered\b.*\b(but|par|lekin)\b.*\b(not|nahi|nahin)\b|\bdelivered dikha",
+                               r"डिलीवर(ड)? (दिखा|हो गया).*(नहीं|मिला नहीं)", r"டெலிவர் ஆச்சு.*(கிடைக்கல|கிடைக்கவில்லை)"],
+    "courier_extra_money": [r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\b(extra|more|additional)\b.*\b(money|cash|rs|rupees|charge)",
+                            r"\b(extra|zyada|jyada)\b.*\bpaise\b.*\b(maange|maang|liye|bola|mange)",
+                            r"(कूरियर|डिलीवरी बॉय).*(ज़्यादा|ज्यादा|अतिरिक्त|एक्स्ट्रा) पैसे", r"(கூடுதல்|அதிக) பணம் கேட்ட"],
+    "told_to_collect": [r"\b(collect|pick (it )?up)\b.*\b(myself|yourself|from (the |your )?(office|hub|branch|warehouse))\b|\bself[- ]collect",
+                        r"\bkhud (aake|aa ke|aakar) le (jao|jaana|jaiye)\b|\bkhud le (jao|jaana)\b",
+                        r"खुद (आकर|आ कर) ले (जाओ|जाइए|जाना)", r"நீங்களே வந்து (எடுத்து|வாங்கி)"],
+    "payment_link_broken": [r"\blink\b.*\b(not working|isn'?t working|doesn'?t work|not opening|failed|broken|expired|error)\b",
+                            r"\blink\b.*\b(nahi chal|kaam nahi|nahi khul|chal nahi)", r"लिंक.*(काम नहीं|नहीं चल|नहीं खुल)",
+                            r"(லிங்க்|இணைப்பு).*(வேலை செய்யவில்லை|வேலை செய்யல|திறக்கவில்லை)"],
+    "no_bot": [r"\b(don'?t|do not|dont)\b.*\b(want|like)\b.*\b(bot|robot|machine)\b|\bno (bot|robot)s?\b|\b(talk|speak) to (a )?(real )?(human|person)\b",
+               r"\b(bot|robot)\b.*\b(baat nahi|nahi chahiye)\b", r"(बॉट|रोबोट).*(बात नहीं|नहीं चाहिए)", r"(பாட்|ரோபோ).*வேண்டாம்"],
     "call_me": [r"\bcall me\b|\bphone me\b|give me a call", r"\b(call|phone) kar(o|iye|na)\b",
                 r"कॉल कर|फ़ोन कर|फोन कर", r"அழைக்கவும்|கால் பண்ண"],
 }
+
+# Questions we answer briefly before going back to the open question.
+ASK = {
+    "scam": [r"\b(scam|fraud|froud|genuine|fake message|real message|spam)\b", r"\bdhokha\b",
+             r"धोखा|फ्रॉड|फ़्रॉड|असली है|नकली", r"மோசடி|ஏமாற்று|போலி"],
+    "bot": [r"\b(are|r) (you|u) (a |an )?(bot|robot|human|real person|machine|ai)\b",
+            r"\b(bot|robot) (ho|hai|hain)\b|\b(tum|aap) (bot|robot)\b|\binsaan ho\b",
+            r"(बॉट|रोबोट|इंसान) (हो|हैं)", r"ரோபோவா|பாட்டா|மனிதரா|\b(robot|bot)-?aa?\b"],
+    "amount": [r"\bhow much\b", r"\b(kitna|kitne|kitni)\b.*\b(dena|dene|paise|pay|amount|rupay|rs)\b",
+               r"कितने पैसे|कितना (देना|भुगतान)|कितनी रकम", r"எவ்வளவு|\b(evlo|evvalavu)\b"],
+    "where": [r"\bwhere\b.*\b(parcel|order|package|shipment)\b|\bwhere is it\b",
+              r"\b(parcel|order|saman|samaan)\b.*\bkahan\b", r"(पार्सल|ऑर्डर|सामान).*कहाँ", r"(பார்சல்|ஆர்டர்).*எங்கே|\benga irukk"],
+    "contents": [r"\bwhat('?s| is) (in|inside)\b|\bwhat did i order\b", r"\b(andar|mein) kya hai\b|\bkya hai (andar|isme)\b",
+                 r"अंदर क्या|क्या है अंदर|के अंदर", r"உள்ளே என்ன|க்குள் என்ன|\bulla enna\b"],
+    "open_first": [r"\bopen\b.*\b(before|first)\b|\bcheck (it|the parcel) (before|first)\b",
+                   r"\bpehle khol|khol ke dekh|kholke dekh", r"पहले खोल|खोलकर देख", r"திறந்து பார்|\bthirandhu paa?r"],
+    "upi_courier": [r"\b(courier|delivery (boy|guy|person|agent)|rider)\b.*\b(upi|gpay|phonepe|paytm)\b|\b(upi|gpay|phonepe|paytm)\b.*\b(courier|delivery (boy|guy))\b",
+                    r"कूरियर.*(यूपीआई|ऑनलाइन)", r"கூரியர.*(upi|யுபிஐ)"],
+    "someone_else": [r"\b(brother|sister|wife|husband|mother|father|mom|dad|neighbou?r|friend|son|daughter|someone else|family|guard|watchman)\b.*\b(receive|take|collect|accept)",
+                     r"\b(bhai|bhaiya|behen|didi|papa|mummy|maa|biwi|padosi|dost|koi aur)\b.*\b(le lega|le legi|le lenge|lega|legi)\b",
+                     r"(भाई|बहन|पापा|मम्मी|पत्नी|पड़ोसी|दोस्त|कोई और).*(ले लेगा|ले लेगी|ले लेंगे)",
+                     r"(அண்ணன்|தம்பி|அக்கா|அம்மா|அப்பா|மனைவி|கணவர்|நண்பர்|வேற யாராவது).*(வாங்கி|வாங்கு|பெற்று)"],
+}
+THANKS = [r"\b(thanks|thank you|thank u|thx|tysm)\b", r"\b(dhanyavaad|dhanyavad|shukriya)\b", r"धन्यवाद|शुक्रिया", r"நன்றி|\bnandri\b"]
+NOT_HOME = [r"\b(won'?t|will not|wont|cannot|can'?t) be (at )?home\b|\bnot (be )?(at )?home\b|\bout of town\b",
+            r"\bghar (pe|par|mein) nahi\b|\bghar nahi rahunga\b|\bbahar (rahunga|hoon)\b",
+            r"घर पर नहीं|घर में नहीं|बाहर रहूँगा", r"வீட்டில் இருக்க (மாட்டேன்|முடியாது)|வீட்ல இருக்க மாட்டேன்|\bveetla irukka maatt?en\b"]
 
 # A question about something else ("Bhai aaj ka match kaun jeeta?"). WHY: "aaj"
 # (today) in it must not be read as a delivery day.
@@ -337,7 +379,10 @@ def read_slot(text):
 PIN_WORDS = r"(pincode|pin code|pin|zip|पिनकोड|पिन|பின்கோடு|பின்)"
 NEAR_BEFORE = r"^(near|landmark|opp\.?|opposite|behind|next to|beside)\s+"
 NEAR_AFTER = r"\s+(ke paas|ke pass|के पास|அருகில்)$"
-INTRO = (r"^(my (home|house|flat|delivery) address is|my (house|home|flat) is|the delivery address is|"
+INTRO = (r"^(my address (has )?changed[.,]?\s*(and )?(the |my )?new (one|address) is|(the )?new (one|address) is|"
+         r"address badal gaya( hai)?[.,]?\s*naya (address|pata) hai|पता बदल गया( है)?[।,]?\s*नया पता है|"
+         r"முகவரி மாறிவிட்டது[.,]?\s*புதிய முகவரி|"
+         r"my (home|house|flat|delivery) address is|my (house|home|flat) is|the delivery address is|"
          r"delivery address is|the address is|i live at|i stay at|i'?m at|we live at|"
          r"mera ghar ka (address|pata) hai|mera ghar ka (address|pata)|mera ghar hai|mera ghar|ghar ka (address|pata) hai|"
          r"मेरा घर का पता है|मेरे घर का पता है|मेरा घर है|मेरा घर|घर का पता है|घर का पता|"
@@ -419,19 +464,29 @@ def read(original, now):
     for reason, patterns in HANDOFF.items():
         if has(text, *patterns):
             found["handoff"] = reason
+    if found.get("handoff"):
+        found.pop("prepaid", None)                   # set below; a hand-off is never a return or prepaid
+    for kind, patterns in ASK.items():
+        if has(text, *patterns):
+            found["question"] = kind
+            break
+    if has(text, *THANKS):
+        found["thanks"] = True
+    if has(text, *NOT_HOME):
+        found["not_home"] = True
     if has(text, *ABUSE):
         found["abuse"] = True
     if has(text, *MONEY):
         found["money"] = True
-    if has(text, *PREPAID):
+    if has(text, *PREPAID) and not found.get("handoff") and found.get("question") != "upi_courier":
         found["prepaid"] = True
-    if has(text, *RETURN) and not has(text, *KEEP):
+    if has(text, *RETURN) and not has(text, *KEEP) and not found.get("handoff"):
         found["return"] = True
     if found.get("return") and (read_day(text, now) is not None or read_slot(text)) \
             and not has(text, *RETURN_ACT):
         # "I didn't want it, but send it tomorrow morning": a delivery request.
         del found["return"]
-    if "?" in text and has(text, *QUESTION) and not has(text, *DELIVERY) and not read_slot(text):
+    if "?" in text and not found.get("question") and has(text, *QUESTION) and not has(text, *DELIVERY) and not read_slot(text):
         found["off_topic"] = True
         return found
     day, slot = read_day(text, now), read_slot(text)
