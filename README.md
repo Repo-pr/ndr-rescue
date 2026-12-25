@@ -14,11 +14,12 @@ fixed, and writes the result into Dellivery's TMS exactly once. Built for India 
 
 | What | Result | Where |
 | --- | --- | --- |
-| Sample chats on the live site, 25 Dec 2026 | 279/279 | [live result](docs/live-sample-results.md) |
+| Sample chats on the live site, 25 Dec 2026 (code of 7b59b80) | 279/279 | [live result](docs/live-sample-results.md) |
 | The 21 no-reply samples (need the server's clock, so run on the sandbox) | 300/300 with them | [all 300](docs/sample-results.md) |
 | 30 chats at the same moment on one TMS key, live | every write in the TMS exactly once (24 bookings, 6 returns) | [result](docs/live-load-results.md) |
 | Our own 35 harder chats (typos, emoji, mixed scripts) | 35/35 | [result](docs/messy-results.md) |
-| Automated tests | 488, run five times in a row before each commit | `tests/` |
+| 50 new chats with complaints, committed before the first run | first try 49/50, after one fix 50/50 | [first try](docs/new-chats-first-try.md), [now](docs/new-chats-results.md) |
+| Automated tests | 689, run three times in a row before each commit, and on GitHub Actions on every push | `tests/` |
 | What the TMS really does | probed and written down | [docs/tms-probe.md](docs/tms-probe.md) |
 | Cost per rescued parcel | about ₹1 (estimate, 40% rescue rate assumed) | [docs/cost.md](docs/cost.md) |
 

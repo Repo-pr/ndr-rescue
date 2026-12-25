@@ -129,3 +129,11 @@ def test_address_changed_lead_in_is_not_saved(text, line1):
 
 def test_new_address_without_is_is_not_saved_in_the_address():
     assert read_address("new address Flat 302, Shanti Apartments, near SBI ATM, pincode 400021")["line1"] == "Flat 302, Shanti Apartments"
+
+
+@pytest.mark.parametrize("text", ["your delivery boy asked me for 50 rupees extra", "the courier wanted Rs 100 more",
+                                  "delivery guy took 40 rs extra from me", "courier ne 50 rupaye zyada maange"])
+def test_courier_asking_for_more_money_goes_to_a_person_whatever_the_word_order(store, tms, fake, text):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, text)
+    assert conv(store, c)["state"] == "human" and fake.writes_sent() == 0

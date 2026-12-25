@@ -147,6 +147,8 @@ HANDOFF = {
                                r"\bdelivered\b.*\b(but|par|lekin)\b.*\b(not|nahi|nahin)\b|\bdelivered dikha",
                                r"डिलीवर(ड)? (दिखा|हो गया).*(नहीं|मिला नहीं)", r"டெலிவர் ஆச்சு.*(கிடைக்கல|கிடைக்கவில்லை)"],
     "courier_extra_money": [r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\b(extra|more|additional)\b.*\b(money|cash|rs|rupees|charge)",
+                            r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\b(rs\.?|rupees?|rupaye|₹)\s*\d*\s*(extra|more|zyada|jyada)\b",
+                            r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\d+\s*(rs\.?|rupees?|rupaye)\s*(extra|more|zyada|jyada)\b",
                             r"\b(extra|zyada|jyada)\b.*\bpaise\b.*\b(maange|maang|liye|bola|mange)",
                             r"(कूरियर|डिलीवरी बॉय).*(ज़्यादा|ज्यादा|अतिरिक्त|एक्स्ट्रा) पैसे", r"(கூடுதல்|அதிக) பணம் கேட்ட"],
     "told_to_collect": [r"\b(collect|pick (it )?up)\b.*\b(myself|yourself|from (the |your )?(office|hub|branch|warehouse))\b|\bself[- ]collect",
