@@ -77,6 +77,10 @@
   .checkpanel .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; padding:0 16px 14px; }
   .checkpanel table { width:100%; border-collapse:collapse; font-size:13px; }
   .checkpanel td { padding:3px 0; border-bottom:1px solid var(--line); } .checkpanel td:last-child { text-align:right; font-weight:600; }
+  .cmp { width:100%; border-collapse:collapse; margin-top:8px; font-size:13px; }
+  .cmp th { text-align:left; color:var(--muted); font-weight:500; padding:4px 6px; }
+  .cmp td { padding:6px; border-top:1px solid var(--line); vertical-align:top; }
+  .cmp tr.diff td { background:var(--bad-soft); }
   .box.check { border-color:#fcd34d; background:var(--warn-soft); }
   .pill.bad { background:var(--bad-soft); color:var(--bad); }
   .pill.info { background:var(--accent-soft); color:var(--accent); }
@@ -417,7 +421,8 @@ async function openConv(id, quiet) {
       <div class="chat">${chat || `<div class="muted">No messages yet.</div>`}</div>
       ${human && mayAct ? `<form class="form" id="sayForm" style="margin-top:12px"><input type="text" id="say" placeholder="Write to the customer" aria-label="Message to the customer" required><button class="btn primary">Send</button></form>
         <div class="small muted">Please don't promise refunds, discounts or free delivery: those messages are not sent.</div><div class="note" id="saymsg" role="alert"></div>` : ""}</div>
-    <div class="sec"><h3>Changes sent to the TMS</h3><div class="writes">${d.writes.map(writeLine).join("") || `<div class="muted">Nothing sent yet. Nothing is sent until the customer says yes.</div>`}</div></div>
+    <div class="sec"><h3>Changes sent to the TMS</h3><div class="writes">${d.writes.map(writeLine).join("") || `<div class="muted">Nothing sent yet. Nothing is sent until the customer says yes.</div>`}</div>
+      <p style="margin-top:10px"><button class="btn" id="cmpBtn">Compare with the TMS</button></p><div id="cmp" aria-live="polite"></div></div>
     <div class="sec"><h3>What happened, and why</h3><ol class="tl">${events.map(timelineItem).join("") || `<li>No events yet.</li>`}</ol></div>
     ${mayAct ? `<div class="sec"><h3>Fix a wrong re-attempt</h3><div class="box"><form class="form" id="fixForm">
         <input type="date" id="cdate" aria-label="New date" required><select id="cslot" aria-label="New slot"><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select>
@@ -430,6 +435,8 @@ async function openConv(id, quiet) {
     try { await post(`/conversations/${id}/messages`, {text: $("say").value}); toast("Sent to the customer."); openConv(id, true); }
     catch (err) { $("saymsg").className = "note no"; $("saymsg").textContent = err.message; }   // stays on the page, the text is kept
   };
+  $("cmpBtn").onclick = () => compareTms(id);
+  if (lastCmp.id === id) $("cmp").innerHTML = lastCmp.html;      // keep the last result when the chat refreshes
   if ($("showBtn")) $("showBtn").onclick = () => { $("showForm").hidden = false; $("showWhy").focus(); };
   if ($("showForm")) $("showForm").onsubmit = (e) => { e.preventDefault(); act(() => post(`/conversations/${id}/reveal`, {reason: $("showWhy").value}), id, "Full details shown for 10 minutes. This was logged."); };
   if ($("fixForm")) $("fixForm").onsubmit = async (e) => {
@@ -439,6 +446,19 @@ async function openConv(id, quiet) {
           else { $("cmsg").className = "note no"; $("cmsg").textContent = "Not changed: " + (r.code || r.result); } }
     catch (err) { $("cmsg").className = "note no"; $("cmsg").textContent = err.message; }
   };
+}
+let lastCmp = {};
+async function compareTms(id) {   // the live TMS record beside ours
+  $("cmp").innerHTML = `<div class="muted"><span class="spin"></span> Reading the TMS…</div>`;
+  try {
+    const r = await api(`/conversations/${id}/compare`);
+    if (!r.ok) { $("cmp").innerHTML = `<div class="note no">${esc(r.error)}</div>`; return; }
+    lastCmp = {id, html: `<div class="box" style="margin-top:8px"><b>${r.differences ? `${r.differences} difference${r.differences === 1 ? "" : "s"} found` : "Everything matches"}</b>
+      <span class="small muted"> · read from the TMS at ${esc(new Date().toLocaleTimeString("en-IN", {hour: "numeric", minute: "2-digit"}))}</span>
+      <table class="cmp"><tr><th></th><th>What we wrote</th><th>In the TMS now</th><th></th></tr>${r.rows.map((x) => `<tr class="${x.same ? "" : "diff"}">
+        <td>${esc(x.what)}</td><td>${esc(x.ours)}</td><td>${esc(x.tms)}</td><td>${x.same ? `<span class="pill good">Same</span>` : `<span class="pill bad">Different</span>`}</td></tr>`).join("")}</table></div>`};
+    $("cmp").innerHTML = lastCmp.html;
+  } catch (err) { $("cmp").innerHTML = `<div class="note no">${esc(err.message)}</div>`; }
 }
 async function act(call, id, done) {
   try { await call(); toast(done); openConv(id, true); } catch (err) { toast(err.message, true); }
@@ -473,7 +493,12 @@ function demo() {
 }
 function watch(id) {   // refresh an open demo chat every 3 seconds, so the replies show up here
   openConv(id);
-  pollTimer = setInterval(() => { if (current === id && !$("app").hidden) openConv(id, true); else clearInterval(pollTimer); }, 3000);
+  pollTimer = setInterval(() => {
+    if (current !== id || $("app").hidden) return clearInterval(pollTimer);
+    // Don't redraw while the person is typing, or their text would be lost.
+    const busy = [...$("detail").querySelectorAll("input, select")].some((el) => el === document.activeElement || (el.type === "text" && el.value));
+    if (!busy) openConv(id, true);
+  }, 3000);
 }
 $("demoBtn").onclick = demo;
 

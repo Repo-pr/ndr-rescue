@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 import threading
 
-from app import agent, attempts, auth, brands, config, intake, lab, outbox, privacy, timeline
+from app import agent, attempts, auth, brands, compare, config, intake, lab, outbox, privacy, timeline
 from app.tms import TMSUnavailable
 from app.templates import date_words, say, slot_words
 
@@ -303,6 +303,15 @@ PROMISES = [r"\b(refund|refunded|cashback|cash back|money back|compensat\w*|vouc
             r"இலவச|தள்ளுபடி|பணம் திரும்ப|ரீஃபண்ட்|கேஷ்பேக்"]
 SHOWN_FOR = timedelta(minutes=10)
 _shown = {}                         # conv_id -> when ops' "Show" ends (ops only, never judges)
+
+
+@router.get("/conversations/{conv_id}/compare", dependencies=login_needed)
+def compare_with_tms(conv_id: str, request: Request):
+    """The live TMS record beside ours, with any difference marked. Read only."""
+    store = request.app.state.store
+    conv = _conv(store, conv_id)
+    tms = request.app.state.make_tms(conv["tms_key"])
+    return compare.compare(store, tms, conv["tenant"], conv["awb"], masked=_masked_for(request, conv_id))
 
 
 @router.post("/conversations/{conv_id}/reveal", dependencies=ops_only)
