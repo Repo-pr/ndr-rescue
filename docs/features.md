@@ -155,3 +155,26 @@ made-up courier system, so they are not paused either. This is written in `app/p
 **Code:** `app/pause.py`, the check at the top of `_decide` and in `nudge` in `app/agent.py`, in
 `contact_next` in `app/intake.py`, the routes at the end of `app/routes/console.py`, tests in
 `tests/test_pause.py`.
+
+## "What happened?" for a disputed booking
+
+**Why:** "a customer says you booked the wrong day, show me" is the question an operations head asks.
+The parts existed in different places on the screen.
+
+**What it does:** one button on any chat opens one printable card in plain English: what the customer
+wrote and when, what the agent understood, what we read back (in English), their exact YES, what we
+sent to the TMS and with which key, who changed it after (a person's correction and their reason),
+and what the TMS holds right now. The last line is picked by a rule: "The booking matches what the
+customer confirmed", "The TMS holds a different slot from what the customer confirmed", "The TMS holds
+what a person corrected it to", or, if the TMS does not answer, "Can't tell yet". Times are in India
+time. It is masked like the rest of the chat, and always masked for the judge.
+
+**Code:** `app/what_happened.py`, the route in `app/routes/console.py`, the card in
+`app/static/console.html`, tests in `tests/test_what_happened.py`.
+
+## When the sandbox can't make a demo parcel
+
+Since about 4:50 AM IST on 26 Dec the TMS sandbox answers 500 to every request that creates something
+(a test key or a demo parcel), while reads and writes on existing parcels still work. "Try a demo
+chat" now falls back to the made-up courier system, like the home page's try chat, and says so in
+plain words. Nothing in the running app needs a new sandbox key.

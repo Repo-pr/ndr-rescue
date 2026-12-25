@@ -17,7 +17,7 @@ from pydantic import BaseModel
 import threading
 
 from app.templates import ready_replies
-from app import pause
+from app import pause, try_chat, what_happened
 from app import agent, attempts, auth, brands, compare, config, intake, lab, lab_compare, outbox, privacy, scorecard, timeline
 from app.tms import TMSUnavailable
 from app.templates import date_words, say, slot_words
@@ -362,6 +362,17 @@ def compare_with_tms(conv_id: str, request: Request):
     return compare.compare(store, tms, conv["tenant"], conv["awb"], masked=_masked_for(request, conv_id))
 
 
+@router.get("/conversations/{conv_id}/what-happened", dependencies=login_needed)
+def what_happened_card(conv_id: str, request: Request):
+    """One printable card for a disputed booking. Read only."""
+    store = request.app.state.store
+    conv = _conv(store, conv_id)
+    if conv["channel"] in ("sample", "try"):
+        return {"booked": False, "steps": [], "verdict": "A made-up chat: there is no real TMS record."}
+    tms = request.app.state.make_tms(conv["tms_key"])
+    return what_happened.card(store, tms, conv, masked=_masked_for(request, conv_id))
+
+
 @router.post("/conversations/{conv_id}/reveal", dependencies=ops_only)
 def reveal(conv_id: str, body: Reveal, request: Request):
     """Show the full phone and address for a while. Needs a reason, which is logged."""
@@ -432,14 +443,20 @@ def demo_chat(body: Demo, request: Request):
     store, tms = request.app.state.store, request.app.state.make_tms(config.TMS_API_KEY)
     made = tms._call("POST", "/v1/sandbox/ndr", {"reason_code": body.reason, "language": SANDBOX_LANG.get(body.language, "en"),
                                                  "customer_name": "Demo Customer"})
-    if not made.ok:
-        raise HTTPException(503, "The TMS sandbox did not answer. Try again.")
-    try:
-        ndr = tms.ndr(made.body["awb"])
-    except TMSUnavailable:
-        raise HTTPException(503, "The TMS sandbox did not answer. Try again.")
+    ndr = None
+    if made.ok:
+        try:
+            ndr = tms.ndr(made.body["awb"])
+        except TMSUnavailable:
+            ndr = None
     if ndr is None:
-        raise HTTPException(503, "The new NDR is not visible yet. Try again.")
+        # The sandbox can't make a new parcel right now. A judge's first step must still work, so the demo
+        # runs on the made-up courier system (like the home page's try chat) and says so plainly.
+        token = try_chat.create(store, body.reason if body.reason in try_chat.REASONS else "CUSTOMER_NOT_REACHABLE",
+                                body.language if body.language in try_chat.LANGS else "en")
+        return {"conversation_id": None, "awb": None, "chat_path": f"/c/{token}", "made_up": True,
+                "message": "The TMS sandbox can't make a new parcel right now, so this demo runs on a made-up "
+                           "courier system. Everything else works the same, and no real parcel changes."}
     ndr.setdefault("customer", {})["preferred_language"] = body.language
     intake.record(store, tms.tenant, ndr, "demo")
     conv_id, _ = agent.start(store, tms, ndr, channel="demo")

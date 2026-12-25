@@ -241,3 +241,17 @@ def test_session_answers_without_login(ops):
     assert browser.call("GET", "/api/console/session") == (200, {"role": None})
     browser.call("POST", "/api/console/login", {"password": "right-password"})
     assert browser.call("GET", "/api/console/session") == (200, {"role": "ops"})
+
+
+def test_demo_still_works_when_the_sandbox_cannot_make_a_parcel(ops, monkeypatch):
+    browser, store, tms, fake = ops
+    from app import config, try_chat
+    monkeypatch.setattr(config, "TMS_API_KEY", "some-key")
+    try_chat._by_visitor.clear(); try_chat._all.clear()
+    fake.down = True                                          # the sandbox answers nothing
+    assert browser.call("POST", "/api/console/login", {"password": "right-password"})[0] == 200
+    status, d = browser.call("POST", "/api/console/demo", {"reason": "CUSTOMER_NOT_REACHABLE", "language": "hi"})
+    assert status == 200 and d["made_up"] is True and d["chat_path"].startswith("/c/") and "made-up" in d["message"]
+    token = d["chat_path"].split("/")[-1]
+    status, view = browser.call("GET", f"/api/chat/{token}")
+    assert status == 200 and view["try"] is True

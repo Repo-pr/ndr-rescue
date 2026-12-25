@@ -147,6 +147,7 @@
   .ready { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:6px; margin-top:12px; }
   .ready .small { grid-column:1 / -1; }
   .readybtn { text-align:left; border:1px solid #cbd5e1; background:#fff; border-radius:8px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; color:inherit; }
+  .whcard { margin-top:12px; } .whsteps { margin:8px 0; padding-left:20px; } .whsteps li { margin:6px 0; }
   .readybtn small { display:block; color:#64748b; font-size:12px; margin-top:2px; }
   .note.ok { color:var(--good); } .note.no { color:var(--bad); }
   .welcome { max-width:560px; margin:24px auto; text-align:center; }
@@ -529,13 +530,32 @@ async function openConv(id, quiet) {
       ${ready}${human && mayAct ? `<form class="form" id="sayForm" style="margin-top:12px"><input type="text" id="say" placeholder="Write to the customer" aria-label="Message to the customer" required><button class="btn primary">Send</button></form>
         <div class="small muted">Please don't promise refunds, discounts or free delivery: those messages are not sent.</div><div class="note" id="saymsg" role="alert"></div>` : ""}</div>
     <div class="sec"><h3>Changes sent to the TMS</h3><div class="writes">${d.writes.map(writeLine).join("") || `<div class="muted">Nothing sent yet. Nothing is sent until the customer says yes.</div>`}</div>
-      <p style="margin-top:10px"><button class="btn" id="cmpBtn">Compare with the TMS</button></p><div id="cmp" aria-live="polite"></div></div>
+      <p style="margin-top:10px"><button class="btn" id="cmpBtn">Compare with the TMS</button>
+        <button class="btn" id="whBtn">What happened?</button></p><div id="cmp" aria-live="polite"></div><div id="wh" aria-live="polite"></div></div>
     <div class="sec"><h3>What happened, and why</h3><ol class="tl">${events.map(timelineItem).join("") || `<li>No events yet.</li>`}</ol></div>
     ${mayAct ? `<div class="sec"><h3>Fix a wrong re-attempt</h3><div class="box"><form class="form" id="fixForm">
         <input type="date" id="cdate" aria-label="New date" required><select id="cslot" aria-label="New slot"><option value="morning">Morning</option><option value="afternoon">Afternoon</option><option value="evening">Evening</option></select>
         <input type="text" id="creason" placeholder="Why (shown on the timeline)" aria-label="Why" required><button class="btn">Correct the slot</button></form>
         <div class="note" id="cmsg"></div></div></div>` : ""}`);
   if ($("takeover")) $("takeover").onclick = () => act(() => post(`/conversations/${id}/takeover`), id, "You hold this chat now. The agent is quiet.");
+  $("whBtn").onclick = async () => {
+    $("wh").innerHTML = `<div class="muted small">Reading the chat and the TMS…</div>`;
+    try {
+      const w = await api(`/conversations/${id}/what-happened`);
+      const good = /matches|corrected it to/.test(w.verdict);
+      $("wh").innerHTML = `<div class="box whcard" id="whCard"><b>What happened to ${esc(c.awb)}</b>
+        <ol class="whsteps">${w.steps.map((s) => `<li><span class="small muted">${esc(s.what)}${s.at ? " · " + esc(s.at) : ""}</span><br>${esc(s.text)}</li>`).join("")}</ol>
+        <p class="note ${good ? "ok" : w.booked ? "no" : ""}"><b>${esc(w.verdict)}</b></p>
+        ${w.booked ? `<p class="small muted">To change the slot, use "Correct the slot" below.</p>` : ""}
+        <button class="btn" id="whPrint" type="button">Print this card</button></div>`;
+      $("whPrint").onclick = () => {
+        const win = window.open("", "_blank", "noopener=no");
+        if (!win) return toast("Your browser blocked the print window.", true);
+        win.document.write(`<!doctype html><title>What happened to ${esc(c.awb)}</title><style>body{font:14px system-ui;margin:24px;max-width:720px}li{margin:8px 0}button{display:none}</style>${$("whCard").outerHTML}`);
+        win.document.close(); win.focus(); win.print();
+      };
+    } catch (err) { $("wh").innerHTML = `<div class="note no">${esc(err.message)}</div>`; }
+  };
   document.querySelectorAll(".readybtn").forEach((b) => b.onclick = () => { $("say").value = d.ready[+b.dataset.i].text; $("say").focus(); });
   if ($("handback")) $("handback").onclick = () => act(() => post(`/conversations/${id}/handback`), id, "The agent has the chat again.");
   if ($("sayForm")) $("sayForm").onsubmit = async (e) => {
@@ -594,6 +614,12 @@ function demo() {
     try {
       const r = await post("/demo", {reason: $("dreason").value, language: $("dlang").value});
       window.open(r.chat_path, "_blank", "noopener");
+      if (r.made_up) {          // the sandbox can't make a parcel now: the demo runs on the made-up courier system
+        $("dmsg").className = "note"; $("dgo").disabled = false;
+        $("dmsg").innerHTML = `${esc(r.message)} <a href="${esc(r.chat_path)}" target="_blank" rel="noreferrer">Open the chat again ↗</a>.
+          The panel beside the chat shows what the courier system got.`;
+        return;
+      }
       label = "demo"; setLabelButtons(); loadMetrics(); await loadList();
       watch(r.conversation_id, r.chat_path);
     } catch (err) { $("dmsg").className = "note no"; $("dmsg").textContent = err.message; $("dgo").disabled = false; }
