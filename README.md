@@ -1,5 +1,7 @@
 # Dellivery NDR Rescue
 
+[![tests](https://github.com/Repo-pr/ndr-rescue/actions/workflows/tests.yml/badge.svg)](https://github.com/Repo-pr/ndr-rescue/actions/workflows/tests.yml)
+
 A chat agent that reaches customers whose cash-on-delivery parcel failed (an NDR), fixes what can be
 fixed, and writes the result into Dellivery's TMS exactly once. Built for India AI Open Round 2.
 
