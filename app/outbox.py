@@ -318,6 +318,11 @@ def correct(store, tms, awb, date, slot, reason, by):
         if any(r["action"] == "rto" and r["status"] == "done" for r in rows):
             return Outcome("conflict", "RETURN_CONFIRMED")
         old = [r for r in rows if r["action"] == "reattempt"]
+        if old:                                             # keep the rider's fixed lines from the booking
+            prior = json.loads(old[-1]["payload"]).get("note") or ""
+            lines = prior.split("NDR Rescue: customer confirmed.", 1)[1].strip() if "customer confirmed." in prior else ""
+            if lines:
+                payload["note"] = (payload["note"] + ". " + lines)[:300]
         for r in old:
             store.change("UPDATE outbox SET status='superseded', updated_at=? WHERE id=?", (_now(), r["id"]))
         body = _body(payload)

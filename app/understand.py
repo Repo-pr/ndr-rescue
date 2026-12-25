@@ -253,19 +253,29 @@ WISHES = {
     "lift": [r"\b(lift|elevator) (is )?(not working|broken|band|kharab|out of order|isn'?t working)\b",
              r"\b(lift|elevator) (kharab|band|nahi chal)", r"लिफ्ट (खराब|बंद|नहीं चल)", r"லிஃப்ட் (வேலை செய்ய(ல|வில்லை)|இல்ல)"],
 }
-GATE = r"\bgate\s*(?:no\.?|number|num|#)?\s*(\d{1,2})(?!\d)|\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:number\s*|no\.?\s*)?gate\b|गेट\s*(?:नंबर\s*)?(\d{1,2})(?!\d)|கேட்\s*(\d{1,2})(?!\d)"
+GATE = r"\bgate\s*(?:no\.?|number|num|#)?\s*(\d{1,2})(?!\d)|\b(\d{1,2})(?:st|nd|rd|th)\s*gate\b|गेट\s*(?:नंबर\s*)?(\d{1,2})(?!\d)|கேட்\s*(\d{1,2})(?!\d)"
 WISH_NEGATED = r"(don'?t|dont|do not|never|not|no)\s+(\w+\s+){0,2}$"
 
 
-def read_wishes(text):
+def read_wishes(text, removed=None):
+    """Wishes asked for. `removed` (a list) gets the ones taken back ("don't leave it with the guard")."""
     found = []
+    complaint = "?" in text or re.search(r"\b(didn'?t|did not|never|nahi kiya|na kiya|not even)\b", text)
     for code, patterns in WISHES.items():
         for p in patterns:
             m = re.search(p, text)
-            if m and (code == "no_bell" or not re.search(WISH_NEGATED, text[:m.start()])) \
-                    and not re.match(r"\s*(mat|na|nahi|मत|न|வேண்டாம்)\b", text[m.end():]):
-                found.append(code)
+            if not m:
+                continue
+            if code in ("call_before", "call_on_arrival") and complaint:
+                break                                # "he didn't call me before coming": a complaint
+            negated = code != "no_bell" and (re.search(WISH_NEGATED, text[:m.start()])
+                                             or re.match(r"\s*(mat|na|nahi)\b|\s*(मत|न)\s", text[m.end():] + " "))
+            if negated:
+                if removed is not None and code in ("guard", "neighbour"):
+                    removed.append(code)
                 break
+            found.append(code)
+            break
     m = re.search(GATE, text)
     if m:
         found.append("gate:" + next(g for g in m.groups() if g))
@@ -674,6 +684,7 @@ def read_address(original):
     parts = [p.strip(" .।") for p in text.split(",") if p.strip(" .।")]
     # "deliver Friday evening", "कल शाम को आना": a time, not part of the address (the day is read elsewhere).
     parts = [p for p in parts if not _time_part(p)]
+    parts = [p for p in parts if not (read_wishes(p) and not re.search(r"\d", p))]   # "call before coming"
     # A phone number is never part of the address: "my number 98xxxxxxxx".
     parts = [p for p in parts if not re.search(r"(?<!\d)[6-9]\d{9}(?!\d)", p)
              and not re.fullmatch(r"(my\s+)?(number|phone|mobile|contact)(\s+(is|no\.?))?", p.strip().lower())]
@@ -802,9 +813,13 @@ def read(original, now):
         found["stop"] = True                         # bare "मत भेजो": an opt-out
     if has(text, *HELP):
         found["handoff"] = "asked_for_person"
-    wishes = read_wishes(text)
+    unwish = []
+    wishes = read_wishes(text, unwish)
     if wishes:
         found["wishes"] = wishes
+    if unwish:
+        found["unwish"] = unwish                     # "no, don't leave it with the guard"
+        found["_drop_no"] = True
     for reason, patterns in HANDOFF.items():
         if reason == "call_me" and any(w in ("call_before", "call_on_arrival") for w in wishes):
             continue                                 # "call me before coming" is a wish for the rider
@@ -873,8 +888,9 @@ def read(original, now):
         found["pincode_only"] = pin
     if has(text, *YES):
         found["yes"] = True
-    if has(text, *NO) and not found.get("return") and not has(text, NO_ISSUE):
+    if has(text, *NO) and not found.get("return") and not has(text, NO_ISSUE) and not found.pop("_drop_no", False):
         found["no"] = True
+    found.pop("_drop_no", None)
     if found.get("return"):
         found.pop("yes", None)       # "return kar do" holds "kar do", but it asks for a return, not a yes
     if (found.get("yes") or found.get("return")) and has(text, *UNSURE):

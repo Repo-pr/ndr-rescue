@@ -143,11 +143,15 @@ def _decide(store, tms, conv, found, now, text=""):
         return [], "a person is handling this conversation"
 
     plan = conv["plan"] or {}
-    if plan.get("asked") == "menu":
+    if plan.get("asked") in ("menu", "booked_menu"):
+        asked = plan["asked"]
         conv["plan"] = {k: v for k, v in plan.items() if k != "asked"} or None
-        choice = re.fullmatch(r"\s*([1-4])\s*[.)!]?\s*", text)
-        if choice:                                       # only a bare number right after the menu
-            return _menu_choice(conv, choice.group(1), allowed)
+        number = menu_number(text)                       # only a bare number right after the menu
+        if number and asked == "booked_menu":
+            if number == "4":
+                return _handoff(conv, "asked for a person after the booking")
+        elif number:
+            return _menu_choice(conv, number, allowed)
     if plan.get("asked") == "stop":
         # Our last question was "Should we stop messaging you?". It owns this answer.
         conv["plan"] = {k: v for k, v in plan.items() if k != "asked"} or None
@@ -194,6 +198,10 @@ def _decide(store, tms, conv, found, now, text=""):
             nxt["slot"] = found["slot"]
         conv["plan"] = {**p, "next": nxt}
         return [say("noted_after_saving", lang)], "a change is being sent: kept the day for after it is saved"
+    if conv["state"] == "processing" and not found.get("stop") and not found.get("handoff") \
+            and not ("day" in found or "slot" in found or found.get("not_home")):
+        # One line for every other message while the write is being sent (a repeated yes, "ok", "?").
+        return [say("processing", lang)], "a write is being sent: told the customer it is in progress"
     if conv["state"] == "processing" and ("day" in found or "slot" in found or found.get("not_home")):
         # A booking is being sent: a new day now can't be applied safely, so a person handles it.
         # follow_up still tells the customer how the first booking ended (pending_tell).
@@ -260,7 +268,9 @@ def _decide(store, tms, conv, found, now, text=""):
     if _is_address(conv, found, plan):
         replies, note = _address(tms, conv, found, plan)
         return prefix + replies, note
-    if "day" in found or "slot" in found or (found.get("wishes") and plan.get("action") in (None, "reattempt")):
+    if "day" in found or "slot" in found or ((found.get("wishes") or found.get("unwish"))
+                                             and plan.get("action") in (None, "reattempt")
+                                             and not any(k in found for k in ("return", "prepaid", "address"))):
         replies, note = _reattempt(conv, found, plan, now)
         return prefix + _with_wishes(conv, found, plan, replies), note
     if (found.get("prepaid") or found.get("return")) and \
@@ -304,9 +314,23 @@ def _decide(store, tms, conv, found, now, text=""):
     if conv["state"] == "confirm" and (again := _last_read_back(store, conv)):
         # A plan is waiting for YES: read it back again, so a later "ok" answers the plan they can see.
         return [say("redirect_short", lang), again], f"not understood ({conv['unclear']}): read the plan back again"
+    if conv["state"] == "done":
+        # After a booking, the full menu would offer a return and ask for YES again. Only a person changes it.
+        conv["plan"] = {**(conv["plan"] or {}), "asked": "booked_menu"}
+        return [say("booked_menu", lang)], f"not understood ({conv['unclear']}) after the booking: offered a person"
     # A numbered menu catches every sentence nobody thought of. The next message owns it.
     conv["plan"] = {**(conv["plan"] or {}), "asked": "menu"}
     return [say("menu", lang)], f"not understood ({conv['unclear']}): steered back to the delivery with the numbered menu"
+
+
+DIGITS = str.maketrans("०१२३४५६७८९௦௧௨௩௪௫௬௭௮௯", "01234567890123456789")
+
+
+def menu_number(text):
+    """'3', '3.', 'option 3', 'number 4 please', '3️⃣', '३'. Not '3 baje' or 'I have 3 parcels'."""
+    t = text.translate(DIGITS).replace("\ufe0f", "").replace("\u20e3", "").strip().lower()
+    m = re.fullmatch(r"(?:(?:option|number|no\.?|choice|opt|नंबर|ऑप्शन)\s*)?([1-4])\s*[.)!]?\s*(?:please|pls|plz)?\s*[.!]?", t)
+    return m.group(1) if m else None
 
 
 def _menu_choice(conv, number, allowed):
@@ -391,6 +415,8 @@ def _changes(found, plan, now):
         return True
     if found.get("wishes") and not set(found["wishes"]) <= set(plan.get("wishes", [])):
         return True                                  # a new wish for the rider: read the plan back again
+    if found.get("unwish") and set(found["unwish"]) & set(plan.get("wishes", [])):
+        return True                                  # a wish taken back: read the plan back again
     if "slot" in found and not (action == "reattempt" and found["slot"] == plan.get("slot")):
         return True
     if "address" in found or "pincode_only" in found:
@@ -457,14 +483,32 @@ def _with_wishes(conv, found, before, replies):
     if not p or p.get("action") != "reattempt":
         return replies
     old = before.get("wishes", []) if before.get("action") == "reattempt" else []
-    wishes = list(dict.fromkeys(old + found.get("wishes", [])))[:4]
+    new = found.get("wishes", [])
+    if "guard" in new:
+        old = [w for w in old if w != "neighbour"]          # guard and neighbour replace each other
+    if "neighbour" in new:
+        old = [w for w in old if w != "guard"]
+    wishes = [w for w in dict.fromkeys(old + new) if w not in found.get("unwish", [])][:4]
     if wishes:
         p["wishes"] = wishes
-        if conv["state"] == "confirm" and replies:
-            lang = conv["lang"]
-            replies = replies[:-1] + [replies[-1] + " " + say("rider_told", lang,
-                                                              wishes=", ".join(wish_words(w, lang) for w in wishes))]
+    else:
+        p.pop("wishes", None)
+    if wishes and conv["state"] == "confirm" and replies:
+        lang = conv["lang"]
+        words = [wish_words(w, lang) for w in wishes]
+        if conv.get("cod_amount") and any(w in ("guard", "neighbour") for w in wishes):
+            words.append(say("with_cash", lang, cod=f"₹{conv['cod_amount']:,}"))
+        told = say("rider_told", lang, wishes=", ".join(words))
+        # Put it before "Reply YES", so the message still ends on the question.
+        first, _, rest = _split_first(replies[-1])
+        replies = replies[:-1] + [f"{first} {told} {rest}".strip()]
     return replies
+
+
+def _split_first(text):
+    """The first sentence, and the rest."""
+    m = re.search(r"(?<=[.।])\s", text)
+    return (text[:m.start()], None, text[m.end():]) if m else (text, None, "")
 
 
 def _reattempt(conv, found, plan, now):
@@ -495,6 +539,8 @@ def _reattempt(conv, found, plan, now):
         conv["plan"] = {"action": "reattempt", "date": day, "slot": slot}
         if day:
             return [say("ask_slot", lang, date=date_words(day, lang))], f"day {day} but no slot: asked for the slot"
+        if not slot:
+            return [say("ask_when", lang)], "no day or slot yet: asked for both"
         return [say("ask_day", lang, slot=slot_words(slot, lang))], f"slot {slot} but no day: asked for the day"
     reason = check_reattempt(day, slot, now)
     conv["state"] = "confirm"
@@ -611,6 +657,8 @@ def _execute(store, tms, conv, plan, now):
     lang, action = conv["lang"], plan.get("action")
     if action == "reattempt":
         lines = [rider_line(w) for w in plan.get("wishes", [])]
+        if conv.get("cod_amount") and any(w in ("guard", "neighbour") for w in plan.get("wishes", [])):
+            lines.append(f"Collect Rs {conv['cod_amount']} cash.")
         if store.rows("SELECT 1 FROM attempt_flags WHERE tenant=? AND awb=? AND why='disputed'", (conv["tenant"], conv["awb"])):
             lines.append(rider_line("disputed"))
         payload = {"date": plan["date"], "slot": plan["slot"],

@@ -1,0 +1,114 @@
+"""Tester rounds 13 and 14: menu after a booking, menu number forms, one line while saving,
+and the rider-note findings N1 to N5."""
+import pytest
+
+from app import agent, understand
+from tests.conftest import FIXED_NOW
+from tests.test_agent import begin, conv, say as send
+
+
+@pytest.mark.parametrize("text,n", [("3", "3"), ("option 3", "3"), ("number 4 please", "4"), ("3️⃣", "3"),
+                                    ("३", "3"), ("௨", "2"), ("Option 2.", "2")])
+def test_menu_number_forms(text, n):
+    assert agent.menu_number(text) == n
+
+
+@pytest.mark.parametrize("text", ["3 baje kal", "I have 3 parcels", "2 din baad", "34", "5"])
+def test_not_a_menu_number(text):
+    assert agent.menu_number(text) is None
+
+
+def test_no_full_menu_after_a_booking(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "tomorrow evening")
+    send(store, tms, c, "yes")
+    reply = send(store, tms, c, "asdf qwer zxcv")
+    assert "return" not in reply[-1].lower() and "4" in reply[-1]
+    send(store, tms, c, "4")
+    assert conv(store, c)["state"] == "human" and fake.writes_sent() == 1
+
+
+def test_a_wish_alone_never_shows_none(store, tms, fake):
+    for lang_text in ["call before coming", "aane se pehle call karna", "आने से पहले फोन करना"]:
+        c, _ = begin(store, tms, fake)
+        reply = send(store, tms, c, lang_text)
+        assert "None" not in " ".join(reply), reply
+
+
+@pytest.mark.parametrize("text", ["he didn't call me before coming", "did he call before coming? no!",
+                                  "after 6 gate is locked"])
+def test_complaints_are_not_wishes(text):
+    w = understand.read(text, FIXED_NOW).get("wishes", [])
+    assert "call_before" not in w and not [x for x in w if x.startswith("gate")], (text, w)
+
+
+def test_sixth_gate_is_a_gate():
+    assert "gate:6" in understand.read("come to the 6th gate", FIXED_NOW).get("wishes", [])
+
+
+def test_neighbour_replaces_guard(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "tomorrow evening, leave with guard")
+    send(store, tms, c, "give it to my neighbour instead")
+    send(store, tms, c, "yes")
+    note = fake.ships["AWB0001"]["last_note"]
+    assert "neighbour" in note and "guard" not in note
+
+
+def test_dont_leave_with_guard_removes_the_wish_and_keeps_the_plan(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "tomorrow evening, leave with guard")
+    send(store, tms, c, "no don't leave it with the guard")
+    assert conv(store, c)["plan"]["action"] == "reattempt" and conv(store, c)["state"] == "confirm"
+    send(store, tms, c, "yes")
+    assert "guard" not in fake.ships["AWB0001"]["last_note"]
+
+
+def test_cod_guard_mentions_the_cash(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    reply = send(store, tms, c, "tomorrow evening, leave with guard")
+    print(reply[-1])
+    assert "cash" in reply[-1].lower()
+    assert reply[-1].lower().index("cash") < reply[-1].upper().rindex("YES")
+
+
+def test_read_back_ends_on_the_question(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    reply = send(store, tms, c, "tomorrow evening, call before coming")
+    assert "rider" in reply[-1].lower()
+    assert reply[-1].lower().index("rider") < reply[-1].upper().rindex("YES")
+
+
+def test_ghanti_mat_bajana_hindi():
+    assert "no_bell" in understand.read("घंटी मत बजाना", FIXED_NOW).get("wishes", [])
+
+
+def test_return_with_a_wish_reads_back_the_return(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "return it, don't ring the bell")
+    assert conv(store, c)["plan"]["action"] == "rto"
+
+
+def test_address_line_does_not_keep_the_wish():
+    a = understand.read_address("Flat 7, Palm Court, near SBI, 560038, call before coming")
+    assert "call" not in (a.get("line1") or "").lower()
+
+
+def test_desk_correction_keeps_the_rider_lines(store, tms, fake):
+    from app import outbox
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "tomorrow evening, call before coming")
+    send(store, tms, c, "yes")
+    r = outbox.correct(store, tms, "AWB0001", "2026-12-26", "morning", "customer asked", "ritu")
+    assert r.result == "done", r
+    assert "call the customer before coming" in fake.ships["AWB0001"]["last_note"]
+
+
+def test_repeated_yes_while_saving_gets_one_line(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "tomorrow evening")
+    cv = conv(store, c)
+    cv["state"] = "processing"
+    agent.save(store, cv)
+    reply = send(store, tms, c, "yes")
+    assert conv(store, c)["state"] == "processing" and len(reply) == 1

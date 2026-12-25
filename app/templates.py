@@ -227,6 +227,14 @@ T = {
         "en": "The rider will be told: {wishes}.", "hinglish": "Rider ko bataya jayega: {wishes}.",
         "hi": "राइडर को बताया जाएगा: {wishes}।", "ta": "டெலிவரி செய்பவரிடம் சொல்லப்படும்: {wishes}.",
     },
+    "with_cash": {"en": "with {cod} in cash", "hinglish": "{cod} cash ke saath", "hi": "{cod} नकद के साथ",
+                  "ta": "{cod} பணத்துடன்"},
+    "booked_menu": {
+        "en": "Your delivery is already booked. To change it, reply 4 for a person.",
+        "hinglish": "Aapki delivery pehle se book hai. Badalne ke liye 4 likhiye, ek vyakti madad karega.",
+        "hi": "आपकी डिलीवरी पहले से बुक है। बदलने के लिए 4 लिखें, एक व्यक्ति मदद करेगा।",
+        "ta": "உங்கள் டெலிவரி ஏற்கனவே பதிவாகிவிட்டது. மாற்ற 4 என்று அனுப்புங்கள், ஒருவர் உதவுவார்.",
+    },
     "noted_after_saving": {
         "en": "Noted. Your change is being saved now; I'll confirm the delivery time as soon as it is done.",
         "hinglish": "Theek hai. Aapka badlav abhi save ho raha hai; hote hi main delivery ka samay confirm karunga.",

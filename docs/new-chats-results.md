@@ -1,6 +1,6 @@
 # 50 new chats: 50/50 correct
 
-Run 26 Dec 2026 03:57 IST against the real TMS sandbox, through the real /api/eval endpoints, in 4 s.
+Run 26 Dec 2026 04:05 IST against the real TMS sandbox, through the real /api/eval endpoints, in 7 s.
 Chats we wrote ourselves (tests/data/messy_chats.jsonl): typos, emoji, mixed scripts, insults with requests, split pincodes, Sunday and too-far dates. One expected answer was corrected after review: MESSY31 asks us to stop messaging, so opt-out is right.
 
 | Group | Correct |

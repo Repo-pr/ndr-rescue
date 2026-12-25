@@ -62,5 +62,11 @@ YES never books twice and never sends a changed body under the old key. A wish a
 to a person, like any other change. "call me before coming" is a wish; "call me" alone still goes to
 a person.
 
+**Taking a wish back:** "leave with the guard" and "give it to my neighbour" replace each other, and
+"don't leave it with the guard" removes that wish and reads the plan back. A complaint ("he didn't call
+me before coming") or a question is not a wish. For a cash parcel left with the guard or a neighbour,
+the read-back and the note add the cash amount, because the guard has to pay. A desk correction keeps
+the rider's lines.
+
 **Code:** `read_wishes` in `app/understand.py`, `_with_wishes` and the note in `_execute` in
 `app/agent.py`, `RIDER_LINES` in `app/templates.py`, tests in `tests/test_rider_note.py`.

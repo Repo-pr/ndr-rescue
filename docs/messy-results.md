@@ -1,6 +1,6 @@
 # Our own messier chats: 34/35 correct
 
-Run 26 Dec 2026 03:56 IST against the real TMS sandbox, through the real /api/eval endpoints, in 4 s.
+Run 26 Dec 2026 04:04 IST against the real TMS sandbox, through the real /api/eval endpoints, in 4 s.
 Chats we wrote ourselves (tests/data/messy_chats.jsonl): typos, emoji, mixed scripts, insults with requests, split pincodes, Sunday and too-far dates. One expected answer was corrected after review: MESSY31 asks us to stop messaging, so opt-out is right.
 
 | Group | Correct |
