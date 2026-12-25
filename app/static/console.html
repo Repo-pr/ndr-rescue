@@ -93,6 +93,17 @@
   .feed { list-style:none; margin:0; padding:0 16px 12px; max-height:240px; overflow:auto; font-size:13px; }
   .feed li { display:flex; gap:10px; align-items:baseline; padding:5px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
   .feed .t { color:var(--faint); min-width:110px; }
+  .score { padding:16px 18px; }
+  .score h2 { font-size:16px; margin:0 0 12px; }
+  .score h3 { font-size:13px; color:var(--muted); font-weight:600; margin:0 0 6px; text-transform:uppercase; letter-spacing:.04em; }
+  .scorecols { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  .score .big { font-size:28px; font-weight:700; margin-bottom:8px; }
+  .score table { width:100%; border-collapse:collapse; }
+  .score td { padding:4px 6px 4px 0; border-bottom:1px solid var(--line); }
+  .score tr.total td { font-weight:700; border-bottom:none; }
+  .goals { list-style:none; padding:0; margin:0; display:grid; gap:10px; }
+  .goals .warn { color:#b45309; font-weight:600; }
+  @media (max-width: 700px) { .scorecols { grid-template-columns:1fr; } }
   .tiles.two { grid-template-columns:1fr 1fr; }
   .box.check { border-color:#fcd34d; background:var(--warn-soft); }
   .pill.bad { background:var(--bad-soft); color:var(--bad); }
@@ -208,9 +219,19 @@
       and none of it is counted as live. The chats are read-only.</div>
     <div class="tiles" id="tiles"><div class="tile"><span class="spin"></span> Loading the numbers…</div></div>
 
+    <section class="panel score" id="scorePanel" hidden aria-labelledby="scoreTitle">
+      <h2 id="scoreTitle">Pilot scorecard</h2>
+      <div class="scorecols">
+        <div><h3>Cost per rescued shipment</h3><div class="big" id="perRescue">–</div>
+          <table class="small" id="costParts" aria-label="Cost, part by part"></table>
+          <p class="small muted" id="costNote"></p></div>
+        <div><h3>The brief's goals</h3><ul class="goals" id="goals"></ul></div>
+      </div>
+    </section>
+
     <details class="panel checkpanel" id="checkPanel" hidden>
       <summary id="checkTitle">Attempt check</summary>
-      <p class="small muted" style="padding:0 16px">Failed attempts a person should look at: the customer says nobody came or they never refused, or the courier stamped the attempt between 10 PM and 7 AM India time. "Needs checking" is not a verdict, because the courier's clock may be wrong. A flag never stops the rescue.</p>
+      <p class="small muted" style="padding:0 16px">Failed attempts a person should look at: the customer says nobody came, or that they never refused. "Needs checking" is not a verdict. A flag never stops the rescue. (Night-time stamps are not flagged: in the pilot data attempt times are spread evenly over the day, so they can't be trusted yet.)</p>
       <div class="cols" id="checkCols"></div>
     </details>
 
@@ -309,9 +330,26 @@ async function loadMetrics() {
     $("tiles").innerHTML = tiles.map(([k, v, why], i) => `<div class="tile" tabindex="0" aria-describedby="tip${i}">
       <div class="v">${esc(v)}</div><div class="k">${esc(k)} <span aria-hidden="true">ⓘ</span></div>
       <div class="tip" role="tooltip" id="tip${i}">${esc(why)}</div></div>`).join("");
-    loadChecks(); loadFeed();
+    loadChecks(); loadFeed(); loadScore();
     $("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN", {hour: "numeric", minute: "2-digit"});
   } catch (err) { $("tiles").innerHTML = `<div class="tile"><span class="muted">Couldn't load the numbers. ${esc(err.message)}</span></div>`; }
+}
+
+async function loadScore() {
+  try {
+    const s = await api("/scorecard?label=" + label);
+    $("scorePanel").hidden = false;
+    const c = s.cost;
+    $("perRescue").textContent = c.per_rescue_rupees == null ? "No rescues yet" : "₹" + c.per_rescue_rupees.toFixed(2);
+    $("costParts").innerHTML = c.parts.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.count)}</td><td class="muted">${esc(p.unit)}</td><td>₹${p.rupees.toFixed(2)}</td></tr>`).join("")
+      + `<tr class="total"><td>Total</td><td></td><td></td><td>₹${c.total_rupees.toFixed(2)}</td></tr>`;
+    $("costNote").textContent = `Total ÷ ${s.rescued} rescued` + (c.desk_still_open ? `. ${c.desk_still_open} takeover still open, counted until now.` : ".")
+      + " Prices are in docs/cost.md.";
+    $("goals").innerHTML = s.goals.map(g => `<li><b>${esc(g.name)}</b> <span class="muted">(${esc(g.target)})</span><br>
+      <span class="${g.met === false ? "warn" : ""}">${g.value == null ? "–" : esc(g.value)}</span>
+      ${g.median_minutes == null ? "" : `<span class="muted"> · median ${g.median_minutes < 1 ? "under 1" : g.median_minutes} min</span>`}
+      <br><span class="small muted">${esc(g.note)}</span></li>`).join("");
+  } catch (err) { $("scorePanel").hidden = true; }
 }
 
 async function loadChecks() {

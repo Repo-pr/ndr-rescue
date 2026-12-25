@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 import threading
 
-from app import agent, attempts, auth, brands, compare, config, intake, lab, lab_compare, outbox, privacy, timeline
+from app import agent, attempts, auth, brands, compare, config, intake, lab, lab_compare, outbox, privacy, scorecard, timeline
 from app.tms import TMSUnavailable
 from app.templates import date_words, say, slot_words
 
@@ -172,6 +172,13 @@ def metrics(request: Request):
                            " AND source IN ('poll','webhook')")[0]
     out["live"]["open_ndrs"], out["live"]["rupees_at_risk"] = open_ndrs["n"], open_ndrs["rs"]
     return out
+
+
+@router.get("/scorecard", dependencies=login_needed)
+def pilot_scorecard(request: Request, label: str = "live"):
+    """Cost per rescue, part by part, and the brief's four goals, for one data label."""
+    sources = [s for s, lab in LABEL.items() if lab == label] or ["-"]
+    return scorecard.build(request.app.state.store, sources)
 
 
 @router.get("/activity", dependencies=login_needed)
