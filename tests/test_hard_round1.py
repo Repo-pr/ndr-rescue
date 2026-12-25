@@ -59,7 +59,8 @@ def test_a_stop_word_with_a_wish_is_not_an_opt_out(store, tms, fake, lang, text)
 
 
 @pytest.mark.parametrize("text", ["STOP", "stop messaging me", "please don't message me", "मैसेज मत भेजो",
-                                  "மெசேஜ் அனுப்பாதீங்க", "stop calling me", "contact mat karo", "remove my number"])
+                                  "மெசேஜ் அனுப்பாதீங்க", "contact mat karo", "remove my number"])
+# "stop calling me" moved out in round 3: we send messages, not calls (see test_fixed_tables.py)
 def test_plain_opt_outs_still_act_at_once(store, tms, fake, text):
     c, _ = begin(store, tms, fake)
     send(store, tms, c, text)

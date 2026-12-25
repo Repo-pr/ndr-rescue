@@ -138,8 +138,10 @@ NO = [r"^(no|nope|nah|not)\b", r"\bwrong\b", r"\b(nahi|nahin|nai|na)\b", r"\bgal
 
 # ---------------------------------------------------------------- opt-out, abuse, money
 MESSAGING = r"(message|messages|messaging|msg|msgs|sms|text|texts|texting|sending|calls?|calling|whatsapp|bhejna|bhejo)"
-STOP = [r"^((please|pls|plz|kindly)\s+)?(stop|unsubscribe|stop all|end|quit)([\s.!,]+(stop|please|pls|plz|now|it|all|it now))*[.! ]*$",
-        rf"\bstop\b.*\b{MESSAGING}\b(?!.*\b(today|tomorrow|kal|aaj)\b)", rf"\b{MESSAGING}\b.*\b(band|mat bhejo|mat karo)\b",
+STOP = [r"^((please|pls|plz|kindly|ok|okay|bro|bhai)\s+)?(stop|unsubscribe|stop all|end|quit)([\s.!,]+(stop|please|pls|plz|now|it|all|it now|bro|yaar|bhai))*[.! ]*$",
+        r"^(band karo|band kar do|bas karo|बंद करो|बंद कर दो|बस करो)[.! ]*$", r"^\s*(please\s+|pls\s+)?opt(-| )?out( me)?[.! ]*$", r"\bopt me out\b", r"^remove me\b",
+        r"\b(don'?t|dont|do not|never)\b[^.?!]{0,25}\b(message|text|msg|sms|contact|whatsapp)\s+(me|us)\b",
+        rf"\bstop\b.*\b{MESSAGING}\b", rf"\b{MESSAGING}\b.*\b(band|mat bhejo|mat karo)\b",
         r"\bbhejna band\b", r"मैसेज (मत|बंद)|संदेश (मत|बंद)",
         r"நிறுத்து",
         # "remove my number", "take me off your list", "unsubscribe me"
@@ -184,18 +186,28 @@ NOT_ABOUT_MESSAGES = r"\bstop sending (the |that |this |a )?(wrong |same )?(boy|
 # the old number", "non stop calling, just come tomorrow evening": these want the delivery.
 STILL_WANTS = [r"\bstop at\b", r"\bnon[- ]?stop\b", r"\b(old|previous|other) (address|number|no\.?)\b",
                r"\b(purane|purana|dusre) (number|address|pate|pata)\b", r"\bnew number\b",
-               r"पुराने (नंबर|पते)|दूसरे नंबर", r"பழைய (நம்பர்|முகவரி)"]
+               r"पुराने (नंबर|पते)|दूसरे नंबर", r"பழைய (நம்ப|முகவரி)"]
 CONTACT_ME = [r"\b(call|message|msg|text|whatsapp|sms)\s+(me|us|karo|kar do|kariye|kijiye|karna|pannunga|pannu)\b",
-              r"\bjust (text|message|call)\b", r"\b(is|iss|isi|yahan|idhar) (number )?pe (karo|kar do|bhejo|bhejna)\b",
+              r"\bjust (text|message|call)\b",
+              r"\b(shaam|sham|subah|evening|morning|baad mein|later|raat)\s+(ko\s+|mein\s+)?(karna|karo|kar dena|bhejna|bhejo)\b",
+              r"(शाम|सुबह|बाद में)\s*(को\s*)?(करना|करो|भेजना|भेजो)", r"\b(is|iss|isi|yahan|idhar) (number )?pe (karo|kar do|bhejo|bhejna)\b",
               r"इस नंबर पर (करो|भेजो|करें)", r"இந்த நம்பருக்கு (அனுப்புங்க|பண்ணுங்க)",
               r"(मैसेज|कॉल|फोन)\s*(करो|कर दो|करें|कीजिए)", r"(மெசேஜ்|கால்|போன்)\s*(பண்ணுங்க|பண்ணுங்கள்|செய்யுங்கள்)"]
-NEGATED_BEFORE = r"(don'?t|dont|do not|never|stop|pls don'?t|please don'?t|no more)\s+$"
+NEGATED_BEFORE = r"(don'?t|dont|do not|never|stop|no more)\b[^.?!,]{0,25}$"
+
+
+MSG_WORD = (r"\b(message|messages|messaging|msg|msgs|sms|text|texts|texting|whatsapp|contact|contacting)\b|"
+            r"मैसेज|मेसेज|संदेश|संपर्क|மெசேஜ்|செய்தி|தொடர்பு")
 
 
 def still_wants(text, now):
     """True when a message with a stop word also asks for something: a day, a time, an
-    address, another number, or to be called or messaged (not "don't message me")."""
-    if _days_in(text, now) or read_slot(text) or has(text, *STILL_WANTS):
+    address, another number, or to be called or messaged (not "don't message me").
+    A day only shows a wish for the parcel when the stop is not about messages:
+    "stop messaging me from today" and "aaj se message mat karo" are opt-outs."""
+    if not has(text, MSG_WORD) and (_days_in(text, now) or read_slot(text)):
+        return True
+    if has(text, *STILL_WANTS):
         return True
     for p in CONTACT_ME:
         for m in re.finditer(p, text):
@@ -231,7 +243,8 @@ KEEP = [r"(do not|don'?t|dont|never) (cancel|return)", r"\b(don'?t|do not)\s+wan
         r"\b(never|didn'?t|did not)\s+(say|said)\s+(that\s+)?(i\s+)?(don'?t|do not)\s+want",
         r"\bwhy would i (cancel|return)", r"\bno way\b", r"\bi (still )?(want|need) (it|this|the parcel|my parcel)\b",
         r"\bi need this\b", r"\b(cancel|return)\s+(nahi|nahin)\s+(kiya|kia|kara|kiya hai|kiya tha)\b",
-        r"\bmujhe chahiye\b|\bchahiye mujhe\b", r"मुझे चाहिए|किसने कहा", r"(कैंसल|कैन्सल|रद्द|वापस)\s*नहीं\s*किया",
+        r"\bmujhe chahiye\b|\bchahiye mujhe\b", r"\bkisne (bola|kaha)\b", r"\bnot true\b",
+        r"\b(vendam|venam|venaam) ?nu (sollala|sollave illa|sonnathu illa)\b", r"\b(cancel|return)\s+(pannadh?ee?nga|panna vendam|pannatheenga|pannaadheenga)\b", r"मुझे चाहिए|किसने कहा", r"(कैंसल|कैन्सल|रद्द|वापस)\s*नहीं\s*किया",
         r"ரத்து செய்யவில்லை|கேன்சல் பண்ணல|வேண்டாம்னு சொல்லல|சொல்லவே இல்லை", r"\b(never|didn'?t|did not|not) (said|say) (to )?(return|cancel)", r"(do not|don'?t|dont|never) (send|ship) (it |the parcel |the order )?back",
         r"திருப்பி அனுப்ப(ாதீ|ாதே| வேண்டாம்|வேண்டாம்)", r"\bthirumbi anuppa(dh?ee?nga| vendam)\b", r"(do not|don'?t|dont) want to (cancel|return)",
         r"cancel mat|wapas mat|return mat",
@@ -240,7 +253,10 @@ PREPAID = [r"\b(online|upi|gpay|g pay|google ?pay|phone ?pe|paytm|payment link|p
            r"ऑनलाइन|भुगतान|यूपीआई|गूगल ?पे|जी ?पे|फ़ोन ?पे|फोन ?पे|पेटीएम",
            r"ஆன்லைன்|செலுத்த|கூகுள் ?பே|ஜி ?பே|போன் ?பே|பேடிஎம்|யுபிஐ|யூபிஐ"]
 # Saying NO to paying online, or only asking about it, is not a wish to pay online.
-PREPAID_NO = [r"\b(don'?t|do not|not|never|no|can'?t|cannot)\s+(want to\s+)?(pay\s+)?(online|upi|gpay|card|pay online)\b",
+PREPAID_NO = [r"\b(don'?t|do not|not|never|no|can'?t|cannot)\s+(want( to)?\s+)?(pay\s+)?(online|upi|gpay|card|pay online)\b",
+              r"\b(upi|gpay|card|online|payment|phonepe|paytm)\b.*\b(not working|isn'?t working|failed|nahi chal|kaam nahi|doesn'?t work)",
+              r"\bwhy (should|would|do|must) i (have to )?pay online\b", r"\bcash (only|dunga|dungi|de dunga|tharen|tharuven)\b",
+              r"(ऑनलाइन|यूपीआई)\s*(नहीं चाहिए)|नकद (दूँगा|दूंगा|दूँगी)", r"\b(online|upi)\s+nahi chahiye\b",
               r"\b(online|upi|gpay|card)\s+(payment\s+|pay\s+)?(nahi|nahin|mat|venaam|vendam|venam|illa|illai|not)\b",
               r"\b(safe|secure|fraud)\b.*\?", r"\bno (upi|online)\b",
               r"(ऑनलाइन|यूपीआई)\s*(भुगतान\s*|पेमेंट\s*)?(नहीं|मत)", r"(ஆன்லைன்|யுபிஐ|யூபிஐ)\s*(பேமெண்ட்\s*)?(வேண்டாம்|இல்லை)"]
@@ -274,10 +290,10 @@ HANDOFF = {
     "no_bot": [r"\b(don'?t|do not|dont)\b.*\b(want|like)\b.*\b(bot|robot|machine)\b|\bno (bot|robot)s?\b|\b(talk|speak) to (a )?(real )?(human|person)\b",
                r"\b(bot|robot)\b.*\b(baat nahi|nahi chahiye)\b", r"(बॉट|रोबोट).*(बात नहीं|नहीं चाहिए)", r"(பாட்|ரோபோ).*வேண்டாம்"],
     # A death in the family, a parcel opened or missing, a courier who misbehaved: only a person.
-    "bereavement": [r"\b(passed away|demise|funeral|no more with us)\b",
+    "bereavement": [r"\b(passed away|demise|funeral|no more with us|passed on)\b",
                     r"\b(father|mother|dad|mom|papa|mummy|husband|wife|son|daughter|brother|sister|grand\w*|uncle|aunt|"
-                    r"nana|nani|dada|dadi|relative|friend|someone|he|she)\b[^.!?]{0,30}\b(died|has died|expired)\b", r"\b(nahi rahe|guzar gaye|gujar gaye|expire ho gaye)\b",
-                    r"देहांत|निधन|गुज़र गए|गुजर गए|नहीं रहे|स्वर्गवास", r"இறந்து|இறந்துவிட்ட|காலமான|மறைந்த"],
+                    r"nana|nani|dada|dadi|relative|friend|someone|he|she)\b[^.!?]{0,30}\b(died|has died|expired)\b", r"\b(guzar gaye|gujar gaye|expire ho gaye|chal base)\b",
+                    r"देहांत|निधन|गुज़र गए|गुजर गए|स्वर्गवास|चल बसे", r"இறந்து|இறந்துவிட்ட|காலமான|மறைந்த"],
     "tampered_or_missing": [r"\b(box|package|parcel|seal|packet)\b.*\b(open|opened|tampered|torn open)\b",
                             r"\b(item|phone|product|thing|things|something)\b.*\bmissing\b|\bmissing\b.*\b(item|phone|product)\b",
                             r"\b(dabba|box|seal)\b.*\b(khula|khuli|tuti|tuta)\b", r"(डिब्बा|बॉक्स|सील).*(खुला|खुली|टूटी)|गायब",
@@ -589,6 +605,7 @@ def read_address(original):
                   lambda m: m.group(0) if re.fullmatch(rf"{PIN_WORDS}|is|:|-|,|\d+|code", m.group(1).strip(":-").lower())
                   or m.group(1).endswith((",", ":")) else m.group(1) + ", ", text, flags=re.I)
     text = re.sub(r"(?<=\d)[.।]\s+", ", ", text)                        # "560041. come tomorrow morning"
+    text = re.sub(r"\b(\d{6})\s*(?:[-–]|\band\b|\bso\b|\baur\b|\bthen\b|\bpls\b|\bplease\b|और)?\s+(?=\S)", r"\1, ", text)
     parts = [p.strip(" .।") for p in text.split(",") if p.strip(" .।")]
     # "deliver Friday evening", "कल शाम को आना": a time, not part of the address (the day is read elsewhere).
     parts = [p for p in parts if not _time_part(p)]
@@ -643,8 +660,11 @@ def read(original, now):
     """Everything the rules can see in one message. Keys only appear when found."""
     text = clean(original)
     found = {}
+    calls_only = has(text, r"\b(call|calls|calling|phone)\b|कॉल|फोन|फ़ोन|கால்|போன்") and not has(text, MSG_WORD) \
+        and not has(text, r"^((please|pls|ok)\s+)?stop[.! ]*$|\bunsubscribe\b|\bremove\b|\bnumber\b|नंबर|நம்பர")
     courier_only = has(text, COURIER) and has(text, *DONT_SEND) and not has(text, r"\b(message|messages|msg|msgs|sms|text|texts|whatsapp|calls?)\b", r"मैसेज|संदेश|மெசேஜ்|செய்தி")
-    if has(text, *STOP) and not has(text, r"wasting|idiot|time\b") and not has(text, NOT_ABOUT_MESSAGES) and not courier_only:
+    if has(text, *STOP) and not has(text, r"wasting|idiot|time\b") and not has(text, NOT_ABOUT_MESSAGES) and not courier_only \
+            and not calls_only:
         if not still_wants(text, now):               # "STOP" alone acts; "stop at the gate and call me" does not
             found["stop"] = True
     elif has(text, *DONT_SEND) and not has(text, *ABOUT_PARCEL) and not _days_in(text, now) \
@@ -654,6 +674,8 @@ def read(original, now):
         found["handoff"] = "asked_for_person"
     for reason, patterns in HANDOFF.items():
         if has(text, *patterns):
+            if reason == "tampered_or_missing" and "?" in text and has(text, r"\b(open|sealed)\s+or\b|\bor\s+(open|sealed)\b"):
+                continue                             # "is the parcel open or sealed?": a question
             found["handoff"] = reason
     if found.get("handoff"):
         found.pop("prepaid", None)                   # set below; a hand-off is never a return or prepaid
@@ -677,8 +699,12 @@ def read(original, now):
     if has(text, *PREPAID) and not has(text, *PREPAID_NO) and not found.get("handoff") \
             and found.get("question") != "upi_courier":
         found["prepaid"] = True
+    if has(text, *KEEP):
+        found["keep"] = True                         # "I didn't cancel", "मुझे चाहिए": they want the parcel
     if has(text, *RETURN) and not has(text, *KEEP) and not found.get("handoff"):
         found["return"] = True
+    if found.get("return") and has(text, *PREPAID_NO) and not has(text, *RETURN_ACT):
+        del found["return"]                          # "mujhe online nahi chahiye, cash dunga": about paying
     if found.get("return") and has(text, *DONT_SEND) and (_days_in(text, now) or has(text, *[p for ps in SLOTS.values() for p in ps])):
         del found["return"]                          # "நாளை அனுப்ப வேண்டாம்": not tomorrow, not a return
     if found.get("return") and (read_day(text, now) is not None or read_slot(text)) \

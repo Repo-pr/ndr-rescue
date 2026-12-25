@@ -222,7 +222,7 @@ def _decide(store, tms, conv, found, now, text=""):
         return [say("close_abuse", lang)], "abusive message with no request: closed politely, nothing written"
     if not plan.get("action") and conv["state"] == "open":
         bare = not any(k in found for k in ("day", "slot", "address", "address_line", "pincode_only"))
-        if conv["reason"] == "CUSTOMER_REFUSED" and found.get("no") and bare and "rto" in allowed:
+        if conv["reason"] == "CUSTOMER_REFUSED" and found.get("no") and bare and "rto" in allowed and not found.get("keep"):
             # The opening asked "try again, or return it?". A plain "no" means return (still asks YES).
             conv["plan"], conv["state"], conv["unclear"] = {"action": "rto"}, "confirm", 0
             return [say("confirm_rto", lang)], "said no to another try: confirm return before writing"
@@ -321,8 +321,9 @@ PLAN_WORDS = {
             "அனுப்பு", "ரத்து", "செய்யுங்கள்", "பண்ணுங்க"},
     "prepaid": {"send", "link", "pay", "online", "bhej", "bhejo", "bhejiye", "भेजो", "भेजिए", "लिंक", "ऑनलाइन",
                 "அனுப்புங்கள்", "அனுப்பு", "லிங்க்", "ஆன்லைன்"},
-    "reattempt": {"come", "deliver", "bring", "aa", "aao", "aana", "aaiye", "jao", "आ", "आओ", "आइए", "आना",
-                  "जाओ", "வாருங்கள்", "வாங்க", "கொண்டு"},
+    "reattempt": {"come", "deliver", "bring", "send", "aa", "aao", "aana", "aaiye", "jao", "bhej", "bhejo", "do", "de",
+                  "dena", "dijiye", "आ", "आओ", "आइए", "आना", "जाओ", "भेज", "भेजो", "दो", "दे", "देना", "दीजिए",
+                  "வாருங்கள்", "வாங்க", "கொண்டு", "அனுப்புங்க", "அனுப்புங்கள்"},
     "address": {"address", "pata", "पता", "முகவரி", "save", "update"},
 }
 RETURN_WORDS = PLAN_WORDS["rto"]
