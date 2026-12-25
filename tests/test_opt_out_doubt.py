@@ -106,3 +106,19 @@ def test_research_list_not_a_return(text):
                                        ("don't send in the morning, send in the evening", "evening")])
 def test_a_slot_said_with_dont_send_is_refused(text, slot):
     assert understand.read(text, FIXED_NOW).get("slot") == slot, text
+
+
+# ---- about the courier, not about messages (26 Dec, after cd6d155)
+COURIER_NOT_STOP = [
+    ("en", "don't send the same delivery boy"), ("en", "please don't send that rider again"), ("en", "do not send the same driver"),
+    ("hinglish", "same delivery wala mat bhejo"), ("hinglish", "wo ladka mat bhejna"),
+    ("hi", "वही लड़का मत भेजो"), ("hi", "उस डिलीवरी वाले को मत भेजना"),
+    ("ta", "அதே டெலிவரி பையனை அனுப்பாதீங்க"), ("ta", "same delivery boy anuppadheenga"),
+]
+
+
+@pytest.mark.parametrize("lang,text", COURIER_NOT_STOP)
+def test_dont_send_the_courier_is_not_an_opt_out(store, tms, fake, lang, text):
+    c, _ = begin(store, tms, fake, lang=lang)
+    send(store, tms, c, text)
+    assert not _opted(fake), text

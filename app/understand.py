@@ -161,8 +161,10 @@ DONT_SEND = [r"मत भेजो|मत भेजना|न भेजें|�
 # Words that show the "don't send" is about the parcel, not about messages.
 ABOUT_PARCEL = [r"\b(back|return|returned|parcel|package|order|it)\b", r"\b(wapas|vapas|parcel|order)\b",
                 r"वापस|पार्सल|ऑर्डर|लौटा", r"திருப்பி|பார்சல்|ஆர்டர்", r"\b(thirumbi|thiruppi|thirupi)\b"]
-# "Stop sending the wrong boy" is about the courier, not about messages.
-NOT_ABOUT_MESSAGES = r"\bstop sending (the |that |this |a )?(wrong |same )?(boy|guy|man|person|courier|rider|delivery)"
+# "Stop sending the wrong boy", "वही लड़का मत भेजो": about the courier, not about messages.
+COURIER = (r"\b(boy|guy|man|person|courier|rider|driver|agent|executive|delivery ?(wala|wale|boy|guy|person|man)|ladka|ladke|bhaiya)\b"
+           r"|लड़का|लड़के|लड़के को|डिलीवरी|वाले को|டெலிவரி|பையன்|பையனை|ஆளை")
+NOT_ABOUT_MESSAGES = r"\bstop sending (the |that |this |a )?(wrong |same )?(boy|guy|man|person|courier|rider|driver|agent|delivery)"
 
 
 ABUSE = [r"\b(idiots?|stupid|useless|nonsense|worst|hell|bloody|damn|fools?|rubbish|pathetic|shut up)\b",
@@ -529,10 +531,11 @@ def read(original, now):
     """Everything the rules can see in one message. Keys only appear when found."""
     text = clean(original)
     found = {}
-    if has(text, *STOP) and not has(text, r"wasting|idiot|time\b") and not has(text, NOT_ABOUT_MESSAGES):
+    courier_only = has(text, COURIER) and has(text, *DONT_SEND) and not has(text, r"\b(message|messages|msg|msgs|sms|text|texts|whatsapp|calls?)\b", r"मैसेज|संदेश|மெசேஜ்|செய்தி")
+    if has(text, *STOP) and not has(text, r"wasting|idiot|time\b") and not has(text, NOT_ABOUT_MESSAGES) and not courier_only:
         found["stop"] = True
     elif has(text, *DONT_SEND) and not has(text, *ABOUT_PARCEL) and not _days_in(text, now) \
-            and not read_slot(text):
+            and not read_slot(text) and not courier_only:
         found["stop"] = True                         # bare "मत भेजो": an opt-out
     if has(text, *HELP):
         found["handoff"] = "asked_for_person"
