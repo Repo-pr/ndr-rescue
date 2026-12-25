@@ -53,19 +53,28 @@ def _conv(store, token):
     return agent.load(store, rows[0]["id"])
 
 
-def _suggest(conv):
-    """Which quick replies fit now: yes/no to confirm, or the missing day or
-    slot. The page shows them in the customer's language and sends them as
-    ordinary text, through the same agent and the same YES step."""
+def _suggest(store, conv):
+    """Which quick replies fit now. The page shows them in the customer's
+    language and sends them as ordinary text, through the same agent and the
+    same YES step, so a button can never do more than typing could."""
     state, plan = conv["state"], conv["plan"] or {}
     if state == "confirm":
         return ["yes", "no"]
     if state != "open":
         return []                                   # done, closed, opted out, or with a person
-    if plan.get("action") == "reattempt":
-        return ["day"] if not plan.get("date") else ["slot"] if not plan.get("slot") else []
-    if not plan and conv["reason"] in ("CUSTOMER_NOT_REACHABLE", "FUTURE_DELIVERY_REQUESTED"):
-        return ["day", "slot"]
+    if plan.get("action") == "reattempt":           # asking for the missing day and/or slot
+        return [k for k, have in (("day", plan.get("date")), ("slot", plan.get("slot"))) if not have]
+    if plan:
+        return []
+    # No plan yet: is the agent asking when to come?
+    fixed = store.rows("SELECT 1 FROM outbox WHERE tenant=? AND awb=? AND status='done'"
+                       " AND action IN ('address','prepaid')", (conv["tenant"], conv["awb"]))
+    if fixed or conv["reason"] in ("CUSTOMER_NOT_REACHABLE", "FUTURE_DELIVERY_REQUESTED"):
+        return ["day", "slot"]                      # e.g. after an address fix or a prepaid switch
+    if conv["reason"] == "COD_NOT_READY":
+        return ["prepaid", "day"]                   # "pay online, or another day?"
+    if conv["reason"] == "CUSTOMER_REFUSED":
+        return ["return", "day"]                    # "another day, or return it?"
     return []
 
 
@@ -74,7 +83,7 @@ def _view(store, conv):
                       " ORDER BY id", (conv["id"],))
     # The day buttons: only days we can really deliver on, with their real date.
     days = [date_words(d, conv["lang"]) for d in dates.allowed_days()]
-    return {"brand": conv["brand"], "lang": conv["lang"], "suggest": _suggest(conv), "days": days,
+    return {"brand": conv["brand"], "lang": conv["lang"], "suggest": _suggest(store, conv), "days": days,
             "messages": [{"from": "you" if m["sender"] == "customer" else "us", "text": m["text"],
                           "at": m["created_at"]} for m in msgs]}
 

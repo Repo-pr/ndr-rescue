@@ -21,6 +21,7 @@ TAMIL = re.compile(r"[\u0B80-\u0BFF]")
 # Roman-script Hindi words. Only words that are NOT also English words,
 # so "do", "to" or "hi" never turn an English message into Hinglish.
 HINGLISH_WORDS = {
+    "karunga", "karungi", "karenge", "dunga", "dungi", "denge", "kar", "karna", "karwa", "dijiye",
     "hai", "hain", "nahi", "nahin", "nai", "haan", "kal", "parso", "parson", "aaj", "subah",
     "shaam", "sham", "dopahar", "bhej", "bhejo", "bhejna", "karo", "kardo", "chahiye", "tha",
     "thi", "ghar", "mein", "paas", "bhaiya", "kya", "kyun", "mat", "hoon", "lunga", "galat",

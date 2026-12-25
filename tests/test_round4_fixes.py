@@ -82,3 +82,58 @@ def test_tapping_a_day_button_after_the_sunday_answer_books_that_day(store, tms,
     send(store, tms, c, "மாலை")
     send(store, tms, c, "ஆம்")
     assert fake.bookings("AWB0001") == 1
+
+
+# ---------------------------------------------------------------- 3. buttons whenever we ask for a day or slot
+from app.routes.chat import _suggest  # noqa: E402
+from app.understand import read  # noqa: E402
+
+
+def suggest(store, c):
+    return _suggest(store, conv(store, c))
+
+
+def test_buttons_after_an_address_fix(store, tms, fake):
+    c, _ = begin(store, tms, fake, reason="ADDRESS_ISSUE")
+    send(store, tms, c, "Flat 4, Rose Apts, near park, pincode 110016")
+    send(store, tms, c, "yes")                         # address saved; the agent asks when to come
+    assert suggest(store, c) == ["day", "slot"]
+
+
+def test_buttons_after_a_prepaid_switch(store, tms, fake):
+    c, _ = begin(store, tms, fake, reason="COD_NOT_READY")
+    send(store, tms, c, "online pay karunga")
+    send(store, tms, c, "haan")                        # switched; the agent asks when to come
+    assert suggest(store, c) == ["day", "slot"]
+
+
+def test_after_the_sunday_answer_both_day_and_slot_buttons(store, tms, fake, monkeypatch):
+    at(monkeypatch, SAT, fake)
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "tomorrow")
+    assert suggest(store, c) == ["day", "slot"]
+
+
+@pytest.mark.parametrize("reason,first", [("COD_NOT_READY", "prepaid"), ("CUSTOMER_REFUSED", "return")])
+def test_first_message_buttons_for_cash_not_ready_and_refused(store, tms, fake, reason, first):
+    c, _ = begin(store, tms, fake, reason=reason)
+    assert suggest(store, c) == [first, "day"]
+
+
+PAY_WORDS = {"en": "Pay online", "hinglish": "Online pay karunga", "hi": "ऑनलाइन भुगतान करूँगा", "ta": "ஆன்லைனில் செலுத்துகிறேன்"}
+RETURN_WORDS = {"en": "Return it", "hinglish": "Return kar do", "hi": "वापस भेज दो", "ta": "திருப்பி அனுப்புங்கள்"}
+
+
+@pytest.mark.parametrize("lang", ["en", "hinglish", "hi", "ta"])
+def test_pay_and_return_buttons_are_understood_and_shown(lang):
+    page = (__import__("pathlib").Path(__file__).resolve().parent.parent / "app/static/chat.html").read_text(encoding="utf-8")
+    assert f'"{PAY_WORDS[lang]}"' in page and f'"{RETURN_WORDS[lang]}"' in page
+    assert read(PAY_WORDS[lang], FRI).get("prepaid")
+    assert read(RETURN_WORDS[lang], FRI).get("return")
+
+
+def test_hinglish_pay_button_keeps_the_chat_in_hinglish(store, tms, fake):
+    """Seen in the browser: "Online pay karunga" switched the chat to English."""
+    c, _ = begin(store, tms, fake, reason="COD_NOT_READY", lang="hinglish")
+    send(store, tms, c, "Online pay karunga")
+    assert conv(store, c)["lang"] == "hinglish"

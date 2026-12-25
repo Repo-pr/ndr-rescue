@@ -50,12 +50,12 @@ let shown = -1, sending = false, last = null;
 // Quick replies in the customer's language. Each one is just the text a
 // customer would type, so the agent reads it exactly like a typed message.
 const WORDS = {
-  en:       {morning: "Morning", afternoon: "Afternoon", evening: "Evening", yes: "Yes", no: "No", typing: "typing…"},
-  hinglish: {morning: "Subah", afternoon: "Dopahar", evening: "Shaam", yes: "Haan", no: "Nahi", typing: "typing…"},
-  hi:       {morning: "सुबह", afternoon: "दोपहर", evening: "शाम", yes: "हाँ", no: "नहीं", typing: "लिख रहे हैं…"},
-  ta:       {morning: "காலை", afternoon: "மதியம்", evening: "மாலை", yes: "ஆம்", no: "இல்லை", typing: "தட்டச்சு செய்கிறது…"},
+  en:       {prepaid: "Pay online", return: "Return it", morning: "Morning", afternoon: "Afternoon", evening: "Evening", yes: "Yes", no: "No", typing: "typing…"},
+  hinglish: {prepaid: "Online pay karunga", return: "Return kar do", morning: "Subah", afternoon: "Dopahar", evening: "Shaam", yes: "Haan", no: "Nahi", typing: "typing…"},
+  hi:       {prepaid: "ऑनलाइन भुगतान करूँगा", return: "वापस भेज दो", morning: "सुबह", afternoon: "दोपहर", evening: "शाम", yes: "हाँ", no: "नहीं", typing: "लिख रहे हैं…"},
+  ta:       {prepaid: "ஆன்லைனில் செலுத்துகிறேன்", return: "திருப்பி அனுப்புங்கள்", morning: "காலை", afternoon: "மதியம்", evening: "மாலை", yes: "ஆம்", no: "இல்லை", typing: "தட்டச்சு செய்கிறது…"},
 };
-const GROUPS = {slot: ["morning", "afternoon", "evening"], yes: ["yes"], no: ["no"]};
+const GROUPS = {slot: ["morning", "afternoon", "evening"], yes: ["yes"], no: ["no"], prepaid: ["prepaid"], return: ["return"]};
 
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function words() { return WORDS[last && last.lang] || WORDS.en; }
