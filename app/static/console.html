@@ -196,12 +196,16 @@
   <main class="page">
     <div class="bar">
       <div class="seg" role="group" aria-label="Which data">
-        <button data-label="live" aria-pressed="true">Live NDRs</button>
-        <button data-label="tester" aria-pressed="false">Tester chats</button>
-        <button data-label="demo" aria-pressed="false">Demo chats</button>
+        <button data-label="live" aria-pressed="true"><span class="long">Live NDRs</span><span class="short">Live</span></button>
+        <button data-label="tester" aria-pressed="false"><span class="long">Tester chats</span><span class="short">Tester</span></button>
+        <button data-label="demo" aria-pressed="false"><span class="long">Demo chats</span><span class="short">Demo</span></button>
+        <button data-label="sample" aria-pressed="false"><span class="long">Sample desk</span><span class="short">Sample</span></button>
       </div>
       <span class="muted small" id="updated" aria-live="polite"></span>
     </div>
+    <div class="box check" id="sampleBanner" hidden style="margin-bottom:14px"><b>Sample desk: made-up customers.</b>
+      Each chat was played through the real agent against a made-up TMS inside this server. Nobody real is here, nothing was sent anywhere,
+      and none of it is counted as live. The chats are read-only.</div>
     <div class="tiles" id="tiles"><div class="tile"><span class="spin"></span> Loading the numbers…</div></div>
 
     <details class="panel checkpanel" id="checkPanel" hidden>
@@ -360,11 +364,14 @@ async function loadList() {
   try {
     const rows = await api("/ndrs?" + p);
     $("list").innerHTML = rows.length ? rows.map((r) => rowHtml(r)).join("") : emptyList();
+    if ($("toSample")) $("toSample").onclick = () => setLabel("sample");
     bindRows();
   } catch (err) { $("list").innerHTML = `<div class="empty"><b>Couldn't load shipments</b>${esc(err.message)} <button class="link" id="retry">Try again</button></div>`; $("retry").onclick = loadList; }
 }
 function emptyList() {
   if (checkOnly) return `<div class="empty"><b>Nothing needs checking</b>Disputed or night-time attempts show here.</div>`;
+  if (label === "live") return `<div class="empty"><b>No live failed deliveries yet</b>New ones show here within a few minutes of reaching the TMS.
+    <div style="margin-top:10px"><button class="btn" id="toSample">See the sample desk</button></div></div>`;
   if (label === "demo") return `<div class="empty"><b>No demo chats yet</b>Start one with "Try a demo chat" at the top.</div>`;
   if (label === "tester") return `<div class="empty"><b>No tester chats yet</b>Chats started through the test endpoints show here.</div>`;
   return `<div class="empty"><b>Nothing matches</b>New failed deliveries show here within a minute of reaching the TMS.</div>`;
@@ -441,17 +448,18 @@ async function openConv(id, quiet) {
   try { d = await api("/conversations/" + id); }
   catch (err) { openDetail(`<div class="empty"><b>Couldn't load this chat</b>${esc(err.message)}</div>`); return; }
   const c = d.conversation, human = c.state === "human";
-  const mayAct = role === "ops" || c.channel === "demo";     // judges act on demo chats only
+  const sample = c.channel === "sample";
+  const mayAct = !sample && (role === "ops" || c.channel === "demo");     // judges act on demo chats only; nobody on samples
   const who = {customer: "Customer", person: "Desk", agent: "Agent", system: "Note"};
   const chat = d.messages.map((m) => `<div class="msg ${esc(m.sender)}"><span class="who">${esc(who[m.sender] || m.sender)} · ${esc(when(m.created_at))}</span>${esc(m.text)}${m.note && m.sender !== "customer" ? `<div class="why">Why: ${esc(niceWhy(m.note))}</div>` : ""}</div>`).join("");
   const events = d.timeline.filter((i) => !i.kind.startsWith("message_"));
   openDetail(`
     <div class="head"><div><h2 class="awb">${esc(c.awb)}</h2>
       <div class="facts">${pill(c.state)} <span>${esc(c.brand)}</span>·<span>${rupees(c.cod_amount)} cash on delivery</span>·<span>${esc(REASON[c.reason] || c.reason)}</span>·<span>${esc(LANG[c.lang] || c.lang)}</span></div></div>
-      <div class="form">${!mayAct ? `<span class="small muted">Judges can act on demo chats only</span>`
+      <div class="form">${sample ? `<span class="pill warn">Made-up sample, read-only</span>` : !mayAct ? `<span class="small muted">Judges can act on demo chats only</span>`
         : human ? `<button class="btn primary" id="handback">Hand back to the agent</button>`
         : `<button class="btn" id="takeover" ${c.state === "opted_out" ? "disabled" : ""}>Take over</button>`}</div></div>
-    ${c.chat_token ? `<p class="small"><a href="/c/${esc(c.chat_token)}" target="_blank" rel="noreferrer">Open the customer's view ↗</a></p>` : `<p class="small muted">Tester chat: it came through the test endpoints, so it has no customer page.</p>`}
+    ${c.chat_token ? `<p class="small"><a href="/c/${esc(c.chat_token)}" target="_blank" rel="noreferrer">Open the customer's view ↗</a></p>` : sample ? `<p class="small muted">A made-up sample: there is no customer and no customer page.</p>` : `<p class="small muted">Tester chat: it came through the test endpoints, so it has no customer page.</p>`}
     <ol class="progress" aria-label="Progress">${(d.progress || []).map((p) => `<li class="${p.done ? "done" : ""}"><span aria-hidden="true">${p.done ? "✓" : ""}</span>${esc(p.step)}${p.done ? "" : '<span class="sr"> (not yet)</span>'}</li>`).join("")}</ol>
     ${(d.checks || []).length ? `<div class="box check" style="margin-bottom:12px"><b>Needs checking</b><ul class="summary">${d.checks.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><div class="small muted">This is for a person to look at. It does not stop the rescue, and the courier's clock may be wrong.</div></div>` : ""}
     <div class="box"><b>Summary for a person</b><ul class="summary">${d.summary.map((l) => `<li>${esc(niceWhy(l))}</li>`).join("")}</ul></div>
@@ -611,7 +619,8 @@ $("brandBtn").onclick = async () => {
 
 // ------------------------------------------------------------ start
 function setLabelButtons() { document.querySelectorAll("[data-label]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.label === label))); }
-document.querySelectorAll("[data-label]").forEach((b) => b.onclick = () => { label = b.dataset.label; setLabelButtons(); loadMetrics(); loadList(); });
+function setLabel(l) { label = l; setLabelButtons(); $("sampleBanner").hidden = l !== "sample"; loadMetrics(); loadList(); }
+document.querySelectorAll("[data-label]").forEach((b) => b.onclick = () => setLabel(b.dataset.label));
 ["status", "state", "reason"].forEach((id) => $(id).onchange = loadList);
 $("q").oninput = () => { clearTimeout(window._qt); window._qt = setTimeout(loadList, 250); };
 
@@ -619,7 +628,10 @@ async function start() {
   $("login").hidden = true; $("app").hidden = false;
   role = (await api("/me")).role;
   $("roleBadge").hidden = role !== "judge";
-  welcome(); loadMetrics(); loadList();
+  welcome();
+  // A judge who arrives before any live NDR exists starts on the sample desk, not an empty screen.
+  try { if (role === "judge" && (await api("/metrics")).live.contacted === 0) return setLabel("sample"); } catch (e) { /* stay on live */ }
+  loadMetrics(); loadList();
 }
 setInterval(() => { if (!$("app").hidden) loadMetrics(); }, 15000);
 fetch("/api/console/session").then((r) => r.json()).then((s) => (s.role ? start() : showLogin())).catch(showLogin);

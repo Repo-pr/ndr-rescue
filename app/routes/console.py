@@ -24,7 +24,7 @@ router = APIRouter(prefix="/api/console")
 login_needed = [Depends(auth.require_login)]
 ops_only = [Depends(auth.require_ops)]
 
-LABEL = {"poll": "live", "webhook": "live", "eval": "tester", "demo": "demo"}
+LABEL = {"poll": "live", "webhook": "live", "eval": "tester", "demo": "demo", "sample": "sample"}
 RESOLVED = ("done", "closed", "opted_out")
 
 
@@ -144,7 +144,7 @@ def metrics(request: Request):
     returned = {(r["tenant"], r["awb"]) for r in store.rows(
         "SELECT DISTINCT tenant, awb FROM outbox WHERE status='done' AND action='rto'")}
     out = {}
-    for lab in ("live", "tester", "demo"):
+    for lab in ("live", "tester", "demo", "sample"):
         mine = [c for c in convs if LABEL.get(c["source"], "tester") == lab]
         # Resolved: the chat ended, or the TMS already has its outcome (a rescue or a return).
         # Rescued is always a part of resolved: a fixed address counts even if the chat goes on.
@@ -343,6 +343,8 @@ def compare_with_tms(conv_id: str, request: Request):
     """The live TMS record beside ours, with any difference marked. Read only."""
     store = request.app.state.store
     conv = _conv(store, conv_id)
+    if conv["channel"] == "sample":
+        return {"ok": False, "error": "This sample chat is made up, so it has no TMS record to compare."}
     tms = request.app.state.make_tms(conv["tms_key"])
     return compare.compare(store, tms, conv["tenant"], conv["awb"], masked=_masked_for(request, conv_id))
 
@@ -391,7 +393,10 @@ def _conv(store, conv_id):
 
 
 def _may_act(request, conv):
-    """Judges may take over, write and correct only on demo chats, never a live customer's."""
+    """Judges may take over, write and correct only on demo chats, never a live customer's.
+    Nobody acts on a sample chat: its customers are made up."""
+    if conv.get("channel") == "sample":
+        raise HTTPException(409, "Sample chats are made up and read-only")
     if getattr(request.state, "role", "ops") != "ops" and conv.get("channel") != "demo":
         raise HTTPException(403, "The judge login can act only on demo chats")
 

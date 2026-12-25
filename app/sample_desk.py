@@ -1,0 +1,85 @@
+"""Sample desk: made-up customers, so the console is never an empty screen.
+
+Every sample chat is played through the REAL agent and outbox, but against a
+made-up TMS that lives in memory here. Nothing reaches the real TMS, no
+customer exists, and nobody is messaged. The rows are marked source "sample"
+(a tab of their own, never counted as live), have no customer link, and the
+console refuses to act on them.
+"""
+import re
+
+from app import agent, intake
+from app.tms import TMS, RateLimiter
+
+KEY = "sample-desk"            # not a TMS key; only names the sample rows
+SOURCE = "sample"
+
+# (awb, reason, language, brand, cod, first name, city, what the customer types)
+SAMPLES = [
+    ("SAMPLE001", "CUSTOMER_NOT_REACHABLE", "hi", "Wakefit", 1499, "Asha", "Lucknow", ["कल शाम को आइए", "हाँ"]),
+    ("SAMPLE002", "COD_NOT_READY", "hinglish", "Plum", 849, "Imran", "Mumbai", ["Online pay karunga", "haan"]),
+    ("SAMPLE003", "ADDRESS_ISSUE", "ta", "Mamaearth", 599, "Kavitha", "Chennai",
+     ["கதவு எண் 12, அண்ணா தெரு, கோவில் அருகில், பின்கோடு 600017", "ஆம்"]),
+    ("SAMPLE004", "CUSTOMER_REFUSED", "en", "boAt", 1999, "Rohan", "Bengaluru",
+     ["I never refused it, nobody came to my door", "tomorrow evening please", "yes"]),
+    ("SAMPLE005", "CUSTOMER_NOT_REACHABLE", "en", "Snitch", 1299, "Neha", "Jaipur",
+     ["The last parcel came damaged, I want to talk to someone first"]),
+    ("SAMPLE006", "CUSTOMER_REFUSED", "hinglish", "Bewakoof", 549, "Arjun", "Delhi", ["mujhe nahi chahiye, return kar do", "haan"]),
+    ("SAMPLE007", "FUTURE_DELIVERY_REQUESTED", "en", "The Souled Store", 999, "Meera", "Pune", ["STOP"]),
+    ("SAMPLE008", "CUSTOMER_NOT_REACHABLE", "hi", "Sugar Cosmetics", 699, "Vikram", "Patna", ["परसों दोपहर"]),
+]
+
+
+class MadeUpTMS:
+    """Just enough of the TMS for the agent: pincodes, shipments and writes."""
+
+    def __init__(self):
+        self.ships, self.keys = {}, {}
+
+    def __call__(self, method, url, headers, body, timeout):
+        if m := re.search(r"/v1/pincodes/(\d+)$", url):
+            ok = len(m.group(1)) == 6
+            return 200, {}, {"pincode": m.group(1), "valid": ok, "serviceable": ok}
+        m = re.search(r"/v1/shipments/(\w+)(?:/([\w-]+))?$", url)
+        if not m:
+            return 404, {}, {"error": {"code": "NOT_FOUND"}}
+        ship = self.ships.setdefault(m.group(1), {"awb": m.group(1), "status": "NDR", "next_attempt": None,
+                                                  "payment_mode": "COD", "payment_link": None, "opted_out": False,
+                                                  "address": {"line1": "***", "pincode": None}})
+        if method == "GET":
+            return 200, {}, dict(ship)
+        key = headers.get("Idempotency-Key")
+        if key in self.keys:
+            return 200, {}, self.keys[key]
+        action = m.group(2)
+        if action == "reattempt":
+            ship.update(status="REATTEMPT_SCHEDULED", next_attempt={"date": body["date"], "slot": body["slot"]})
+        elif action == "address":
+            ship["address"] = {"line1": "***", "landmark": "***", "city": body.get("city"), "pincode": body["pincode"]}
+        elif action == "payment-mode":
+            ship.update(payment_mode="PREPAID_PENDING", payment_link=f"https://pay.sample.invalid/{ship['awb']}")
+        elif action == "rto":
+            ship["status"] = "RTO_CONFIRMED"
+        elif action == "opt-out":
+            ship["opted_out"] = True
+        self.keys[key] = dict(ship)
+        return 200, {}, dict(ship)
+
+
+def ensure(store):
+    """Make the sample desk once. Safe to call at every start."""
+    if store.rows("SELECT 1 FROM ndrs WHERE source=? LIMIT 1", (SOURCE,)):
+        return False
+    tms = TMS("https://sample.invalid", KEY, transport=MadeUpTMS(), sleep=lambda s: None,
+              limiter=RateLimiter(limit=10_000, sleep=lambda s: None))
+    for awb, reason, lang, brand, cod, name, city, said in SAMPLES:
+        ndr = {"ndr_id": "N" + awb, "awb": awb, "brand": brand, "reason_code": reason, "attempt_no": 1,
+               "attempted_at": "2026-12-24T07:30:00Z", "payment_mode": "COD", "cod_amount": cod,
+               "customer": {"name": f"{name} (sample)", "preferred_language": lang}, "address": {"city": city}}
+        intake.record(store, tms.tenant, ndr, SOURCE)
+        conv_id, _ = agent.start(store, tms, ndr, channel=SOURCE)
+        store.change("UPDATE conversations SET chat_token=NULL, first_name=? WHERE id=?", (name, conv_id))
+        store.change("UPDATE ndrs SET conversation_id=? WHERE tenant=? AND ndr_id=?", (conv_id, tms.tenant, ndr["ndr_id"]))
+        for text in said:
+            agent.handle(store, tms, conv_id, text)
+    return True

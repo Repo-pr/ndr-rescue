@@ -17,7 +17,10 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 
 
 def create_app(store=None, make_tms=None, run_jobs=None):
-    store = store or Store(config.DB_PATH)
+    if store is None:                       # the real app: add the made-up sample desk once
+        store = Store(config.DB_PATH)
+        from app import sample_desk
+        sample_desk.ensure(store)
     make_tms = make_tms or (lambda key: TMS(config.TMS_BASE_URL, key))
     run_jobs = config.RUN_JOBS if run_jobs is None else run_jobs
 

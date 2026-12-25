@@ -515,7 +515,7 @@ def nudge(store, now=None, remind_after=60, handoff_after=120, only=None):
     `only` limits it to one conversation (used by the sample runner)."""
     now = now or dates.now_ist()
     utc_now = now.astimezone(timezone.utc)
-    rows = store.rows("SELECT * FROM conversations WHERE state IN ('open','confirm')")
+    rows = store.rows("SELECT * FROM conversations WHERE state IN ('open','confirm') AND channel != 'sample'")
     rows = [c for c in rows if only is None or c["id"] == only]
     for c in rows:
         last_agent = datetime.fromisoformat(c["last_agent_at"]) if c["last_agent_at"] else None
