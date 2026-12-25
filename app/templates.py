@@ -383,14 +383,44 @@ T = {
 }
 
 
+class Said(str):
+    """A message in the customer's language that also knows its exact English (`.en`).
+
+    Our replies are fixed templates, so the English is exact, not a translation. The desk reads it under
+    Hindi, Hinglish and Tamil replies. Adding two Said strings keeps both languages together.
+    """
+    def __new__(cls, text, en=None):
+        obj = super().__new__(cls, text)
+        obj.en = text if en is None else en
+        return obj
+
+    def __add__(self, other):
+        return Said(str(self) + str(other), self.en + getattr(other, "en", str(other)))
+
+    def __radd__(self, other):
+        return Said(str(other) + str(self), getattr(other, "en", str(other)) + self.en)
+
+
+def english(text):
+    """The English twin of a message, or None when we don't know it (an old message, a person's text)."""
+    return getattr(text, "en", None)
+
+
+def said_join(sep, parts):
+    parts = list(parts)
+    return Said(str(sep).join(parts), getattr(sep, "en", str(sep)).join(getattr(p, "en", str(p)) for p in parts))
+
+
 def say(key, lang, tone=None, **fields):
-    """The message for this key in this language (English if missing).
+    """The message for this key in this language (English if missing), with its English twin.
     tone: a brand's settings; a formal brand gets a more formal greeting."""
-    text = T[key].get(lang) or T[key]["en"]
-    if tone:
-        from app.brands import tone as apply_tone
-        text = apply_tone(text, tone, lang)
-    return text.format(**fields)
+    def render(language, values):
+        text = T[key].get(language) or T[key]["en"]
+        if tone:
+            from app.brands import tone as apply_tone
+            text = apply_tone(text, tone, language)
+        return text.format(**values)
+    return Said(render(lang, fields), render("en", {k: getattr(v, "en", v) for k, v in fields.items()}))
 
 
 def date_words(day_text, lang):
@@ -398,11 +428,12 @@ def date_words(day_text, lang):
     from datetime import date
     d = date.fromisoformat(day_text)
     lang = lang if lang in DAYS else "en"
-    return f"{DAYS[lang][d.weekday()]} {d.day} {MONTHS[lang][d.month - 1]}"
+    return Said(f"{DAYS[lang][d.weekday()]} {d.day} {MONTHS[lang][d.month - 1]}",
+                f"{DAYS['en'][d.weekday()]} {d.day} {MONTHS['en'][d.month - 1]}")
 
 
 def slot_words(slot, lang):
-    return SLOT_NAMES.get(lang, SLOT_NAMES["en"]).get(slot, slot)
+    return Said(SLOT_NAMES.get(lang, SLOT_NAMES["en"]).get(slot, slot), SLOT_NAMES["en"].get(slot, slot))
 
 
 # The rider's fixed English lines, one per wish, and how each wish is read back to the customer.
@@ -434,4 +465,47 @@ def rider_line(code):
 
 def wish_words(code, lang):
     kind, _, n = code.partition(":")
-    return WISH_WORDS[kind][lang].format(n=n)
+    return Said(WISH_WORDS[kind][lang].format(n=n), WISH_WORDS[kind]["en"].format(n=n))
+
+
+# Ready replies for a person who holds a chat in a language they may not read. Each one has its exact
+# English. A tap only fills the box; nothing is sent until the person presses Send, and the promise
+# check still runs. None of them promises a refund, a discount or free delivery.
+READY = {
+    "ready_hello": {"en": "Hello, I am from the delivery team. I am looking at your parcel now.",
+                    "hinglish": "Namaste, main delivery team se hoon. Main abhi aapka parcel dekh raha hoon.",
+                    "hi": "नमस्ते, मैं डिलीवरी टीम से हूँ। मैं अभी आपका पार्सल देख रहा हूँ।",
+                    "ta": "வணக்கம், நான் டெலிவரி குழுவிலிருந்து பேசுகிறேன். உங்கள் பார்சலை இப்போது பார்க்கிறேன்."},
+    "ready_sorry": {"en": "Sorry for the trouble. We will sort this out.",
+                    "hinglish": "Takleef ke liye maafi chahte hain. Hum ise theek karenge.",
+                    "hi": "परेशानी के लिए माफ़ी चाहते हैं। हम इसे ठीक करेंगे।",
+                    "ta": "சிரமத்திற்கு மன்னிக்கவும். இதைச் சரி செய்கிறோம்."},
+    "ready_checking": {"en": "Let me check with the courier and come back to you here.",
+                       "hinglish": "Main courier se pata karke yahin batata hoon.",
+                       "hi": "मैं कूरियर से पता करके यहीं बताता हूँ।",
+                       "ta": "கூரியரிடம் விசாரித்து இங்கேயே சொல்கிறேன்."},
+    "ready_which_day": {"en": "Which day and time suits you: morning, afternoon or evening?",
+                        "hinglish": "Aapko kaunsa din aur samay theek rahega: subah, dopahar ya shaam?",
+                        "hi": "आपको कौन सा दिन और समय ठीक रहेगा: सुबह, दोपहर या शाम?",
+                        "ta": "எந்த நாள், எந்த நேரம் உங்களுக்கு வசதி: காலை, மதியம் அல்லது மாலை?"},
+    "ready_address": {"en": "Please send your full address: house number and street, a landmark, and the pincode.",
+                      "hinglish": "Kripya poora pata bhejiye: makaan number aur gali, koi landmark, aur pincode.",
+                      "hi": "कृपया पूरा पता भेजिए: मकान नंबर और गली, कोई लैंडमार्क, और पिनकोड।",
+                      "ta": "முழு முகவரியை அனுப்புங்கள்: வீட்டு எண் மற்றும் தெரு, அடையாளம், பின்கோடு."},
+    "ready_booked": {"en": "Done. Your delivery is booked as you asked.",
+                     "hinglish": "Ho gaya. Aapki delivery aapke kehne ke hisaab se book ho gayi hai.",
+                     "hi": "हो गया। आपकी डिलीवरी आपके कहे अनुसार बुक हो गई है।",
+                     "ta": "முடிந்தது. நீங்கள் கேட்டபடி உங்கள் டெலிவரி பதிவாகிவிட்டது."},
+    "ready_link": {"en": "I will send the payment link here shortly.",
+                   "hinglish": "Main payment link thodi der mein yahin bhejta hoon.",
+                   "hi": "मैं पेमेंट लिंक थोड़ी देर में यहीं भेजता हूँ।",
+                   "ta": "பணம் செலுத்தும் இணைப்பை விரைவில் இங்கே அனுப்புகிறேன்."},
+    "ready_thanks": {"en": "Thank you. Have a good day.",
+                     "hinglish": "Dhanyavaad. Aapka din achha rahe.",
+                     "hi": "धन्यवाद। आपका दिन शुभ हो।",
+                     "ta": "நன்றி. இனிய நாள்."},
+}
+
+
+def ready_replies(lang):
+    return [{"key": k, "text": v.get(lang, v["en"]), "en": v["en"]} for k, v in READY.items()]

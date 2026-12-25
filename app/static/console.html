@@ -140,6 +140,12 @@
   .form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .form input[type=text] { flex:1; min-width:180px; }
   .note { margin-top:8px; font-size:13px; }
+  .msg .en { margin-top:4px; font-size:12px; color:var(--muted, #64748b); border-top:1px dashed rgba(100,116,139,.35); padding-top:3px; }
+  .msg .en span { font-weight:600; }
+  .ready { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:6px; margin-top:12px; }
+  .ready .small { grid-column:1 / -1; }
+  .readybtn { text-align:left; border:1px solid #cbd5e1; background:#fff; border-radius:8px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; color:inherit; }
+  .readybtn small { display:block; color:#64748b; font-size:12px; margin-top:2px; }
   .note.ok { color:var(--good); } .note.no { color:var(--bad); }
   .welcome { max-width:560px; margin:24px auto; text-align:center; }
   .welcome h2 { font-size:20px; margin:10px 0 6px; }
@@ -491,7 +497,15 @@ async function openConv(id, quiet) {
   const sample = c.channel === "sample";
   const mayAct = !sample && (role === "ops" || c.channel === "demo");     // judges act on demo chats only; nobody on samples
   const who = {customer: "Customer", person: "Desk", agent: "Agent", system: "Note"};
-  const chat = d.messages.map((m) => `<div class="msg ${esc(m.sender)}"><span class="who">${esc(who[m.sender] || m.sender)} · ${esc(when(m.created_at))}</span>${esc(m.text)}${m.note && m.sender !== "customer" ? `<div class="why">Why: ${esc(niceWhy(m.note))}</div>` : ""}</div>`).join("");
+  // English for the desk: our replies are fixed templates, so their English is exact; under a customer's
+  // message we show what the agent understood (not a translation).
+  const english = (m) => m.sender === "customer" && m.understood && c.lang !== "en"
+      ? `<div class="en"><span>What the agent understood:</span> ${esc(m.understood)}</div>`
+      : m.text_en ? `<div class="en"><span>In English:</span> ${esc(m.text_en)}</div>` : "";
+  const chat = d.messages.map((m) => `<div class="msg ${esc(m.sender)}"><span class="who">${esc(who[m.sender] || m.sender)} · ${esc(when(m.created_at))}</span>${esc(m.text)}${english(m)}${m.note && m.sender !== "customer" ? `<div class="why">Why: ${esc(niceWhy(m.note))}</div>` : ""}</div>`).join("");
+  const ready = (d.ready || []).length && human && mayAct ? `<div class="ready" role="group" aria-label="Ready replies in the customer's language">
+      <div class="small muted">Ready replies in ${esc(LANG[c.lang] || c.lang)}. A tap fills the box; nothing is sent until you press Send.</div>
+      ${d.ready.map((r, i) => `<button type="button" class="readybtn" data-i="${i}"><span lang="${c.lang === "ta" ? "ta" : "hi"}">${esc(r.text)}</span><small>${esc(r.en)}</small></button>`).join("")}</div>` : "";
   const events = d.timeline.filter((i) => !i.kind.startsWith("message_"));
   openDetail(`
     <div class="head"><div><h2 class="awb">${esc(c.awb)}</h2>
@@ -508,7 +522,7 @@ async function openConv(id, quiet) {
       <div class="small muted" style="margin-bottom:8px">${d.masked ? `Phone numbers and addresses are hidden.${role === "ops" ? ` <button class="link" id="showBtn">Show full details</button>` : " The judge view always hides them."}` : `Full details shown. This was logged with your reason.`}</div>
       <form class="form" id="showForm" hidden style="margin-bottom:12px"><input type="text" id="showWhy" placeholder="Why do you need the full details?" aria-label="Reason for showing full details" required minlength="5"><button class="btn">Show</button></form>
       <div class="chat">${chat || `<div class="muted">No messages yet.</div>`}</div>
-      ${human && mayAct ? `<form class="form" id="sayForm" style="margin-top:12px"><input type="text" id="say" placeholder="Write to the customer" aria-label="Message to the customer" required><button class="btn primary">Send</button></form>
+      ${ready}${human && mayAct ? `<form class="form" id="sayForm" style="margin-top:12px"><input type="text" id="say" placeholder="Write to the customer" aria-label="Message to the customer" required><button class="btn primary">Send</button></form>
         <div class="small muted">Please don't promise refunds, discounts or free delivery: those messages are not sent.</div><div class="note" id="saymsg" role="alert"></div>` : ""}</div>
     <div class="sec"><h3>Changes sent to the TMS</h3><div class="writes">${d.writes.map(writeLine).join("") || `<div class="muted">Nothing sent yet. Nothing is sent until the customer says yes.</div>`}</div>
       <p style="margin-top:10px"><button class="btn" id="cmpBtn">Compare with the TMS</button></p><div id="cmp" aria-live="polite"></div></div>
@@ -518,6 +532,7 @@ async function openConv(id, quiet) {
         <input type="text" id="creason" placeholder="Why (shown on the timeline)" aria-label="Why" required><button class="btn">Correct the slot</button></form>
         <div class="note" id="cmsg"></div></div></div>` : ""}`);
   if ($("takeover")) $("takeover").onclick = () => act(() => post(`/conversations/${id}/takeover`), id, "You hold this chat now. The agent is quiet.");
+  document.querySelectorAll(".readybtn").forEach((b) => b.onclick = () => { $("say").value = d.ready[+b.dataset.i].text; $("say").focus(); });
   if ($("handback")) $("handback").onclick = () => act(() => post(`/conversations/${id}/handback`), id, "The agent has the chat again.");
   if ($("sayForm")) $("sayForm").onsubmit = async (e) => {
     e.preventDefault();

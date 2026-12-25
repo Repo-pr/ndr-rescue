@@ -57,7 +57,9 @@ CREATE TABLE IF NOT EXISTS messages (
     sender          TEXT NOT NULL, -- customer | agent | person
     text            TEXT NOT NULL,
     note            TEXT,          -- for agent messages: which rule fired and why
-    created_at      TEXT NOT NULL
+    created_at      TEXT NOT NULL,
+    text_en         TEXT,          -- our reply's exact English (fixed templates), when not English already
+    understood      TEXT           -- for a customer message: what the rules understood, in English
 );
 -- STOP is forever: checked before every message, even in a new conversation.
 CREATE TABLE IF NOT EXISTS opt_outs (
@@ -138,7 +140,8 @@ class Store:
         self.lock = threading.Lock()        # one statement at a time across threads
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(SCHEMA)
-        for table, column in (("conversations", "chat_token TEXT"), ("brands", "remind_after_min INTEGER")):
+        for table, column in (("conversations", "chat_token TEXT"), ("brands", "remind_after_min INTEGER"),
+                              ("messages", "text_en TEXT"), ("messages", "understood TEXT")):
             try:                                      # an older database lacks the new column
                 self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
             except sqlite3.OperationalError:

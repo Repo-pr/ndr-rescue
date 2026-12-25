@@ -17,7 +17,7 @@ import secrets
 
 from app import ai, attempts, brands, dates, outbox, timeline
 from app.dates import check_reattempt, nearest_valid
-from app.templates import T, date_words, rider_line, say, slot_words, wish_words
+from app.templates import T, Said, date_words, english, rider_line, said_join, say, slot_words, wish_words
 from app.understand import STREET, city_for, clear_yes, date_for, has_yes_word, language, read
 
 log = logging.getLogger("ndr.agent")
@@ -59,11 +59,68 @@ def save(store, conv):
                   conv["unclear"], conv["reminders"], _now(), conv["id"]))
 
 
-def add_message(store, conv_id, sender, text, note=None):
-    store.run("INSERT INTO messages(conversation_id, sender, text, note, created_at) VALUES(?,?,?,?,?)",
-              (conv_id, sender, text, note, _now()))
+def add_message(store, conv_id, sender, text, note=None, understood=None):
+    """Save one message. Our replies keep their exact English (text_en); a customer's message keeps
+    what the rules understood from it, in English, for the desk. Neither is ever a translation."""
+    en = english(text)
+    store.run("INSERT INTO messages(conversation_id, sender, text, note, created_at, text_en, understood)"
+              " VALUES(?,?,?,?,?,?,?)",
+              (conv_id, sender, str(text), note, _now(), en if en is not None and en != str(text) else None, understood))
     column = "last_agent_at" if sender in ("agent", "person") else "last_customer_at"
     store.change(f"UPDATE conversations SET {column}=? WHERE id=?", (_now(), conv_id))
+
+
+HANDOFF_EN = {"call_me": "wants a call", "bereavement": "a death in the family", "damaged": "says it is damaged",
+              "courier_misbehaved": "complains about the courier", "tampered_or_missing": "says it was opened or is missing",
+              "extra_money": "says the courier asked for extra money", "talk_to_person": "wants a person"}
+
+
+QUESTION_EN = {"scam": "asks if this is a scam", "bot": "asks if this is a bot", "amount": "asks how much to pay",
+               "where": "asks where the parcel is", "contents": "asks what is in the parcel",
+               "open_first": "asks to open it first", "upi_courier": "asks to pay the courier by UPI",
+               "someone_else": "says someone else will receive it"}
+
+
+def understood_en(found, now=None):
+    """What the rules understood from a customer message, in plain English for the desk.
+    Never the customer's words and never an address: "gave a new address", not the address."""
+    bits = []
+    if found.get("stop"):
+        bits.append("stop messages")
+    if found.get("stop_unsure"):
+        bits.append("maybe stop messages (asked)")
+    if found.get("yes"):
+        bits.append("yes")
+    if found.get("no"):
+        bits.append("no")
+    if "day" in found:
+        day = date_for(found["day"], now) if now else None
+        bits.append(date_words(day, "en") if day else str(found["day"]))
+    if "slot" in found:
+        bits.append(found["slot"])
+    if found.get("return"):
+        bits.append("return the parcel")
+    if found.get("keep"):
+        bits.append("wants to keep the parcel")
+    if found.get("prepaid"):
+        bits.append("pay online")
+    if "address" in found or found.get("pincode_only"):
+        bits.append("gave address details")
+    for w in found.get("wishes", []):
+        bits.append("rider: " + wish_words(w, "en"))
+    if found.get("handoff"):
+        bits.append(HANDOFF_EN.get(found["handoff"], "needs a person"))
+    if found.get("dispute"):
+        bits.append("says nobody came or they never refused")
+    if found.get("question"):
+        bits.append(QUESTION_EN.get(found["question"], "asks a question"))
+    if found.get("not_home"):
+        bits.append("won't be home")
+    if found.get("thanks"):
+        bits.append("thanks")
+    if found.get("unsure"):
+        bits.append("not sure")
+    return ", ".join(bits) or "Not understood"
 
 
 def opted_out(store, tenant, awb):
@@ -117,14 +174,16 @@ def handle(store, tms, conv_id, text, now=None):
         conv = load(store, conv_id)
         if conv is None:
             return None
-        add_message(store, conv_id, "customer", text)
         if conv["state"] == "opted_out" or opted_out(store, conv["tenant"], conv["awb"]):
+            add_message(store, conv_id, "customer", text)
             return []                                        # silence forever after STOP
+        now = now or dates.now_ist()     # via the module, so tests can fix the time
+        found = read(text[:READ_LIMIT], now)
+        add_message(store, conv_id, "customer", text, understood=understood_en(found, now))
         conv["brand_cfg"] = brands.get(store, conv["brand"])
         # Follow the customer's language, if the brand allows it.
         conv["lang"] = brands.language_for(conv["brand_cfg"], language(text[:READ_LIMIT]) or conv["lang"])
-        now = now or dates.now_ist()     # via the module, so tests can fix the time
-        replies, note = _decide(store, tms, conv, read(text[:READ_LIMIT], now), now, text[:READ_LIMIT])
+        replies, note = _decide(store, tms, conv, found, now, text[:READ_LIMIT])
         save(store, conv)
         for r in replies:
             add_message(store, conv_id, "agent", r, note)
@@ -355,7 +414,7 @@ def _menu_choice(conv, number, allowed):
         return [say("ask_when", lang)], "menu 1: asked for a day and slot"
     if number == "2" and "address" in allowed:
         conv["state"], conv["plan"] = "open", {"action": "address_draft"}
-        missing = ", ".join(say(f"part_{k}", lang) for k in ("line1", "landmark", "pincode"))
+        missing = said_join(", ", (say(f"part_{k}", lang) for k in ("line1", "landmark", "pincode")))
         return [say("ask_address", lang, missing=missing)], "menu 2: asked for the address"
     if number == "3" and "rto" in allowed:
         conv["plan"], conv["state"] = {"action": "rto"}, "confirm"
@@ -397,7 +456,7 @@ def _from_label(conv, picked, lang, allowed):
     if picked == "reattempt_request":
         return [say("ask_when", lang)], why + ": asked for a day and time"
     if picked == "address_change" and "address" in allowed:
-        parts = ", ".join(say(p, lang) for p in ("part_line1", "part_landmark", "part_pincode"))
+        parts = said_join(", ", (say(p, lang) for p in ("part_line1", "part_landmark", "part_pincode")))
         conv["plan"], conv["state"] = {"action": "address_draft"}, "open"
         return [say("ask_address", lang, missing=parts)], why + ": asked for the full address"
     if picked == "prepaid_request" and "prepaid" in allowed:
@@ -474,7 +533,7 @@ def _back_question(conv):
         return [say("ask_when", lang)]
     if plan.get("action") == "address_draft" or (not plan and conv["reason"] == "ADDRESS_ISSUE"):
         missing = [k for k in ("line1", "landmark", "pincode") if not plan.get(k)]
-        return [say("ask_address", lang, missing=", ".join(say(f"part_{k}", lang) for k in missing))]
+        return [say("ask_address", lang, missing=said_join(", ", (say(f"part_{k}", lang) for k in missing)))]
     if conv["reason"] == "COD_NOT_READY" and not plan:
         return [say("back_cod", lang)]
     if conv["reason"] == "CUSTOMER_REFUSED" and not plan:
@@ -511,7 +570,7 @@ def _with_wishes(conv, found, before, replies):
         words = [wish_words(w, lang) for w in wishes]
         if conv.get("cod_amount") and any(w in ("guard", "neighbour") for w in wishes):
             words.append(say("with_cash", lang, cod=f"₹{conv['cod_amount']:,}"))
-        told = say("rider_told", lang, wishes=", ".join(words))
+        told = say("rider_told", lang, wishes=said_join(", ", words))
         # Put it before "Reply YES", so the message still ends on the question.
         replies = replies[:-1] + [_before_the_ask(replies[-1], told)]
     return replies
@@ -521,12 +580,20 @@ def _before_the_ask(text, told):
     """Put `told` just before the sentence that asks for YES, so the message still ends on the question."""
     m = re.search(r"YES|हाँ लिख|हां लिख|ஆம் என்று", text)
     if not m:
-        return f"{text} {told}"
+        return text + " " + told
     yes = m.start()
     cut = max((m.end() for m in re.finditer(r"[.?!।]\s", text[:yes])), default=0)
     if cut and re.search(r"[?]\s$", text[:cut]):            # "Shall we deliver then? Reply YES": keep them together
         cut = max((m.end() for m in re.finditer(r"[.?!।]\s", text[:cut - 2])), default=0)
-    return f"{text[:cut]}{told} {text[cut:]}".strip()
+    head, tail = Said(text[:cut]), Said(text[cut:])
+    en = getattr(text, "en", None)
+    if en is not None:                         # cut the English at the same sentence, so the twin stays exact
+        en_m = re.search(r"YES", en)
+        en_cut = max((x.end() for x in re.finditer(r"[.?!]\s", en[:en_m.start()])), default=0) if en_m else len(en)
+        if en_cut and re.search(r"[?]\s$", en[:en_cut]):
+            en_cut = max((x.end() for x in re.finditer(r"[.?!]\s", en[:en_cut - 2])), default=0)
+        head, tail = Said(text[:cut], en[:en_cut]), Said(text[cut:], en[en_cut:])
+    return head + told + " " + tail
 
 
 def _reattempt(conv, found, plan, now):
@@ -551,7 +618,7 @@ def _reattempt(conv, found, plan, now):
             days = dates.nearest_days(day, now)
             if not days:
                 return _handoff(conv, "no allowed delivery day left")
-            offer = say("or", lang).join(date_words(d, lang) for d in days)
+            offer = said_join(say("or", lang), (date_words(d, lang) for d in days))
             return [say(f"why_{problem}", lang) + " " + say("offer_days", lang, days=offer)], \
                 f"day {day} not possible ({problem}): offered {', '.join(days)}"
         conv["plan"] = {"action": "reattempt", "date": day, "slot": slot}
@@ -655,7 +722,7 @@ def _address(tms, conv, found, plan):
         return [say("bad_pincode", lang, pin=bad)], f"pincode {bad} is not 6 digits: asked again"
     missing = [k for k in ("line1", "landmark", "pincode") if not draft.get(k)]
     if missing:
-        parts = ", ".join(say(f"part_{k}", lang) for k in missing)
+        parts = said_join(", ", (say(f"part_{k}", lang) for k in missing))
         return [say("ask_address", lang, missing=parts)], f"address incomplete, missing {missing}"
     info = tms.pincode(draft["pincode"])                    # check BEFORE asking for YES
     if info is not None and not info.get("serviceable"):

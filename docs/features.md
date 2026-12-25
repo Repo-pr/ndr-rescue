@@ -94,3 +94,26 @@ tenant or an address: addresses are stored as "***" on the made-up system.
 
 **Code:** `panel` and `yes_again` in `app/try_chat.py`, the two routes in `app/routes/chat.py`, the
 panel in `app/static/chat.html`, tests in `tests/test_try_panel.py`.
+
+## English for the desk
+
+**Why:** the desk is in Gurugram, and Tamil customers mostly reply in Tamil. If a Tamil chat lands with
+someone who can't read it, "take over" isn't real.
+
+**What it does, with no AI and no outside service:**
+- Our replies are fixed templates, so each one keeps its exact English when it is made (`text_en`).
+  The console shows it in small type under every Hindi, Hinglish and Tamil reply ("In English: ...").
+  Dates and slots inside a reply come out in English too.
+- Under each customer message the console shows "What the agent understood", for example
+  "Mon 28 Dec, evening, rider: don't ring the bell" or "asks if this is a scam", or "Not understood".
+  It is labelled as what the agent understood, never as a translation. It never holds an address or a
+  phone number: an address shows as "gave address details".
+- When a person holds a non-English chat, eight ready replies in the customer's language appear, each
+  with its English meaning. A tap only fills the box; nothing is sent until the person presses Send,
+  and the check for refund, discount and free-delivery promises still runs. None of the eight promises
+  anything.
+- The English lines are masked like everything else, and the judge view always masks them.
+
+**Code:** `Said` and `say` in `app/templates.py` (every reply carries `.en`), `understood_en` and
+`add_message` in `app/agent.py`, `READY` in `app/templates.py`, the console in
+`app/static/console.html`, tests in `tests/test_desk_english.py`.

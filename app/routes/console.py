@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 import threading
 
+from app.templates import ready_replies
 from app import agent, attempts, auth, brands, compare, config, intake, lab, lab_compare, outbox, privacy, scorecard, timeline
 from app.tms import TMSUnavailable
 from app.templates import date_words, say, slot_words
@@ -220,8 +221,8 @@ def queue(request: Request):
 def conversation(conv_id: str, request: Request):
     store = request.app.state.store
     conv = _conv(store, conv_id)
-    messages = store.rows("SELECT sender, text, note, created_at FROM messages WHERE conversation_id=?"
-                          " ORDER BY id", (conv_id,))
+    messages = store.rows("SELECT sender, text, note, created_at, text_en, understood FROM messages"
+                          " WHERE conversation_id=? ORDER BY id", (conv_id,))
     writes = store.rows("SELECT action, payload, status, attempts, error, created_at, updated_at FROM outbox"
                         " WHERE tenant=? AND awb=? ORDER BY id", (conv["tenant"], conv["awb"]))
     for w in writes:
@@ -235,10 +236,11 @@ def conversation(conv_id: str, request: Request):
         for w in writes:
             w["payload"] = privacy.mask_address(w["payload"])
         for m in messages + events:
-            for field in ("text", "note", "why"):
+            for field in ("text", "note", "why", "text_en"):
                 if isinstance(m.get(field), str):
                     m[field] = privacy.mask_text(m[field], parts)
-    return {"conversation": public, "messages": messages, "writes": writes, "masked": masked,
+    ready = ready_replies(conv["lang"]) if conv["state"] == "human" and conv["lang"] != "en" else []
+    return {"conversation": public, "messages": messages, "writes": writes, "masked": masked, "ready": ready,
             "timeline": events,
             "summary": summary({**conv, "plan": public["plan"]}, messages, writes),
             "progress": progress(messages, writes),
