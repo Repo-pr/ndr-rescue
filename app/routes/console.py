@@ -24,7 +24,7 @@ router = APIRouter(prefix="/api/console")
 login_needed = [Depends(auth.require_login)]
 ops_only = [Depends(auth.require_ops)]
 
-LABEL = {"poll": "live", "webhook": "live", "eval": "tester", "demo": "demo", "sample": "sample"}
+LABEL = {"poll": "live", "webhook": "live", "eval": "tester", "demo": "demo", "sample": "sample", "try": "try"}
 RESOLVED = ("done", "closed", "opted_out")
 
 

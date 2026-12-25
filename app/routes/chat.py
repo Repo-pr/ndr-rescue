@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from app import agent, dates
+from app import agent, dates, try_chat
 from app.templates import date_words
 from app.main_paths import STATIC
 
@@ -20,6 +20,23 @@ _sent, _sent_lock = {}, threading.Lock()
 
 class Text(BaseModel):
     text: str
+
+
+class TryChat(BaseModel):
+    reason: str = "CUSTOMER_NOT_REACHABLE"
+    language: str = "en"
+
+
+@router.post("/api/try")
+def start_try_chat(body: TryChat, request: Request):
+    """Start a home-page chat with no login. Made-up TMS, made-up parcel, rate limited."""
+    if body.reason not in try_chat.REASONS or body.language not in try_chat.LANGS:
+        raise HTTPException(422, "Pick a reason and a language from the list")
+    visitor = request.client.host if request.client else "?"
+    if not try_chat.allowed(visitor):
+        raise HTTPException(429, "That's enough tries for now. Please come back in an hour.")
+    token = try_chat.create(request.app.state.store, body.reason, body.language)
+    return {"chat_path": f"/c/{token}"}
 
 
 @router.get("/c/{token}", include_in_schema=False)
@@ -42,7 +59,9 @@ def send(token: str, body: Text, request: Request):
     if not text or len(text) > 500:
         raise HTTPException(422, "Please send a message of 1 to 500 characters")
     _slow_down(token)
-    agent.handle(store, request.app.state.make_tms(conv["tms_key"]), conv["id"], text)
+    # A home-page "try it" chat talks to a made-up TMS in memory, never the real one.
+    tms = try_chat.client() if conv["channel"] == try_chat.SOURCE else request.app.state.make_tms(conv["tms_key"])
+    agent.handle(store, tms, conv["id"], text)
     return _view(store, agent.load(store, conv["id"]))
 
 

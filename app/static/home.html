@@ -46,6 +46,12 @@
   .proof .row p { margin:0; }
   .proof small { color:var(--muted); display:block; }
   .source { font-size:13px; color:var(--muted); margin-top:14px; }
+  .tryform { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; }
+  .tryform label { display:grid; gap:4px; font-size:14px; color:var(--muted); }
+  .tryform select { font:inherit; font-size:16px; padding:10px 12px; border:1px solid var(--line); border-radius:10px;
+                    background:var(--card); color:var(--ink); min-width:220px; }
+  .tryform button { border:none; cursor:pointer; font:inherit; font-weight:600; }
+  .note { color:#b91c1c; min-height:1em; margin:10px 0 0; }
   footer { padding:28px 0 40px; color:var(--muted); font-size:14px; border-top:1px solid var(--line); }
   @media (max-width:600px) {
     header.hero { padding:20px 0 28px; }
@@ -69,10 +75,32 @@
       Hinglish, Hindi or Tamil. It fixes the slot, the address or the payment, asks the customer to confirm,
       and writes the result into the TMS exactly once.</p>
     <div class="actions">
-      <a class="btn primary" href="/console">Open the console</a>
+      <a class="btn primary" href="#try">Try it as a customer</a>
+      <a class="btn" href="/console">Open the console</a>
       <a class="btn" href="https://github.com/Repo-pr/ndr-rescue">See the code</a>
     </div>
   </header>
+
+  <section aria-labelledby="try" id="try">
+    <h2>Try it as a customer</h2>
+    <p class="sub">No login. You play a customer whose parcel failed, and the real agent answers. It runs on a
+      made-up TMS inside this server, so no real parcel changes. Up to 3 chats an hour.</p>
+    <form class="tryform" id="tryForm">
+      <label>Why the delivery failed
+        <select id="tryReason">
+          <option value="CUSTOMER_NOT_REACHABLE">Courier couldn't reach me</option>
+          <option value="COD_NOT_READY">I didn't have the cash</option>
+          <option value="ADDRESS_ISSUE">Courier couldn't find my address</option>
+          <option value="CUSTOMER_REFUSED">It was refused at the door</option>
+          <option value="FUTURE_DELIVERY_REQUESTED">I asked for a later day</option>
+        </select></label>
+      <label>Language
+        <select id="tryLang"><option value="en">English</option><option value="hinglish">Hinglish</option>
+          <option value="hi">हिंदी</option><option value="ta">தமிழ்</option></select></label>
+      <button class="btn primary" id="tryGo">Start the chat</button>
+    </form>
+    <p class="note" id="tryMsg" role="alert"></p>
+  </section>
 
   <section aria-labelledby="problem">
     <h2 id="problem">The problem</h2>
@@ -117,7 +145,8 @@
   <section aria-labelledby="demo">
     <h2 id="demo">On this demo server</h2>
     <p class="sub">The parcels here come from the TMS sandbox, whose customers can't reply, so this server records them
-      but messages nobody by itself. To see the customer side, log in to the console and press "Try a demo chat".</p>
+      but messages nobody by itself. To see the customer side, use "Try it as a customer" above, or log in to the
+      console and press "Try a demo chat", which uses a fresh sandbox parcel.</p>
   </section>
 
   <footer>
@@ -125,5 +154,20 @@
     · <a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/discovery.md">Discovery note</a>
   </footer>
 </div>
+<script>
+// Start a try-it chat and open it. The server makes a made-up parcel on a made-up TMS.
+document.getElementById("tryForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById("tryMsg"), go = document.getElementById("tryGo");
+  msg.textContent = ""; go.disabled = true; go.textContent = "Starting…";
+  try {
+    const r = await fetch("/api/try", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({reason: document.getElementById("tryReason").value, language: document.getElementById("tryLang").value})});
+    const body = await r.json();
+    if (!r.ok) throw new Error(body.detail || "Couldn't start the chat");
+    location.href = body.chat_path;
+  } catch (err) { msg.textContent = err.message; go.disabled = false; go.textContent = "Start the chat"; }
+};
+</script>
 </body>
 </html>
