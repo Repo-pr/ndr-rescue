@@ -39,6 +39,7 @@ def start_try_chat(body: TryChat, request: Request):
     return {"chat_path": f"/c/{token}"}
 
 
+@router.get("/call/{token}", include_in_schema=False)
 @router.get("/c/{token}", include_in_schema=False)
 def chat_page(token: str):
     return FileResponse(STATIC / "chat.html", headers={"Referrer-Policy": "no-referrer"})
@@ -102,7 +103,7 @@ def _view(store, conv):
                       " ORDER BY id", (conv["id"],))
     # The day buttons: only days we can really deliver on, with their real date.
     days = [date_words(d, conv["lang"]) for d in dates.allowed_days()]
-    return {"brand": conv["brand"], "lang": conv["lang"], "suggest": _suggest(store, conv), "days": days,
+    return {"brand": conv["brand"], "lang": conv["lang"], "state": conv["state"], "suggest": _suggest(store, conv), "days": days,
             "messages": [{"from": "you" if m["sender"] == "customer" else "us", "text": m["text"],
                           "at": m["created_at"]} for m in msgs]}
 

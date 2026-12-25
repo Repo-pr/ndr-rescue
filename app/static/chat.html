@@ -33,13 +33,24 @@
   button:disabled { opacity:.5; }
   :focus-visible { outline:3px solid #25d366; outline-offset:2px; }
   .note { text-align:center; color:#444; font-size:12px; padding:20px; }
+  /* Browser call demo: the same chat, read aloud, answered with a keypad. */
+  body.call header { background:#1e293b; }
+  .callnote { background:#fef3c7; color:#713f12; text-align:center; font-size:13px; padding:6px 10px; }
+  #keypad { display:grid; grid-template-columns:1fr; gap:6px; padding:10px 10px calc(10px + env(safe-area-inset-bottom)); background:#f0f0f0; }
+  #keypad button { display:flex; gap:12px; align-items:center; text-align:left; border:1px solid #cbd5e1; background:#fff; border-radius:12px;
+                   padding:10px 14px; font:inherit; font-size:16px; cursor:pointer; color:#0f172a; width:100%; max-width:640px; justify-self:center; }
+  #keypad button b { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; background:#1e293b; color:#fff; flex:none; }
+  #keypad .hint { font-size:13px; color:#475569; text-align:center; }
+  #startCall { margin:auto; border:none; border-radius:28px; padding:14px 26px; background:#16a34a; color:#fff; font:inherit; font-size:17px; cursor:pointer; }
   .err { align-self:center; background:#fde8e8; color:#9b1c1c; border-radius:8px; padding:6px 10px; font-size:13px; }
 </style>
 </head>
 <body>
 <header><div class="dot" aria-hidden="true">D</div><div><b id="title">Dellivery</b><small id="status">Delivery help · replies in seconds</small></div></header>
 <div id="msgs" aria-live="polite"><div class="note">Loading…</div></div>
+<div class="callnote" id="callNote" hidden>Browser call demo, not a real phone call. Your device reads the messages aloud; nothing is recorded.</div>
 <div id="quick" role="group" aria-label="Quick replies" hidden></div>
+<div id="keypad" role="group" aria-label="Keypad" hidden></div>
 <form id="f"><input id="text" maxlength="500" placeholder="Type a message" autocomplete="off" aria-label="Message"><button id="b" aria-label="Send">➤</button></form>
 <script>
 // The token is the last part of the address: /c/<token>. It is the only key to this chat.
@@ -47,6 +58,10 @@ const token = location.pathname.split("/").pop();
 const $ = (id) => document.getElementById(id);
 const msgs = $("msgs"), text = $("text"), btn = $("b");
 let shown = -1, sending = false, last = null;
+// /call/<token> is the browser call demo of the same chat: it speaks each new message
+// and offers keypad choices. A keypad choice sends the same text a quick reply would.
+const callMode = location.pathname.startsWith("/call/");
+let spoken = -1, calling = false;
 
 // Quick replies in the customer's language. Each one is just the text a
 // customer would type, so the agent reads it exactly like a typed message.
@@ -71,8 +86,14 @@ function draw(data) {
     `<div class="m ${m.from}">${esc(m.text)}<span class="t">${new Date(m.at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</span></div>`).join("")
     + (sending ? `<div class="typing" aria-label="${esc(words().typing)}"><i></i><i></i><i></i></div>` : "");
   msgs.scrollTop = msgs.scrollHeight;
+  if (callMode && !calling) {     // browsers only speak after a tap, so the call starts with one
+    msgs.insertAdjacentHTML("beforeend", `<button id="startCall" type="button">📞 ${esc(callWords().start)}</button>`);
+    $("startCall").onclick = startCall;
+  }
+  if (callMode) speakNew();
 }
 function drawQuick() {
+  if (callMode) return drawKeypad();
   // Day buttons show the real dates we can deliver on (the server sends them);
   // slot and yes/no buttons use the words above.
   const labels = (last && last.suggest || []).flatMap((g) => g === "day" ? (last.days || []) : (GROUPS[g] || []).map((k) => words()[k]));
@@ -80,6 +101,74 @@ function drawQuick() {
   $("quick").hidden = !labels.length;
   $("quick").innerHTML = labels.map((w) => `<button type="button" class="${w === yes ? "yes" : ""}" data-say="${esc(w)}" ${sending ? "disabled" : ""}>${esc(w)}</button>`).join("");
   document.querySelectorAll("#quick button").forEach((b) => b.onclick = () => send(b.dataset.say));
+}
+
+// ---------------------------------------------------------------- browser call demo
+const VOICE_LANG = {en: "en-IN", hinglish: "en-IN", hi: "hi-IN", ta: "ta-IN"};   // Hinglish is Roman script
+const LANG_NAME = {en: "English", hinglish: "Hinglish", hi: "Hindi", ta: "Tamil"};
+const CALL = {
+  en: {again: "Hear it again", person: "Talk to a person", typing: "This step needs typing. Press 9 for a person, or open the chat.", start: "Start the call", end: "The call has ended."},
+  hinglish: {again: "Phir se suniye", person: "Kisi person se baat", typing: "Is step ke liye likhna padega. 9 dabaiye, ya chat kholiye.", start: "Call shuru karein", end: "Call khatam."},
+  hi: {again: "फिर से सुनिए", person: "किसी व्यक्ति से बात", typing: "इसके लिए लिखना होगा। 9 दबाइए, या चैट खोलिए।", start: "कॉल शुरू करें", end: "कॉल खत्म।"},
+  ta: {again: "மீண்டும் கேளுங்கள்", person: "ஒருவரிடம் பேச", typing: "இதற்கு எழுத வேண்டும். 9 அழுத்துங்கள், அல்லது சாட்டைத் திறங்கள்.", start: "அழைப்பைத் தொடங்கு", end: "அழைப்பு முடிந்தது."},
+};
+function callWords() { return CALL[last && last.lang] || CALL.en; }
+function voiceFor(lang) {
+  const want = VOICE_LANG[lang] || "en-IN", base = want.slice(0, 2);
+  const voices = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+  return voices.find((v) => v.lang === want) || voices.find((v) => v.lang.startsWith(base)) || null;
+}
+function speak(textToSay) {
+  const lang = last.lang, voice = voiceFor(lang);
+  if (!voice) {     // no voice for this language on this device: the text on screen is the message
+    // Said once, in the call note, so it stays on screen while the call goes on.
+    $("callNote").textContent = `Browser call demo, not a real phone call. This device has no ${LANG_NAME[lang] || ""} voice, so the messages are shown as text.`;
+    return;
+  }
+  const u = new SpeechSynthesisUtterance(textToSay);
+  u.voice = voice; u.lang = voice.lang; u.rate = 0.95;
+  speechSynthesis.speak(u);
+}
+function speakNew() {
+  if (!calling || !last) return;
+  const ours = last.messages.map((m, i) => [m, i]).filter(([m, i]) => m.from === "us" && i > spoken);
+  ours.forEach(([m]) => speak(m.text));
+  spoken = last.messages.length - 1;
+}
+function drawKeypad() {
+  const pad = $("keypad");
+  pad.hidden = !calling;
+  if (!calling) return;
+  const labels = (last && last.suggest || []).flatMap((g) => g === "day" ? (last.days || []) : (GROUPS[g] || []).map((k) => words()[k]));
+  const keys = labels.slice(0, 8).map((w, i) => [String(i + 1), w, w]);
+  keys.push(["0", callWords().again, null], ["9", callWords().person, "person"]);
+  pad.innerHTML = (labels.length || ["done", "closed", "opted_out"].includes(last.state) ? "" : `<div class="hint">${esc(callWords().typing)} <a href="/c/${encodeURIComponent(token)}">Chat</a></div>`)
+    + keys.map(([k, label, say]) => `<button type="button" data-key="${k}" data-say="${say === null ? "" : esc(say)}" ${sending ? "disabled" : ""}><b>${k}</b>${esc(label)}</button>`).join("");
+  pad.querySelectorAll("button").forEach((b) => b.onclick = () => press(b.dataset.key));
+}
+function press(key) {
+  const b = document.querySelector(`#keypad button[data-key="${key}"]`);
+  if (!b || sending) return;
+  if (key === "0") {             // hear the last message again
+    speechSynthesis.cancel();
+    const lastOurs = [...last.messages].reverse().find((m) => m.from === "us");
+    if (lastOurs) speak(lastOurs.text);
+    return;
+  }
+  speechSynthesis.cancel();
+  send(b.dataset.say);
+}
+function startCall() {
+  calling = true; spoken = -1;
+  msgs.querySelector("#startCall")?.remove();
+  speakNew(); drawKeypad();
+}
+if (callMode) {
+  document.body.classList.add("call");
+  $("callNote").hidden = false; $("f").hidden = true;
+  document.title = "Browser call demo, not a real phone call";
+  document.addEventListener("keydown", (e) => { if (calling && /^[0-9]$/.test(e.key)) press(e.key); });
+  if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};   // some browsers load voices late
 }
 
 async function load() {

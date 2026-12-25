@@ -79,5 +79,6 @@ To run it yourself: `pip install -r requirements.txt`, then `python -m pytest -q
 | Payment link | **From the sandbox.** It points at an example domain; no money moves. |
 | Failure lab, our side | **Real sandbox.** Our outbox books fresh demo parcels while replies are lost and calls fail on purpose. |
 | Failure lab, simple retry | **Simulated.** A pretend TMS inside the server, because a simple retry double-books and we won't do that to the sandbox. |
+| Browser call demo | **Simulated, labelled so everywhere.** For customers who don't reply to chat: the browser reads the agent's messages aloud with the device's own voices and the customer answers with a keypad. Each key sends the same text a quick reply would, through the same agent and the same YES step. No phone line, no microphone, nothing recorded; where the device has no voice for the language, the text is shown. |
 | Sample desk | **Simulated.** Eight made-up chats played through the real agent against a made-up TMS in memory, labelled and never counted as live. |
 | Test suite | **Simulated TMS.** A fake TMS with the same rules, so the tests run anywhere with no keys (GitHub Actions runs them on every push). |

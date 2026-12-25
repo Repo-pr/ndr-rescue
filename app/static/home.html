@@ -98,7 +98,10 @@
         <select id="tryLang"><option value="en">English</option><option value="hinglish">Hinglish</option>
           <option value="hi">हिंदी</option><option value="ta">தமிழ்</option></select></label>
       <button class="btn primary" id="tryGo">Start the chat</button>
+      <button class="btn" id="tryCall" type="button">Start as a browser call</button>
     </form>
+    <p class="sub" style="margin-top:10px">The browser call is a demo, not a real phone call: your device reads the agent's
+      messages aloud and you answer with a keypad, for customers who don't reply to chat. No microphone, nothing recorded.</p>
     <p class="note" id="tryMsg" role="alert"></p>
   </section>
 
@@ -156,6 +159,8 @@
 </div>
 <script>
 // Start a try-it chat and open it. The server makes a made-up parcel on a made-up TMS.
+let asCall = false;
+document.getElementById("tryCall").onclick = () => { asCall = true; document.getElementById("tryForm").requestSubmit(); };
 document.getElementById("tryForm").onsubmit = async (e) => {
   e.preventDefault();
   const msg = document.getElementById("tryMsg"), go = document.getElementById("tryGo");
@@ -165,8 +170,8 @@ document.getElementById("tryForm").onsubmit = async (e) => {
       body: JSON.stringify({reason: document.getElementById("tryReason").value, language: document.getElementById("tryLang").value})});
     const body = await r.json();
     if (!r.ok) throw new Error(body.detail || "Couldn't start the chat");
-    location.href = body.chat_path;
-  } catch (err) { msg.textContent = err.message; go.disabled = false; go.textContent = "Start the chat"; }
+    location.href = asCall ? body.chat_path.replace("/c/", "/call/") : body.chat_path;
+  } catch (err) { msg.textContent = err.message; go.disabled = false; go.textContent = "Start the chat"; asCall = false; }
 };
 </script>
 </body>

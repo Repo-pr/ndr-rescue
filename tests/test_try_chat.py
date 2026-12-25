@@ -84,3 +84,15 @@ def test_old_try_chats_are_deleted():
     assert try_chat.clean_old(store, now=later) == 1
     for table in ("conversations", "ndrs", "messages"):
         assert store.rows(f"SELECT COUNT(*) n FROM {table}")[0]["n"] == 0
+
+
+def test_the_browser_call_demo_is_the_same_chat_with_a_label(site):
+    server, store = site
+    status, body = call(server, "POST", "/api/try", {"reason": "CUSTOMER_NOT_REACHABLE", "language": "hi"})
+    token = body["chat_path"].split("/")[-1]
+    with urllib.request.urlopen(f"http://127.0.0.1:{server.port}/call/{token}", timeout=10) as r:
+        page = r.read().decode()
+    assert "Browser call demo, not a real phone call" in page
+    assert "getUserMedia" not in page                                   # no microphone
+    status, view = call(server, "POST", f"/api/chat/{token}/messages", {"text": "person"})   # keypad 9
+    assert store.rows("SELECT state FROM conversations")[0]["state"] == "human"
