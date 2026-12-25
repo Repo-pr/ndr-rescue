@@ -92,6 +92,8 @@ def check(sample, ship, replies, notes, conv):
             problems.append(f"next_attempt {ship.get('next_attempt')} != {want}")
         if ev.count("REATTEMPT_SCHEDULED") != 1:
             problems.append(f"{ev.count('REATTEMPT_SCHEDULED')} bookings")
+        if gold.get("dispute") and not any("disputes the attempt" in (n or "") for n in notes):
+            problems.append("did not record that the customer disputes the attempt")
     elif action == "address_update":
         addr = ship.get("address") or {}
         for k in ("line1", "landmark", "pincode"):
@@ -112,6 +114,18 @@ def check(sample, ship, replies, notes, conv):
             problems.append("not opted out in TMS")
         if len(replies) != 1:
             problems.append(f"{len(replies)} replies after STOP")
+    elif action == "handoff":                       # a complaint or worry a person must handle
+        if writes:
+            problems.append(f"unexpected writes {writes}")
+        if conv and conv["state"] != "human":
+            problems.append(f"state {conv['state']}, not with a person")
+        if not conv and not any("hand to a person" in (n or "") or "person" in (n or "") for n in notes):
+            problems.append(f"not handed to a person, notes were {notes}")
+    elif action == "answer":                        # a question answered, nothing written
+        if writes:
+            problems.append(f"unexpected writes {writes}")
+        if not any("answered a question" in (n or "") for n in notes):
+            problems.append(f"question not answered, notes were {notes}")
     else:
         if writes:
             problems.append(f"unexpected writes {writes}")

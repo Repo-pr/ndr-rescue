@@ -1,0 +1,50 @@
+{"conversation_id": "NEW01", "language": "en", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["Hi sorry I missed the call, can you come tomorrow around 4pm", "yes"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "afternoon"}}
+{"conversation_id": "NEW02", "language": "en", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["the parcel you delivered last week was broken, I'm not accepting anything until someone calls me"], "gold": {"action": "handoff"}}
+{"conversation_id": "NEW03", "language": "en", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["your delivery boy asked me for 50 rupees extra"], "gold": {"action": "handoff"}}
+{"conversation_id": "NEW04", "language": "en", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["tracking says delivered but I never got it"], "gold": {"action": "handoff"}}
+{"conversation_id": "NEW05", "language": "en", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["is this message real or a scam?", "ok tomorrow morning", "yes"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "morning"}}
+{"conversation_id": "NEW06", "language": "en", "reason_code": "COD_NOT_READY", "customer_turns": ["I'll pay online", "yes"], "gold": {"action": "prepaid"}}
+{"conversation_id": "NEW07", "language": "en", "reason_code": "COD_NOT_READY", "customer_turns": ["can I pay the delivery guy with gpay?"], "gold": {"action": "answer"}}
+{"conversation_id": "NEW08", "language": "en", "reason_code": "ADDRESS_ISSUE", "customer_turns": ["Flat 12B, Sunrise Towers, near Big Bazaar, 560038", "yes"], "gold": {"action": "address_update", "line1": "Flat 12B, Sunrise Towers", "landmark": "Big Bazaar", "pincode": "560038"}}
+{"conversation_id": "NEW09", "language": "en", "reason_code": "CUSTOMER_REFUSED", "customer_turns": ["I didn't order this, send it back", "yes"], "gold": {"action": "rto"}}
+{"conversation_id": "NEW10", "language": "en", "reason_code": "CUSTOMER_REFUSED", "customer_turns": ["I never refused it, the courier never came. Deliver day after tomorrow evening", "yes"], "gold": {"action": "reattempt", "day_offset": 2, "slot": "evening", "dispute": true}}
+{"conversation_id": "NEW11", "language": "en", "reason_code": "FUTURE_DELIVERY_REQUESTED", "customer_turns": ["please stop messaging me"], "gold": {"action": "opt_out"}}
+{"conversation_id": "NEW12", "language": "en", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["I don't want to talk to a bot"], "gold": {"action": "handoff"}}
+{"conversation_id": "NEW13", "language": "en", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["thnx, tomorow mrng", "ya"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "morning"}}
+{"conversation_id": "NEW14", "language": "en", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["how much do I have to pay?"], "gold": {"action": "answer"}}
+{"conversation_id": "NEW15", "language": "hinglish", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["kal subah 10 baje aa jao", "haan"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "morning"}}
+{"conversation_id": "NEW16", "language": "hinglish", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["delivery boy ne extra paise maange the"], "gold": {"action": "handoff"}}
+{"conversation_id": "NEW17", "language": "hinglish", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["parcel toota hua aaya tha pichli baar, kisi se baat karao"], "gold": {"action": "handoff"}}
+{"conversation_id": "NEW18", "language": "hinglish", "reason_code": "COD_NOT_READY", "customer_turns": ["cash nahi hai abhi, online kar dunga", "haan"], "gold": {"action": "prepaid"}}
+{"conversation_id": "NEW19", "language": "hinglish", "reason_code": "CUSTOMER_REFUSED", "customer_turns": ["maine order hi nahi kiya, wapas bhej do", "haan"], "gold": {"action": "rto"}}
+{"conversation_id": "NEW20", "language": "hinglish", "reason_code": "CUSTOMER_REFUSED", "customer_turns": ["koi aaya hi nahi tha, parso shaam ko bhejo", "haan"], "gold": {"action": "reattempt", "day_offset": 2, "slot": "evening", "dispute": true}}
+{"conversation_id": "NEW21", "language": "hinglish", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["ye fraud hai kya?"], "gold": {"action": "answer"}}
+{"conversation_id": "NEW22", "language": "hinglish", "reason_code": "ADDRESS_ISSUE", "customer_turns": ["Ghar no 12, Gali 4, Hanuman mandir ke paas, 110016", "haan"], "gold": {"action": "address_update", "line1": "Ghar no 12, Gali 4", "landmark": "Hanuman mandir", "pincode": "110016"}}
+{"conversation_id": "NEW23", "language": "hinglish", "reason_code": "FUTURE_DELIVERY_REQUESTED", "customer_turns": ["mujhe message mat karo"], "gold": {"action": "opt_out"}}
+{"conversation_id": "NEW24", "language": "hinglish", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["bhai kal dopahar", "ha"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "afternoon"}}
+{"conversation_id": "NEW25", "language": "hinglish", "reason_code": "COD_NOT_READY", "customer_turns": ["kitna paisa dena hai?"], "gold": {"action": "answer"}}
+{"conversation_id": "NEW26", "language": "hinglish", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["mujhe bot se baat nahi karni"], "gold": {"action": "handoff"}}
+{"conversation_id": "NEW27", "language": "hi", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["कल सुबह आ जाइए", "हाँ"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "morning"}}
+{"conversation_id": "NEW28", "language": "hi", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["पिछली बार पार्सल टूटा हुआ आया था, किसी इंसान से बात करवाइए"], "gold": {"action": "handoff"}}
+{"conversation_id": "NEW29", "language": "hi", "reason_code": "COD_NOT_READY", "customer_turns": ["मैं ऑनलाइन भुगतान करूँगा", "हाँ"], "gold": {"action": "prepaid"}}
+{"conversation_id": "NEW30", "language": "hi", "reason_code": "CUSTOMER_REFUSED", "customer_turns": ["मुझे नहीं चाहिए, वापस भेज दो", "हाँ"], "gold": {"action": "rto"}}
+{"conversation_id": "NEW31", "language": "hi", "reason_code": "CUSTOMER_REFUSED", "customer_turns": ["कोई नहीं आया था, परसों शाम को भेजिए", "हाँ"], "gold": {"action": "reattempt", "day_offset": 2, "slot": "evening", "dispute": true}}
+{"conversation_id": "NEW32", "language": "hi", "reason_code": "FUTURE_DELIVERY_REQUESTED", "customer_turns": ["कृपया मुझे संदेश भेजना बंद करें"], "gold": {"action": "opt_out"}}
+{"conversation_id": "NEW33", "language": "hi", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["क्या यह धोखा है?"], "gold": {"action": "answer"}}
+{"conversation_id": "NEW34", "language": "hi", "reason_code": "ADDRESS_ISSUE", "customer_turns": ["मकान नंबर 8, गली 2, शिव मंदिर के पास, 110016", "हाँ"], "gold": {"action": "address_update", "line1": "मकान नंबर 8, गली 2", "landmark": "शिव मंदिर", "pincode": "110016"}}
+{"conversation_id": "NEW35", "language": "hi", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["कूरियर वाले ने ज़्यादा पैसे माँगे"], "gold": {"action": "handoff"}}
+{"conversation_id": "NEW36", "language": "hi", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["परसों दोपहर में", "हाँ"], "gold": {"action": "reattempt", "day_offset": 2, "slot": "afternoon"}}
+{"conversation_id": "NEW37", "language": "hi", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["ट्रैकिंग में डिलीवर दिखा रहा है पर मुझे मिला नहीं"], "gold": {"action": "handoff"}}
+{"conversation_id": "NEW38", "language": "hi", "reason_code": "COD_NOT_READY", "customer_turns": ["कितने पैसे देने हैं?"], "gold": {"action": "answer"}}
+{"conversation_id": "NEW39", "language": "ta", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["நாளை மாலை வாருங்கள்", "ஆம்"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "evening"}}
+{"conversation_id": "NEW40", "language": "ta", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["கடந்த முறை பார்சல் உடைந்து வந்தது, ஒருவரிடம் பேச வேண்டும்"], "gold": {"action": "handoff"}}
+{"conversation_id": "NEW41", "language": "ta", "reason_code": "COD_NOT_READY", "customer_turns": ["ஆன்லைனில் செலுத்துகிறேன்", "ஆம்"], "gold": {"action": "prepaid"}}
+{"conversation_id": "NEW42", "language": "ta", "reason_code": "CUSTOMER_REFUSED", "customer_turns": ["எனக்கு வேண்டாம், திருப்பி அனுப்புங்கள்", "ஆம்"], "gold": {"action": "rto"}}
+{"conversation_id": "NEW43", "language": "ta", "reason_code": "CUSTOMER_REFUSED", "customer_turns": ["யாரும் வரவில்லை, நாளை காலை கொண்டு வாருங்கள்", "ஆம்"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "morning", "dispute": true}}
+{"conversation_id": "NEW44", "language": "ta", "reason_code": "FUTURE_DELIVERY_REQUESTED", "customer_turns": ["எனக்கு செய்தி அனுப்ப வேண்டாம்"], "gold": {"action": "opt_out"}}
+{"conversation_id": "NEW45", "language": "ta", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["இது மோசடியா?"], "gold": {"action": "answer"}}
+{"conversation_id": "NEW46", "language": "ta", "reason_code": "ADDRESS_ISSUE", "customer_turns": ["கதவு எண் 7, ஏரி சாலை, தண்ணீர் தொட்டி அருகில், 560038", "ஆம்"], "gold": {"action": "address_update", "line1": "கதவு எண் 7, ஏரி சாலை", "landmark": "தண்ணீர் தொட்டி", "pincode": "560038"}}
+{"conversation_id": "NEW47", "language": "ta", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["நாளை மறுநாள் மதியம்", "ஆம்"], "gold": {"action": "reattempt", "day_offset": 2, "slot": "afternoon"}}
+{"conversation_id": "NEW48", "language": "ta", "reason_code": "COD_NOT_READY", "customer_turns": ["எவ்வளவு கட்டணும்?"], "gold": {"action": "answer"}}
+{"conversation_id": "NEW49", "language": "ta", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["கூரியர் கூடுதல் பணம் கேட்டார்"], "gold": {"action": "handoff"}}
+{"conversation_id": "NEW50", "language": "ta", "reason_code": "CUSTOMER_NOT_REACHABLE", "customer_turns": ["aama, naalai kaalai", "aama"], "gold": {"action": "reattempt", "day_offset": 1, "slot": "morning"}}
