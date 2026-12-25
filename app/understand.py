@@ -138,7 +138,7 @@ NO = [r"^(no|nope|nah|not)\b", r"\bwrong\b", r"\b(nahi|nahin|nai|na)\b", r"\bgal
 
 # ---------------------------------------------------------------- opt-out, abuse, money
 MESSAGING = r"(message|messages|messaging|msg|msgs|sms|text|texts|texting|sending|calls?|calling|whatsapp|bhejna|bhejo)"
-STOP = [r"^(stop|unsubscribe|stop all|end|quit)[.! ]*$",
+STOP = [r"^((please|pls|plz|kindly)\s+)?(stop|unsubscribe|stop all|end|quit)([\s.!,]+(stop|please|pls|plz|now|it|all|it now))*[.! ]*$",
         rf"\bstop\b.*\b{MESSAGING}\b(?!.*\b(today|tomorrow|kal|aaj)\b)", rf"\b{MESSAGING}\b.*\b(band|mat bhejo|mat karo)\b",
         r"\bbhejna band\b", r"मैसेज (मत|बंद)|संदेश (मत|बंद)",
         r"நிறுத்து",
@@ -183,10 +183,11 @@ NOT_ABOUT_MESSAGES = r"\bstop sending (the |that |this |a )?(wrong |same )?(boy|
 # nothing else. "stop at the gate and call me", "call mat karo, message karo", "don't send to
 # the old number", "non stop calling, just come tomorrow evening": these want the delivery.
 STILL_WANTS = [r"\bstop at\b", r"\bnon[- ]?stop\b", r"\b(old|previous|other) (address|number|no\.?)\b",
-               r"\b(purane|purana|dusre) (number|address|pate|pata)\b", r"\bis (number )?pe\b", r"\bnew number\b",
-               r"पुराने (नंबर|पते)|दूसरे नंबर|इस नंबर पर", r"பழைய (நம்பர்|முகவரி)|இந்த நம்பருக்கு"]
+               r"\b(purane|purana|dusre) (number|address|pate|pata)\b", r"\bnew number\b",
+               r"पुराने (नंबर|पते)|दूसरे नंबर", r"பழைய (நம்பர்|முகவரி)"]
 CONTACT_ME = [r"\b(call|message|msg|text|whatsapp|sms)\s+(me|us|karo|kar do|kariye|kijiye|karna|pannunga|pannu)\b",
-              r"\bjust (text|message|call)\b",
+              r"\bjust (text|message|call)\b", r"\b(is|iss|isi|yahan|idhar) (number )?pe (karo|kar do|bhejo|bhejna)\b",
+              r"इस नंबर पर (करो|भेजो|करें)", r"இந்த நம்பருக்கு (அனுப்புங்க|பண்ணுங்க)",
               r"(मैसेज|कॉल|फोन)\s*(करो|कर दो|करें|कीजिए)", r"(மெசேஜ்|கால்|போன்)\s*(பண்ணுங்க|பண்ணுங்கள்|செய்யுங்கள்)"]
 NEGATED_BEFORE = r"(don'?t|dont|do not|never|stop|pls don'?t|please don'?t|no more)\s+$"
 
@@ -224,7 +225,7 @@ RETURN_ACT = [r"\breturn (it|the parcel|this)\b", r"\bsend it back\b", r"\bcance
               r"\btake (it|this|that|the parcel|the order|the package)? ?back\b", r"திருப்பி (எடுத்து|எடுத்துட்டு)",
               r"\bthirumbi (eduthu|eduthuttu)", RETURN_KAR,
               r"wapas (le ja|bhej)", r"वापस (ले|भेज)|रद्द|कैंसल|कैन्सल", r"திருப்பி அனுப்பு|ரத்து"]
-KEEP = [r"(do not|don'?t|dont|never) (cancel|return)",
+KEEP = [r"(do not|don'?t|dont|never) (cancel|return)", r"\b(don'?t|do not)\s+want\s+to\s+(pay|use|do)\b",
         # "I didn't cancel anything", "why would I return it", "किसने कहा नहीं चाहिए? मुझे चाहिए"
         r"\b(didn'?t|did not|never|haven'?t|have not)\s+(cancel|return|refuse)\w*",
         r"\b(never|didn'?t|did not)\s+(say|said)\s+(that\s+)?(i\s+)?(don'?t|do not)\s+want",
@@ -273,7 +274,9 @@ HANDOFF = {
     "no_bot": [r"\b(don'?t|do not|dont)\b.*\b(want|like)\b.*\b(bot|robot|machine)\b|\bno (bot|robot)s?\b|\b(talk|speak) to (a )?(real )?(human|person)\b",
                r"\b(bot|robot)\b.*\b(baat nahi|nahi chahiye)\b", r"(बॉट|रोबोट).*(बात नहीं|नहीं चाहिए)", r"(பாட்|ரோபோ).*வேண்டாம்"],
     # A death in the family, a parcel opened or missing, a courier who misbehaved: only a person.
-    "bereavement": [r"\b(passed away|died|demise|funeral|no more with us)\b", r"\b(nahi rahe|guzar gaye|gujar gaye|expire ho gaye)\b",
+    "bereavement": [r"\b(passed away|demise|funeral|no more with us)\b",
+                    r"\b(father|mother|dad|mom|papa|mummy|husband|wife|son|daughter|brother|sister|grand\w*|uncle|aunt|"
+                    r"nana|nani|dada|dadi|relative|friend|someone|he|she)\b[^.!?]{0,30}\b(died|has died|expired)\b", r"\b(nahi rahe|guzar gaye|gujar gaye|expire ho gaye)\b",
                     r"देहांत|निधन|गुज़र गए|गुजर गए|नहीं रहे|स्वर्गवास", r"இறந்து|இறந்துவிட்ட|காலமான|மறைந்த"],
     "tampered_or_missing": [r"\b(box|package|parcel|seal|packet)\b.*\b(open|opened|tampered|torn open)\b",
                             r"\b(item|phone|product|thing|things|something)\b.*\bmissing\b|\bmissing\b.*\b(item|phone|product)\b",

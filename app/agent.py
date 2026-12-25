@@ -158,7 +158,10 @@ def _decide(store, tms, conv, found, now, text=""):
         if found.get("thanks") and not found.get("question"):
             return [say("youre_welcome", lang)], "thanked after the booking"
         if found.get("return") and not found.get("question"):
-            return [say("already_done", lang)], "asked again for what is already saved"
+            if _last_sent(store, conv, "done_rto"):
+                return [say("already_done", lang)], "asked again for the return that is already saved"
+            conv["state"] = "human"                          # "cancel it" after a booking: only a person can
+            return [say("after_booking_change", lang)], "after the booking: wants to cancel, a person must do it"
 
     if found.get("question"):
         # Answer first ("is this a scam?", "how much?"), then go back to the open question.
@@ -245,6 +248,13 @@ def _decide(store, tms, conv, found, now, text=""):
         # A plan is waiting for YES: read it back again, so a later "ok" answers the plan they can see.
         return [say("redirect_short", lang), again], f"not understood ({conv['unclear']}): read the plan back again"
     return [say("redirect", lang)], f"not understood ({conv['unclear']}): steered back to the delivery"
+
+
+def _last_sent(store, conv, key):
+    """True when we already sent this template in the chat (in its language)."""
+    start = T[key][conv["lang"]].split("{")[0][:20]
+    return bool(store.rows("SELECT 1 FROM messages WHERE conversation_id=? AND sender='agent' AND text LIKE ? LIMIT 1",
+                           (conv["id"], start.replace("%", "") + "%")))
 
 
 def _last_read_back(store, conv):
@@ -424,6 +434,8 @@ def _is_address(conv, found, plan):
     address_chat = conv["reason"] == "ADDRESS_ISSUE" and plan.get("action") in (None, "address", "address_draft")
     if (found.get("pincode_only") or found.get("address_line")) and (collecting or address_chat):
         return True                                    # one piece of an address sent in parts
+    if found.get("pincode_only") and ("day" in found or "slot" in found):
+        return True                                    # "560038 and come tomorrow": never drop the new pincode
     if not addr:
         return False
     if addr["pincode"] or addr["bad_pincode"]:
