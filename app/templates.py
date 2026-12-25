@@ -201,6 +201,10 @@ T = {
         "en": "I cannot offer a discount or refund.", "hinglish": "Main discount ya refund nahi de sakta.",
         "hi": "मैं छूट या रिफंड नहीं दे सकता।", "ta": "தள்ளுபடி அல்லது பணத்தைத் திருப்பித் தர என்னால் முடியாது.",
     },
+    "redirect_short": {
+        "en": "I can only help with this delivery.", "hinglish": "Main sirf is delivery mein madad kar sakta hoon.",
+        "hi": "मैं सिर्फ़ इस डिलीवरी में मदद कर सकता हूँ।", "ta": "இந்த டெலிவரிக்கு மட்டுமே என்னால் உதவ முடியும்.",
+    },
     "redirect": {
         "en": "I can only help with this delivery. When should we deliver, or would you like us to return the parcel?",
         "hinglish": "Main sirf is delivery mein madad kar sakta hoon. Kab deliver karein, ya parcel wapas bhej dein?",
@@ -212,6 +216,18 @@ T = {
         "hinglish": "Pareshani ke liye maaf kijiye. Main yahin rukta hoon. Hamari team ke kisi vyakti se baat karni ho toh HELP likhiye.",
         "hi": "परेशानी के लिए माफ़ कीजिए। मैं यहीं रुकता हूँ। हमारी टीम के किसी व्यक्ति से बात करनी हो तो HELP लिखिए।",
         "ta": "சிரமத்திற்கு மன்னிக்கவும். இங்கே நிறுத்துகிறேன். எங்கள் குழுவில் ஒருவரிடம் பேச விரும்பினால் HELP என்று பதில் அனுப்புங்கள்.",
+    },
+    "condolence": {
+        "en": "I am very sorry for your loss. You don't need to do anything now. Someone from our team will take care of this parcel and contact you only if needed.",
+        "hinglish": "Aapke nuksaan ke liye hamein bahut dukh hai. Abhi aapko kuch karne ki zaroorat nahi. Hamari team is parcel ka dhyan rakhegi aur zaroorat hone par hi aapse baat karegi.",
+        "hi": "आपके दुख में हम आपके साथ हैं। अभी आपको कुछ करने की ज़रूरत नहीं है। हमारी टीम इस पार्सल का ध्यान रखेगी और ज़रूरत होने पर ही आपसे संपर्क करेगी।",
+        "ta": "உங்கள் இழப்புக்கு மிகவும் வருந்துகிறோம். இப்போது நீங்கள் எதுவும் செய்ய வேண்டாம். எங்கள் குழு இந்த பார்சலை கவனித்துக்கொள்ளும், தேவைப்பட்டால் மட்டும் உங்களை தொடர்பு கொள்ளும்.",
+    },
+    "already_done": {
+        "en": "This is already arranged, so there is nothing more you need to do. If something is wrong, write 'person' and someone from our team will help.",
+        "hinglish": "Yeh pehle se ho gaya hai, aapko aur kuch karne ki zaroorat nahi. Agar kuch galat hai to 'person' likhiye, hamari team madad karegi.",
+        "hi": "यह पहले से हो गया है, आपको और कुछ करने की ज़रूरत नहीं। अगर कुछ गलत है तो 'person' लिखिए, हमारी टीम मदद करेगी।",
+        "ta": "இது ஏற்கனவே செய்யப்பட்டுவிட்டது, நீங்கள் வேறு எதுவும் செய்ய வேண்டாம். ஏதாவது தவறு என்றால் 'person' என்று எழுதுங்கள், எங்கள் குழு உதவும்.",
     },
     "opted_out": {
         "en": "Okay. You will not get any more messages from us about this order.",

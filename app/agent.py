@@ -17,8 +17,8 @@ import secrets
 
 from app import ai, attempts, brands, dates, outbox, timeline
 from app.dates import check_reattempt, nearest_valid
-from app.templates import date_words, say, slot_words
-from app.understand import clear_yes, date_for, language, read
+from app.templates import T, date_words, say, slot_words
+from app.understand import clear_yes, date_for, has_yes_word, language, read
 
 log = logging.getLogger("ndr.agent")
 
@@ -157,6 +157,8 @@ def _decide(store, tms, conv, found, now, text=""):
             return [say("after_booking_change", lang)], "after the booking: wants a change, a person must do it"
         if found.get("thanks") and not found.get("question"):
             return [say("youre_welcome", lang)], "thanked after the booking"
+        if found.get("return") and not found.get("question"):
+            return [say("already_done", lang)], "asked again for what is already saved"
 
     if found.get("question"):
         # Answer first ("is this a scam?", "how much?"), then go back to the open question.
@@ -184,10 +186,12 @@ def _decide(store, tms, conv, found, now, text=""):
         return [say("back_yes", lang)], "not a clear yes: asked again, nothing written"
     if conv["state"] == "confirm" and plan.get("action") == "rto" and found.get("return") \
             and not found.get("no") and not changes and not found.get("money") \
-            and clear_yes(text, also=RETURN_WORDS):
-        # We asked "shall we return it?" and they said "yes cancel" / "return kar do":
-        # asking for the return IS the yes. ("cancel mat karo" is never a return.)
+            and has_yes_word(text) and clear_yes(text, also=RETURN_WORDS):
+        # We asked "shall we return it?" and they said "yes cancel" / "haan return kar do".
+        # A yes word is needed: the same "return it" sent twice (a double tap) is not a yes.
         return _execute(store, tms, conv, plan, now)
+    if conv["state"] == "confirm" and plan.get("action") == "rto" and found.get("return") and not changes:
+        return [say("back_yes", lang)], "asked for the return again, with no yes: asked for YES once more"
 
     prefix = [say("no_promise_short", lang)] if found.get("money") and changes else []
 
@@ -237,7 +241,20 @@ def _decide(store, tms, conv, found, now, text=""):
     conv["unclear"] += 1
     if conv["unclear"] >= MAX_UNCLEAR:
         return _handoff(conv, f"not understood {MAX_UNCLEAR} times")
+    if conv["state"] == "confirm" and (again := _last_read_back(store, conv)):
+        # A plan is waiting for YES: read it back again, so a later "ok" answers the plan they can see.
+        return [say("redirect_short", lang), again], f"not understood ({conv['unclear']}): read the plan back again"
     return [say("redirect", lang)], f"not understood ({conv['unclear']}): steered back to the delivery"
+
+
+def _last_read_back(store, conv):
+    """The last "To confirm: ... Reply YES" message we sent in this chat, word for word."""
+    starts = {T[k][conv["lang"]].split("{")[0][:12] for k in ("confirm_reattempt", "confirm_address", "confirm_prepaid", "confirm_rto")}
+    for row in store.rows("SELECT text FROM messages WHERE conversation_id=? AND sender='agent' ORDER BY id DESC LIMIT 12",
+                          (conv["id"],)):
+        if any(row["text"].startswith(s) for s in starts):
+            return row["text"]
+    return None
 
 
 def _from_label(conv, picked, lang, allowed):
@@ -326,6 +343,8 @@ def _back_question(conv):
 
 def _handoff(conv, note):
     conv["state"] = "human"
+    if note.endswith("bereavement"):                         # say sorry first, ask nothing of them
+        return [say("condolence", conv["lang"])], note
     return [say("handoff", conv["lang"])], note
 
 

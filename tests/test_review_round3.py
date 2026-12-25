@@ -13,7 +13,9 @@ def plan(store, c):
 # ---------------------------------------------------------------- a) "yes cancel" answers our return question
 @pytest.mark.parametrize("answer", ["yes cancel", "yes, cancel it", "yes return it", "ok cancel",
                                     "haan cancel kar do", "haan return kar do", "हाँ कैंसल करो", "हाँ वापस भेज दो",
-                                    "ஆம் ரத்து செய்யுங்கள்", "aama cancel pannunga", "cancel"])
+                                    "ஆம் ரத்து செய்யுங்கள்", "aama cancel pannunga"])
+# A bare "cancel" after the return question now gets the question once more (hard chats A5: the same
+# request sent twice must not be the yes). See tests/test_hard_round1.py.
 def test_yes_cancel_confirms_the_return(store, tms, fake, answer):
     c, _ = begin(store, tms, fake, reason="CUSTOMER_REFUSED")
     say(store, tms, c, "I don't want it")

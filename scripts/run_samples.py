@@ -284,6 +284,9 @@ def write_report(results, seconds, args):
               "MESSY31 asks us to stop messaging, so opt-out is right."),
              "", "| Group | Correct |", "| --- | --- |"]
     lines += [f"| {k} | {v[1]}/{v[0]} |" for k, v in sorted(by.items())]
+    asked = sum(1 for r in results if any("again" in (n or "") for n in r.get("notes") or []))
+    lines += ["", f"Asked the customer a question again (not a clear yes, a repeated request, or the plan read back "
+                  f"after an off-topic message) in {asked} of {len(results)} chats."]
     lines += ["", "## Misses", ""]
     misses = [r for r in results if r["problems"]]
     lines += [f"- **{r['id']}** ({r.get('language')}, {r.get('action')}): {'; '.join(r['problems'])}  \n"

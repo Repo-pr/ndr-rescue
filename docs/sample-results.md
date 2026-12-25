@@ -1,6 +1,6 @@
 # Sample conversations: 300/300 correct
 
-Run 26 Dec 2026 01:53 IST against the real TMS sandbox, through the real /api/eval endpoints, in 71 s.
+Run 26 Dec 2026 02:35 IST against the real TMS sandbox, through the real /api/eval endpoints, in 69 s.
 The 300 samples hold only about 130 different conversations, so this score proves less than it looks. Our own messier chats are scored in docs/messy-results.md.
 
 | Group | Correct |
@@ -18,6 +18,8 @@ The 300 samples hold only about 130 different conversations, so this score prove
 | language: hi | 69/69 |
 | language: hinglish | 88/88 |
 | language: ta | 49/49 |
+
+Asked the customer a question again (not a clear yes, a repeated request, or the plan read back after an off-topic message) in 11 of 300 chats.
 
 ## Misses
 
