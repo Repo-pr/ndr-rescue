@@ -178,6 +178,9 @@ def _decide(store, tms, conv, found, now, text=""):
     if conv["state"] == "confirm" and found.get("yes") and not found.get("no") and not changes \
             and not found.get("money"):
         return _execute(store, tms, conv, plan, now)
+    if conv["state"] == "confirm" and found.get("unsure") and not changes:
+        # "maybe yes", "I didn't say yes", "yes? ...": never book on that. Ask once more.
+        return [say("back_yes", lang)], "not a clear yes: asked again, nothing written"
     if conv["state"] == "confirm" and plan.get("action") == "rto" and found.get("return") \
             and not found.get("no") and not changes and not found.get("money"):
         # We asked "shall we return it?" and they said "yes cancel" / "return kar do":

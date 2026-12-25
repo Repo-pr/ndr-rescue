@@ -72,6 +72,15 @@ def language(text):
 
 
 # ---------------------------------------------------------------- yes / no
+# A yes that comes with any of these is NOT a clear yes: "I didn't say yes", "I'll confirm later",
+# "maybe yes", "yes?", "yes but...". Then we ask once more and write nothing. Asking twice costs one
+# message; a wrong booking costs a delivery trip.
+UNSURE = [r"\?",                                                            # "yes?", "haan? kaunsa parcel"
+          r"\b(didn'?t|did not|never|not|haven'?t|don'?t|do not)\b.{0,15}\b(say|said|yes|agree|confirm|book)",
+          r"\b(later|wait|think|let me|not sure|maybe|perhaps|tomorrow i|i will tell|i'?ll tell|i will let|i'?ll let)\b",
+          r"\b(but|lekin|magar|shayad|soch\w*|baad (mein|me)|ruko|bata(unga|ungi|ta|ti) hoon|pata nahi|haa?n nahi)\b",
+          r"नहीं कहा|लेकिन|मगर|शायद|सोच|बाद में|रुको|बताऊँगा|बताऊंगा|बताता|पता नहीं",
+          r"ஆனால்|ஆனா|ஒருவேளை|யோசி|பிறகு|அப்புறம்|காத்திரு|சொல்லவில்லை|தெரியவில்லை|தெரியல"]
 YES = [r"^(yes|yeah|yep|yup|ya|ok|okay|okk|kk?|sure|correct|right|confirm|confirmed|done|fine|perfect)\b", r"👍|✅",
        r"^(ye+s+|yea+h?|yah|yas+|ys)\b",                       # "yess", "yesss", "yea"
        r"\b(yes|correct|confirm)\b", r"that'?s right", r"\bhaa?n\b", r"\bha\b", r"\bji\b",
@@ -526,6 +535,9 @@ def read(original, now):
         found["no"] = True
     if found.get("return"):
         found.pop("yes", None)       # "return kar do" holds "kar do", but it asks for a return, not a yes
+    if (found.get("yes") or found.get("return")) and has(text, *UNSURE):
+        found.pop("yes", None)       # not a clear yes: the agent asks again and writes nothing
+        found["unsure"] = True
     return found
 
 

@@ -59,7 +59,8 @@ def test_insult_with_a_request_keeps_the_request():
 
 def test_yes_but_evening_carries_a_slot():
     found = r("Yes, but evening")
-    assert found.get("yes") and found["slot"] == "evening"
+    # The slot is kept, and since 26 Dec a "yes, but ..." is not a clear yes: the plan is read back again.
+    assert found["slot"] == "evening" and found.get("unsure") and not found.get("yes")
 
 
 # ---- days and slots in four languages
