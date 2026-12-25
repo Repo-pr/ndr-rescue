@@ -1,6 +1,6 @@
 # 30 chats at the same moment on one TMS key: PASS
 
-Run 25 Dec 2026 04:45 IST against the live site https://ndr.priyanshuraj.xyz and the real TMS
+Run again 25 Dec 2026 22:20 IST (code of 4796ae6), with the same result; first run 25 Dec 04:45 IST, against the live site https://ndr.priyanshuraj.xyz and the real TMS
 sandbox, from outside the server, with `python scripts/live_load.py --base https://ndr.priyanshuraj.xyz --db ""`.
 
 - One fresh sandbox key, 30 new failed deliveries under it: 24 "not reachable", 6 "refused".

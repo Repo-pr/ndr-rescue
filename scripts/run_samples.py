@@ -24,6 +24,7 @@ every miss. Uses fresh sandbox keys, so it never touches anyone else's data.
 import argparse
 import collections
 import json
+import re
 import os
 import sys
 import tempfile
@@ -46,13 +47,26 @@ from app import agent, config, dates                 # noqa: E402
 from app.db import Store                             # noqa: E402
 from app.main import create_app                      # noqa: E402
 from app.tms import TMS, create_tenant               # noqa: E402
-from app.templates import say                        # noqa: E402
+from app.templates import T as TEMPLATES, say        # noqa: E402
 
 # Outside the server we can't read the agent's reasons, so we know these
 # outcomes by their fixed replies, in every language.
 REPLY_NOTES = {say(k, lang): note for lang in ("en", "hinglish", "hi", "ta")
                for k, note in (("close_abuse", "closed politely"), ("no_promise", "no promise"),
                                ("no_promise_short", "no promise"), ("redirect", "steered back"))}
+# Replies that carry a name, an amount or a brand: the template with each {field} as "anything".
+REPLY_SHAPES = [(re.compile(re.sub(r"\\\{\w+\\\}", ".+", re.escape(TEMPLATES[k][lang])), re.S), note)
+                for lang in ("en", "hinglish", "hi", "ta")
+                for k, note in [(k, "answered a question") for k in TEMPLATES if k.startswith("answer_")]
+                + [("handoff", "hand to a person"), ("after_booking_change", "hand to a person"),
+                   ("prepaid_link_later", "hand to a person"), ("sorry_dispute", "disputes the attempt")]]
+
+
+def notes_from_replies(replies):
+    """Outside the server, the agent's reasons are read from its fixed replies."""
+    notes = [REPLY_NOTES[t] for t in replies if t in REPLY_NOTES]
+    notes += [note for t in replies for shape, note in REPLY_SHAPES if shape.fullmatch(t)]
+    return notes
 
 KEYS = 40            # sandbox keys used in parallel, so no key goes over 30 calls a minute
 LANG_FOR_SANDBOX = {"en": "en", "hi": "hi", "ta": "ta", "hinglish": "hi"}
@@ -117,9 +131,10 @@ def check(sample, ship, replies, notes, conv):
     elif action == "handoff":                       # a complaint or worry a person must handle
         if writes:
             problems.append(f"unexpected writes {writes}")
-        if conv and conv["state"] != "human":
+        known = conv and conv.get("state")
+        if known and conv["state"] != "human":
             problems.append(f"state {conv['state']}, not with a person")
-        if not conv and not any("hand to a person" in (n or "") or "person" in (n or "") for n in notes):
+        if not known and not any("hand to a person" in (n or "") or "person" in (n or "") for n in notes):
             problems.append(f"not handed to a person, notes were {notes}")
     elif action == "answer":                        # a question answered, nothing written
         if writes:
@@ -245,7 +260,7 @@ def finish_remote(results, args):
         if "later" in r:
             sample, tms, awb, turn_replies = r.pop("later")
             ship = tms.shipment(awb).body or {}
-            r["notes"] = [REPLY_NOTES[t] for t in turn_replies if t in REPLY_NOTES]
+            r["notes"] = notes_from_replies(turn_replies)
             r["problems"] = check(sample, ship, turn_replies, r["notes"], {"state": None})
     skipped = sum(1 for r in results if r.get("skipped"))
     args.title += f" (live, from outside the server; {skipped} no-reply samples skipped)"
