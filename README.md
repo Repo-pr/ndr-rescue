@@ -7,6 +7,7 @@ fixed, and writes the result into Dellivery's TMS exactly once. Built for India 
 
 - **Live:** https://ndr.priyanshuraj.xyz (the console is at `/console`; judges get their own login)
 - **Discovery note:** [docs/discovery.md](docs/discovery.md)
+- **Architecture, try it in 2 minutes, what is real and what is simulated:** [ARCHITECTURE.md](ARCHITECTURE.md)
 - **How every file works, in plain words:** [docs/how-it-works.md](docs/how-it-works.md)
 
 ## Proof, measured
