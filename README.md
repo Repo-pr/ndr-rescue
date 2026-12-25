@@ -21,6 +21,7 @@ fixed, and writes the result into Dellivery's TMS exactly once. Built for India 
 | Our own 35 harder chats (typos, emoji, mixed scripts) | 35/35 | [result](docs/messy-results.md) |
 | 50 new chats with complaints, committed before the first run | first try 49/50, after one fix 50/50 | [first try](docs/new-chats-first-try.md), [now](docs/new-chats-results.md) |
 | Automated tests | 689, run three times in a row before each commit, and on GitHub Actions on every push | `tests/` |
+| Reply time on the live site, measured from outside, 25 Dec | median 1.05 s, slowest 5.78 s (a message that went to the AI model) | [result](docs/live-reply-times.md) |
 | What the TMS really does | probed and written down | [docs/tms-probe.md](docs/tms-probe.md) |
 | Cost per rescued parcel | about ₹4 with desk time, ₹1 without (estimate, 40% rescue rate assumed) | [docs/cost.md](docs/cost.md) |
 
