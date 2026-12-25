@@ -134,3 +134,11 @@ def test_ready_replies_never_say_booked_and_speak_as_we(lang):
     for r in ready_replies(lang):
         assert "booked" not in r["en"].lower()
         assert not re.search(r"रहा हूँ|बताता हूँ|भेजता हूँ|raha hoon|batata hoon|bhejta hoon|^I ", r["text"] + " " + r["en"])
+
+
+def test_a_plan_read_back_again_keeps_its_english(store, tms, fake):
+    c, _ = begin(store, tms, fake, lang="hi")
+    send(store, tms, c, "कल शाम")
+    send(store, tms, c, "zzzz qqqq")                       # off topic: the plan is read back word for word
+    rows = store.rows("SELECT text, text_en FROM messages WHERE sender='agent' ORDER BY id DESC LIMIT 2")
+    assert all(r["text_en"] for r in rows), rows

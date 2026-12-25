@@ -480,10 +480,10 @@ def _last_sent(store, conv, key):
 def _last_read_back(store, conv):
     """The last "To confirm: ... Reply YES" message we sent in this chat, word for word."""
     starts = {T[k][conv["lang"]].split("{")[0][:12] for k in ("confirm_reattempt", "confirm_address", "confirm_prepaid", "confirm_rto")}
-    for row in store.rows("SELECT text FROM messages WHERE conversation_id=? AND sender='agent' ORDER BY id DESC LIMIT 12",
-                          (conv["id"],)):
+    for row in store.rows("SELECT text, text_en FROM messages WHERE conversation_id=? AND sender='agent'"
+                          " ORDER BY id DESC LIMIT 12", (conv["id"],)):
         if any(row["text"].startswith(s) for s in starts):
-            return row["text"]
+            return Said(row["text"], row["text_en"] or row["text"])    # keep its English twin
     return None
 
 
