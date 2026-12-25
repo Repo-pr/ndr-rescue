@@ -93,7 +93,7 @@ def logout(response: Response):
 @router.get("/ndrs", dependencies=login_needed)
 def ndrs(request: Request, status: str = "open", reason: str = "", state: str = "", brand: str = "",
          label: str = "", q: str = "", flagged: int = 0, limit: int = 200):
-    """The live list, most rupees at risk first."""
+    """The live list: the fewest tries left first, then the most rupees at risk (as the agent contacts them)."""
     where, args = ["1=1"], []
     if status in ("open", "closed"):
         where.append("n.status=?"), args.append(status)
@@ -118,7 +118,8 @@ def ndrs(request: Request, status: str = "open", reason: str = "", state: str = 
         " (SELECT GROUP_CONCAT(f.why) FROM (SELECT why FROM attempt_flags f WHERE f.tenant=n.tenant"
         " AND f.awb=n.awb AND f.why='disputed' ORDER BY why) f) AS flags"
         " FROM ndrs n LEFT JOIN conversations c ON c.id = n.conversation_id"
-        f" WHERE {' AND '.join(where)} ORDER BY COALESCE(n.cod_amount,0) DESC, n.first_seen LIMIT ?",
+        f" WHERE {' AND '.join(where)} ORDER BY COALESCE(n.attempt_no,1) DESC, COALESCE(n.cod_amount,0) DESC,"
+        " n.first_seen LIMIT ?",
         (*args, max(1, min(limit, 500))))
     for r in rows:
         r["label"] = LABEL.get(r["source"], r["source"])

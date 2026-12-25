@@ -103,11 +103,16 @@ def _awb_in(payload):
     return None
 
 
+# The fewest tries left first (attempt 2 and up is the last chance), then the most rupees at risk.
+CONTACT_ORDER = "COALESCE(attempt_no, 1) DESC, COALESCE(cod_amount, 0) DESC, first_seen"
+
+
 def contact_next(store, tms, limit=20):
-    """Start conversations for NDRs we have not contacted, most rupees at risk first."""
+    """Start conversations for NDRs we have not contacted: the fewest tries left first, then the most
+    rupees at risk. A parcel gets three tries, so a second failure is the last chance to save it."""
     started = 0
     rows = store.rows("SELECT * FROM ndrs WHERE tenant=? AND status='open' AND conversation_id IS NULL"
-                      " ORDER BY COALESCE(cod_amount, 0) DESC, first_seen LIMIT ?", (tms.tenant, limit))
+                      f" ORDER BY {CONTACT_ORDER} LIMIT ?", (tms.tenant, limit))
     for row in rows:
         # Claim the row first, so two runs at once can never both start a chat.
         if not store.change("UPDATE ndrs SET conversation_id='starting' WHERE tenant=? AND ndr_id=?"
@@ -125,6 +130,7 @@ def contact_next(store, tms, limit=20):
         store.change("UPDATE ndrs SET conversation_id=? WHERE tenant=? AND ndr_id=?",
                      (conv_id, tms.tenant, row["ndr_id"]))
         timeline.add(store, tms.tenant, row["awb"], "contacted", conversation=conv_id,
-                     why="highest rupees at risk among NDRs not yet contacted")
+                     why=("last try left, then the most rupees at risk" if (row["attempt_no"] or 1) >= 2
+                          else "the most rupees at risk among first failures not yet contacted"))
         started += 1
     return started

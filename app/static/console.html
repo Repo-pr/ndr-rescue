@@ -399,7 +399,7 @@ function rowHtml(r, state) {
     <span><span class="awb">${esc(r.awb)}</span> ${pill(state ?? r.state)}</span>
     <span class="amt">${rupees(r.cod_amount)}</span>
     <span class="sub">${esc(REASON[r.reason] || r.reason || "")}${r.brand ? " · " + esc(r.brand) : ""}${r.city ? " · " + esc(r.city) : ""}</span>
-    <span class="sub">${esc(LANG[r.lang] || "Language not set")}${(r.flags || []).length ? ` <span class="pill warn" title="${esc(r.flags.map((f) => CHECK[f] || f).join("; "))}">Needs checking</span>` : ""}</span></button>`;
+    <span class="sub">${esc(LANG[r.lang] || "Language not set")}${(r.attempt_no || 1) >= 2 ? ` <span class="pill bad" title="A parcel gets three tries. After this one it goes back to the seller.">Last try left</span>` : ""}${(r.flags || []).length ? ` <span class="pill warn" title="${esc(r.flags.map((f) => CHECK[f] || f).join("; "))}">Needs checking</span>` : ""}</span></button>`;
 }
 
 async function loadList() {
@@ -426,7 +426,7 @@ function bindRows() {
   document.querySelectorAll(".row").forEach((el) => el.onclick = () => el.dataset.conv ? openConv(el.dataset.conv) : notContacted());
 }
 function notContacted() {
-  openDetail(`<div class="empty"><b>Not contacted yet</b>The agent messages the customers with the most rupees at risk first.</div>`);
+  openDetail(`<div class="empty"><b>Not contacted yet</b>The agent messages parcels on their last try first, then the most rupees at risk.</div>`);
 }
 
 let checkOnly = false;

@@ -117,3 +117,17 @@ someone who can't read it, "take over" isn't real.
 **Code:** `Said` and `say` in `app/templates.py` (every reply carries `.en`), `understood_en` and
 `add_message` in `app/agent.py`, `READY` in `app/templates.py`, the console in
 `app/static/console.html`, tests in `tests/test_desk_english.py`.
+
+## Last try first
+
+**Why:** a parcel gets three tries, and 1,015 of the 2,000 pilot failures are already on attempt 2 or
+later. Ordering by rupees alone would message a ₹1,600 first failure before a ₹1,500 parcel with one
+try left.
+
+**What it does:** the agent contacts NDRs in this order: the most tries used first, then the most
+rupees at risk, then the oldest. The console's live list uses the same order and marks attempt 2 and
+up with "Last try left". The timeline says which rule picked each contact. A missing attempt number
+counts as the first try.
+
+**Code:** `CONTACT_ORDER` in `app/intake.py`, the list query in `app/routes/console.py`, tests in
+`tests/test_last_chance.py`.
