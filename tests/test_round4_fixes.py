@@ -137,3 +137,23 @@ def test_hinglish_pay_button_keeps_the_chat_in_hinglish(store, tms, fake):
     c, _ = begin(store, tms, fake, reason="COD_NOT_READY", lang="hinglish")
     send(store, tms, c, "Online pay karunga")
     assert conv(store, c)["lang"] == "hinglish"
+
+
+# ---------------------------------------------------------------- 4. no payment link: never an empty "Pay here:"
+@pytest.mark.parametrize("lang", ["en", "hinglish", "hi", "ta"])
+def test_no_payment_link_means_no_empty_pay_here_and_a_person_follows_up(store, tms, fake, lang):
+    fake.give_payment_link = False
+    c, _ = begin(store, tms, fake, reason="COD_NOT_READY", lang=lang)
+    send(store, tms, c, "online pay")
+    reply = " ".join(send(store, tms, c, "yes"))
+    assert say("done_prepaid", lang, link="").split("{")[0][:12] not in reply or "http" not in reply
+    assert ": ." not in reply and ":  ." not in reply and not reply.rstrip().endswith(":")
+    assert say("prepaid_link_later", lang) in reply
+    assert conv(store, c)["state"] == "human"                  # a person sends the link
+
+
+def test_with_a_payment_link_the_customer_gets_it(store, tms, fake):
+    c, _ = begin(store, tms, fake, reason="COD_NOT_READY")
+    send(store, tms, c, "online pay")
+    reply = " ".join(send(store, tms, c, "yes"))
+    assert "https://pay." in reply and conv(store, c)["state"] == "open"

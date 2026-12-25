@@ -422,6 +422,11 @@ def _done(conv, plan, out):
     if action == "address":
         return [say("done_address", lang)]
     link = (out.response or {}).get("payment_link") or ""
+    if not link.startswith("https://"):
+        # The TMS switched the parcel to prepaid but sent no link: never send an
+        # empty "Pay here:". Say the link will follow, and a person sends it.
+        conv["state"] = "human"
+        return [say("prepaid_link_later", lang)]
     return [say("done_prepaid", lang, link=link)]
 
 

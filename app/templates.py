@@ -113,6 +113,12 @@ T = {
         "hi": "हो गया। यहाँ भुगतान करें: {link} . कब डिलीवर करें? अगले 3 दिनों में कोई दिन (रविवार छोड़कर) और सुबह, दोपहर या शाम बताइए।",
         "ta": "முடிந்தது. இங்கே செலுத்தலாம்: {link} . எப்போது டெலிவரி செய்யலாம்? அடுத்த 3 நாட்களில் ஒரு நாள் (ஞாயிறு தவிர), காலை, மதியம் அல்லது மாலை என்று சொல்லுங்கள்.",
     },
+    "prepaid_link_later": {
+        "en": "Done, you will pay online instead of cash. Our team will send you the payment link shortly.",
+        "hinglish": "Ho gaya, aap cash ki jagah online pay karenge. Hamari team aapko payment link jaldi bhejegi.",
+        "hi": "हो गया, आप नकद की जगह ऑनलाइन भुगतान करेंगे। हमारी टीम आपको भुगतान लिंक जल्दी भेजेगी।",
+        "ta": "முடிந்தது, பணத்திற்கு பதிலாக ஆன்லைனில் செலுத்துவீர்கள். எங்கள் குழு கட்டண இணைப்பை விரைவில் அனுப்பும்.",
+    },
     "done_rto": {
         "en": "Okay. We will return the parcel to the seller. Thank you.",
         "hinglish": "Theek hai. Hum parcel seller ko wapas bhej denge. Dhanyavaad.",

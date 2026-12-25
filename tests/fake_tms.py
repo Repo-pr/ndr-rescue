@@ -165,6 +165,8 @@ class FakeTMS:
         elif action == "payment-mode":
             ship["payment_mode"] = "PREPAID_PENDING"
             ship["timeline"].append({"event": "PAYMENT_MODE_CHANGED"})
+            if getattr(self, "give_payment_link", True):          # the real sandbox sends one
+                ship["payment_link"] = f"https://pay.example.test/{ship['awb']}"
         elif action == "rto":
             ship.update(status="RTO_CONFIRMED", ndr="closed")
             ship["timeline"].append({"event": "RTO_CONFIRMED"})
