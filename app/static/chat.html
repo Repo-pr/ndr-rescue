@@ -54,7 +54,8 @@
   #tms dt { color:#64748b; } #tms dd { margin:0; overflow-wrap:anywhere; }
   #tms code { background:#f1f5f9; border-radius:4px; padding:1px 5px; }
   #tms button { border:1px solid #075e54; background:#fff; color:#075e54; border-radius:8px; padding:8px 12px; font:inherit; font-size:14px; cursor:pointer; width:100%; }
-  #tms .ok { background:#dcfce7; color:#14532d; border-radius:8px; padding:6px 10px; font-size:13px; }
+  #tms .ok { background:#dcfce7; color:#14532d; border-radius:8px; padding:6px 10px; font-size:13px; margin-top:8px; }
+  #tms .ok p { margin:4px 0; color:inherit; }
   #tms .inner { padding:16px; }
   @media (min-width: 900px) {
     body.try { padding-right:380px; }
@@ -128,17 +129,23 @@ function drawPanel(p) {
   const c = p.courier, na = c.next_attempt;
   const extra = p.step === "opted_out" ? `<p class="ok">Messages stopped. The courier system marks this customer as opted out.</p>`
               : p.step === "person" ? `<p>A person from the team handles this chat now.</p>` : "";
-  const msg = p.again === "already_saved" ? `<p class="ok" role="status">Sent again: still saved once. The second send changed nothing.</p>`
-            : p.again === "nothing_yet" ? `<p role="status">Nothing is saved yet, so there is nothing to send again.</p>` : "";
+  const a = p.again || {};
+  const msg = a.result === "checked" ? `<div class="ok" role="status">
+        <p><b>1. Same YES again:</b> ${a.outbox === "not_sent" ? "our outbox already had this decision, so nothing was sent." : esc(a.outbox)}</p>
+        <p><b>2. Reply lost, sent again with the same key:</b> the courier system answered ${esc(a.courier_status)}${a.courier_replayed ? ", replayed its first answer" : ""}.
+           Changed the shipment ${a.changed_before} time${a.changed_before === 1 ? "" : "s"} before, ${a.changed_after} after.</p></div>`
+            : a.result === "nothing_yet" ? `<p role="status">Nothing is saved yet, so there is nothing to send again.</p>` : "";
+  const restarted = p.restarted ? `<p class="ok">This demo was restarted, so the made-up courier system forgot this chat. Please start a new chat from the home page.</p>` : "";
+  const hint = p.hint ? `<p class="ok">${esc(p.hint)}</p>` : "";
   $("tmsInner").innerHTML = `<h2>What the courier system got</h2>
     <p>A made-up courier system for this demo. No real parcel changes.</p>
-    <ol>${li}</ol>${extra}
+    <ol>${li}</ol>${extra}${hint}${restarted}
     <dl><dt>Status</dt><dd>${esc(c.status)}</dd>
-        <dt>Next attempt</dt><dd>${na ? esc(na.date + ", " + na.slot) : "not booked"}</dd>
+        <dt>Next attempt</dt><dd>${na ? esc(na.words) : "not booked"}</dd>
         <dt>Payment</dt><dd>${esc(c.payment_mode)}</dd>
         <dt>Rider note</dt><dd>${c.rider_note ? esc(c.rider_note) : "none"}</dd>
         ${writes ? `<dt style="grid-column:1/-1;margin-top:6px"><strong>Writes</strong></dt>${writes}` : ""}</dl>
-    <button id="again" type="button" ${p.writes.length ? "" : "disabled"}>Send my last YES again</button>${msg}`;
+    <button id="again" type="button" ${p.writes.some((w) => w.status === "done") ? "" : "disabled"}>Send my last YES again</button>${msg}`;
   const b = $("again"); if (b) b.onclick = sendYesAgain;
 }
 

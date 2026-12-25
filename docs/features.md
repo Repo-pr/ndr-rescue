@@ -80,8 +80,13 @@ strongest part of NDR Rescue, saving each change exactly once, was behind the lo
 shows four steps: what the agent understood, "waiting for your YES", saving, and saved in the courier
 system. Under them: the shipment's status, next attempt, payment mode and rider note, and each write
 with its status, the last 4 characters of its key, and how many times it changed the shipment. The
-button "Send my last YES again" sends the last saved write again, the way a double tap or a lost reply
-would. It shows "still saved once", and the count stays at 1.
+button "Send my last YES again" shows both guards against a double booking. First, the same YES goes
+through our outbox, which already has that decision, so nothing is sent. Second, it pretends the reply
+was lost: it sends the saved request again, with the same key, straight to the made-up courier system,
+which answers with its first answer ("replayed"). The panel shows how many times the shipment changed
+before and after: 1 and 1. After an address fix or an online payment switch the saved step stays
+ticked, with "Now pick a day". If the server restarted, the panel says so, because the made-up courier
+system lives in memory.
 
 **Safe by design:** it runs on the same made-up courier system as every try chat, so no real parcel
 changes. A real, tester, demo or sample chat link gets 404 from the panel. It never shows a key, the

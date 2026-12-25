@@ -405,6 +405,8 @@ ASK = {
 # "Nobody came", "I never refused": the customer disputes the courier's attempt.
 DISPUTE = [r"\b(nobody|no one|no-one|noone)\b.{0,20}\b(came|come|visited|rang|knocked|called|showed up)\b",
            r"\b(never|didn'?t|did not|dint)\b.{0,10}\brefuse", r"\bnever came\b",
+           r"\b(he|she|they|rider|courier|delivery (boy|guy|person)|your (boy|guy|person))\b.{0,15}\b(didn'?t|did not|never|dint)\b.{0,8}\b(call|phone|ring)\b",
+           r"\b(call|phone) (bhi )?(nahi|nahin) (kiya|aaya)\b|(कॉल|फोन|फ़ोन) (भी )?नहीं (किया|आया)|(கால்|போன்) (பண்ணல|பண்ணவில்லை|வரல)",
            r"\b(i was|i am|i'?m|was) (at )?home (all day|the whole day)\b",
            r"\bkoi (nahi|nahin|bhi nahi) aaya\b|\bkoi aaya hi nahi\b|\bkoi call nahi aaya\b",
            r"\bmana nahi kiya\b|\bmana nahin kiya\b|\bmain ghar (pe|par) hi tha\b",
@@ -837,6 +839,8 @@ def read(original, now):
             break
     if has(text, *DISPUTE):
         found["dispute"] = True
+        if found.get("handoff") == "call_me":
+            found.pop("handoff")                     # "he didn't call me": a complaint, not "call me"
         found.pop("no", None)                        # "nobody came" is not a no to our question
         found.pop("return", None)                    # "I never refused" is not a return
         found.pop("refused", None)

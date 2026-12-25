@@ -40,7 +40,10 @@ def test_yes_again_never_books_twice(site):
     call(server, "POST", f"/api/chat/{token}/messages", {"text": "yes"})
     for _ in range(3):
         status, p = call(server, "POST", f"/api/try/{token}/yes-again", {})
-        assert status == 200 and p["again"] == "already_saved"
+        a = p["again"]
+        assert status == 200 and a["outbox"] == "not_sent"            # guard 1: our outbox sends nothing
+        assert a["courier_status"] == 200 and a["courier_replayed"]   # guard 2: same key really sent, replayed
+        assert a["changed_before"] == a["changed_after"] == 1
     assert p["writes"][0]["applied"] == 1 and len(p["writes"]) == 1
 
 
@@ -48,7 +51,7 @@ def test_yes_again_before_any_yes_does_nothing(site):
     server, store = site
     token = start(server)
     status, p = call(server, "POST", f"/api/try/{token}/yes-again", {})
-    assert status == 200 and p["again"] == "nothing_yet" and p["writes"] == []
+    assert status == 200 and p["again"]["result"] == "nothing_yet" and p["writes"] == []
 
 
 def test_panel_after_stop(site):
@@ -88,3 +91,43 @@ def test_chat_view_says_whether_it_is_a_try_chat(site):
     token = start(server)
     status, view = call(server, "GET", f"/api/chat/{token}")
     assert view["try"] is True
+
+
+def test_yes_again_after_a_return_and_a_stop(site):
+    server, store = site
+    for first, then in (("return it", "yes"), ("STOP", None)):
+        token = start(server)
+        call(server, "POST", f"/api/chat/{token}/messages", {"text": first})
+        if then:
+            call(server, "POST", f"/api/chat/{token}/messages", {"text": then})
+        status, p = call(server, "POST", f"/api/try/{token}/yes-again", {})
+        assert p["again"]["courier_replayed"] and p["again"]["changed_after"] == 1, (first, p)
+
+
+def test_after_an_address_fix_the_saved_step_stays(site):
+    server, store = site
+    token = start(server, "ADDRESS_ISSUE")
+    call(server, "POST", f"/api/chat/{token}/messages", {"text": "Flat 12, Rose Apartments, near City Mall, 560038"})
+    call(server, "POST", f"/api/chat/{token}/messages", {"text": "yes"})
+    status, p = panel(server, token)
+    assert p["step"] == "saved" and "Now pick a day" in p["hint"]
+
+
+def test_a_restarted_demo_says_so(site):
+    server, store = site
+    from app import try_chat
+    token = start(server)
+    call(server, "POST", f"/api/chat/{token}/messages", {"text": "tomorrow evening"})
+    call(server, "POST", f"/api/chat/{token}/messages", {"text": "yes"})
+    try_chat._made_up.applied.clear(); try_chat._made_up.ships.clear()
+    status, p = panel(server, token)
+    assert p["restarted"] is True
+
+
+def test_dates_read_like_the_chat(site):
+    server, store = site
+    token = start(server)
+    call(server, "POST", f"/api/chat/{token}/messages", {"text": "tomorrow evening"})
+    call(server, "POST", f"/api/chat/{token}/messages", {"text": "yes"})
+    status, p = panel(server, token)
+    assert re.search(r"(Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2} [A-Z][a-z]{2}", p["courier"]["next_attempt"]["words"])

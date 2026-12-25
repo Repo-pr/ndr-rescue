@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 import json
 
 from app import agent, intake, outbox, sample_desk
+from app.templates import date_words
 from app.tms import TMS, RateLimiter, tenant_of
 
 KEY, SOURCE = "try-desk", "try"
@@ -86,7 +87,7 @@ def _understood(plan, rows=()):
         return ""
     words = [ACTIONS.get(plan["action"], plan["action"])]
     if plan.get("date"):
-        words.append(plan["date"])
+        words.append(date_words(plan["date"], "en"))
     if plan.get("slot"):
         words.append(plan["slot"])
     if plan.get("wishes"):
@@ -99,15 +100,24 @@ def panel(store, conv):
                       (TENANT, conv["awb"]))
     ship = _made_up.ships.get(conv["awb"], {})
     step = STEPS.get(conv["state"], "asked")
-    if step == "person" and rows and rows[-1]["status"] == "done":
+    done = [r for r in rows if r["status"] == "done"]
+    hint = ""
+    if step in ("asked", "person") and done:
         step = "saved"
+        if conv["state"] != "human" and done[-1]["action"] in ("address", "prepaid"):
+            hint = "Address saved. Now pick a day." if done[-1]["action"] == "address" else \
+                   "Online payment link saved. Now pick a day."
+    na = ship.get("next_attempt")
     return {
+        "hint": hint,
+        "restarted": bool(done) and not any(_made_up.applied.get(r["idem_key"]) for r in done),
         "step": step,
         "understood": _understood(conv["plan"], rows),
         "writes": [{"action": "opt-out" if r["action"] == "opt_out" else r["action"],
                     "status": r["status"], "key_end": r["idem_key"][-4:],
                     "applied": _made_up.applied.get(r["idem_key"], 0)} for r in rows],
-        "courier": {"status": ship.get("status", "NDR"), "next_attempt": ship.get("next_attempt"),
+        "courier": {"status": ship.get("status", "NDR"),
+                    "next_attempt": {**na, "words": f"{date_words(na['date'], 'en')}, {na['slot']}"} if na else None,
                     "payment_mode": ship.get("payment_mode", "COD"), "opted_out": bool(ship.get("opted_out")),
                     "address_changed": bool((ship.get("address") or {}).get("pincode")),
                     "rider_note": ship.get("rider_note") or ""},
@@ -115,10 +125,22 @@ def panel(store, conv):
 
 
 def yes_again(store, conv):
-    """Send the last saved write again, the way a lost reply or a double tap would. It must not book twice."""
-    rows = store.rows("SELECT action, payload FROM outbox WHERE tenant=? AND awb=? AND status='done' ORDER BY id DESC"
-                      " LIMIT 1", (TENANT, conv["awb"]))
+    """Show both guards against a double booking, for the last saved write.
+
+    1. The same YES again: our outbox already has this decision, so it sends nothing.
+    2. A lost reply: send the saved request again, with the SAME key, straight to the
+       made-up courier system. It answers with its first answer and changes nothing.
+    """
+    rows = store.rows("SELECT action, payload, idem_key FROM outbox WHERE tenant=? AND awb=? AND status='done'"
+                      " ORDER BY id DESC LIMIT 1", (TENANT, conv["awb"]))
     if not rows:
-        return "nothing_yet"
-    result = outbox.write(store, client(), conv["awb"], rows[0]["action"], json.loads(rows[0]["payload"]))
-    return "already_saved" if result.result in ("duplicate", "done") else result.result
+        return {"result": "nothing_yet"}
+    row, tms = rows[0], client()
+    before = _made_up.applied.get(row["idem_key"], 0)
+    ours = outbox.write(store, tms, conv["awb"], row["action"], json.loads(row["payload"]))
+    reply = tms.write(conv["awb"], row["action"], json.loads(row["payload"]), row["idem_key"])
+    return {"result": "checked",
+            "outbox": "not_sent" if ours.result == "duplicate" else ours.result,
+            "courier_status": reply.status,
+            "courier_replayed": reply.headers.get("idempotent-replay") == "true",
+            "changed_before": before, "changed_after": _made_up.applied.get(row["idem_key"], 0)}

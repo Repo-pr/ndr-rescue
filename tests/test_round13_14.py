@@ -112,3 +112,35 @@ def test_repeated_yes_while_saving_gets_one_line(store, tms, fake):
     agent.save(store, cv)
     reply = send(store, tms, c, "yes")
     assert conv(store, c)["state"] == "processing" and len(reply) == 1
+
+
+@pytest.mark.parametrize("lang_text", ["yes", "ok", "haan", "ஆமா"])
+def test_after_a_return_never_says_booked(store, tms, fake, lang_text):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "return it")
+    send(store, tms, c, "yes")
+    reply = send(store, tms, c, lang_text) + send(store, tms, c, "asdf zxcv")
+    joined = " ".join(reply).lower()
+    assert "booked" not in joined and "book hai" not in joined, reply
+    assert fake.writes_sent() == 1
+
+
+def test_after_a_booking_the_line_names_the_day(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "tomorrow evening")
+    send(store, tms, c, "yes")
+    reply = send(store, tms, c, "asdf zxcv")
+    assert "Thu 24 Dec" in reply[-1] and "4" in reply[-1]
+
+
+@pytest.mark.parametrize("text", ["he didn't call me before coming", "your boy did not call me",
+                                  "call bhi nahi kiya", "फोन भी नहीं किया"])
+def test_didnt_call_me_is_a_dispute_then_a_day_books(store, tms, fake, text):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, text)
+    assert conv(store, c)["state"] != "human"
+    reply = send(store, tms, c, "tomorrow evening")
+    assert reply and fake.writes_sent() == 0
+    send(store, tms, c, "yes")
+    assert fake.bookings("AWB0001") == 1
+    assert store.rows("SELECT 1 FROM attempt_flags WHERE why='disputed'")

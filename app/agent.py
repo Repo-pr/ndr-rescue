@@ -317,7 +317,7 @@ def _decide(store, tms, conv, found, now, text=""):
     if conv["state"] == "done":
         # After a booking, the full menu would offer a return and ask for YES again. Only a person changes it.
         conv["plan"] = {**(conv["plan"] or {}), "asked": "booked_menu"}
-        return [say("booked_menu", lang)], f"not understood ({conv['unclear']}) after the booking: offered a person"
+        return [_done_line(store, conv)], f"not understood ({conv['unclear']}) after the booking: offered a person"
     # A numbered menu catches every sentence nobody thought of. The next message owns it.
     conv["plan"] = {**(conv["plan"] or {}), "asked": "menu"}
     return [say("menu", lang)], f"not understood ({conv['unclear']}): steered back to the delivery with the numbered menu"
@@ -331,6 +331,19 @@ def menu_number(text):
     t = text.translate(DIGITS).replace("\ufe0f", "").replace("\u20e3", "").strip().lower()
     m = re.fullmatch(r"(?:(?:option|number|no\.?|choice|opt|नंबर|ऑप्शन)\s*)?([1-4])\s*[.)!]?\s*(?:please|pls|plz)?\s*[.!]?", t)
     return m.group(1) if m else None
+
+
+def _done_line(store, conv):
+    """What was done, said again: a booked day, or a return. Never "booked" after a return."""
+    lang = conv["lang"]
+    rows = store.rows("SELECT action, payload FROM outbox WHERE tenant=? AND awb=? AND status='done'"
+                      " AND action IN ('reattempt','rto') ORDER BY id DESC LIMIT 1", (conv["tenant"], conv["awb"]))
+    if rows and rows[0]["action"] == "reattempt":
+        p = json.loads(rows[0]["payload"])
+        return say("booked_menu", lang, date=date_words(p["date"], lang), slot=slot_words(p["slot"], lang))
+    if rows:
+        return say("returned_menu", lang)
+    return say("after_booking_change", lang)
 
 
 def _menu_choice(conv, number, allowed):

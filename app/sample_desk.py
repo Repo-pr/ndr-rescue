@@ -51,7 +51,7 @@ class MadeUpTMS:
             return 200, {}, dict(ship)
         key = headers.get("Idempotency-Key")
         if key in self.keys:
-            return 200, {}, self.keys[key]
+            return 200, {"idempotent-replay": "true"}, self.keys[key]      # same key: the first answer again
         action = m.group(2)
         self.applied[key] = self.applied.get(key, 0) + 1
         if action == "reattempt":
