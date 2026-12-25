@@ -157,7 +157,11 @@ def _send(store, tms, row, deadline=None):
         deadline = tms.clock() + WRITE_BUDGET
     reply = tms.write(row["awb"], row["action"], json.loads(row["payload"]), row["idem_key"],
                       deadline=deadline)
-    if reply.ok:
+    if reply.ok and _shows(reply.body, row["action"], json.loads(row["payload"])) is False:
+        # The TMS said OK but its reply does not show our change (for example an
+        # old slot). Never tell the customer it is booked: a person must look.
+        status, code = "needs_human", "REPLY_DID_NOT_SHOW_CHANGE"
+    elif reply.ok:
         status, code = "done", None
     elif reply.status is None or reply.status in RETRYABLE or reply.status == 429:
         # Every retry failed. Only now do we spend a call reading the shipment:
@@ -209,18 +213,31 @@ def _applied(tms, row, deadline=None):
     reply = tms.shipment(row["awb"], deadline=deadline)
     if not reply.ok or not isinstance(reply.body, dict):
         return None
-    ship, payload, action = reply.body, json.loads(row["payload"]), row["action"]
+    return _shows(reply.body, row["action"], json.loads(row["payload"]))
+
+
+def _shows(ship, action, payload):
+    """Does this TMS reply (or shipment) show our change? True, False, or None
+    when the reply has nothing to check it against."""
+    if not isinstance(ship, dict):
+        return None
     if action == "reattempt":
+        if "next_attempt" not in ship:
+            return None
         return ship.get("next_attempt") == {"date": payload["date"], "slot": payload["slot"]}
     if action == "address":
-        addr = ship.get("address") or {}
-        return addr.get("pincode") == payload["pincode"] and addr.get("line1") == payload["line1"]
+        addr = ship.get("address")
+        if not isinstance(addr, dict):
+            return None
+        # The real TMS hides line1 as "***" in replies, so the pincode is what we check.
+        line1_ok = addr.get("line1") in ("***", payload["line1"])
+        return addr.get("pincode") == payload["pincode"] and line1_ok
     if action == "prepaid":
-        return str(ship.get("payment_mode", "")).startswith("PREPAID")
+        return str(ship.get("payment_mode", "")).startswith("PREPAID") if "payment_mode" in ship else None
     if action == "rto":
-        return ship.get("status") == "RTO_CONFIRMED"
+        return ship.get("status") == "RTO_CONFIRMED" if "status" in ship else None
     if action == "opt_out":
-        return ship.get("opted_out") is True
+        return ship.get("opted_out") is True if "opted_out" in ship else None
     return None
 
 

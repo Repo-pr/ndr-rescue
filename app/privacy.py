@@ -1,0 +1,45 @@
+"""Masking for the console: phone numbers and addresses are hidden by default.
+
+The desk sees enough to work (the last 4 digits of a phone, the first letter
+of each word, the first 3 digits of a pincode). A person who really needs the
+full text presses "Show", gives a reason, and that is written on the timeline.
+"""
+import re
+
+PHONE = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{9}(?!\d)")
+PINCODE = re.compile(r"(?<!\d)(\d{3})\d{3}(?!\d)")
+WORD = re.compile(r"[^\s,./()-]+")
+
+
+def mask_words(text):
+    """'Flat 302, Shanti Apartments' -> 'F••• 3••, S••••• A•••••••••'"""
+    return WORD.sub(lambda m: m.group()[0] + "•" * (len(m.group()) - 1), text or "")
+
+
+def mask_pin(pin):
+    return PINCODE.sub(lambda m: m.group(1) + "•••", str(pin or ""))
+
+
+def mask_text(text, parts=()):
+    """Mask phones, pincodes and any known address part inside free text."""
+    text = PHONE.sub(lambda m: "••••••" + m.group()[-4:], text or "")
+    for part in sorted({p for p in parts if p and len(p) > 2}, key=len, reverse=True):
+        text = re.sub(re.escape(part), mask_words(part), text, flags=re.I)
+    return mask_pin(text)
+
+
+def mask_address(d):
+    """Mask the address fields of a write payload or a plan, keep the rest."""
+    if not isinstance(d, dict):
+        return d
+    out = dict(d)
+    for k in ("line1", "landmark"):
+        if out.get(k):
+            out[k] = mask_words(out[k])
+    if out.get("pincode"):
+        out["pincode"] = mask_pin(out["pincode"])
+    return out
+
+
+def address_parts(*dicts):
+    return [d.get(k) for d in dicts if isinstance(d, dict) for k in ("line1", "landmark")]

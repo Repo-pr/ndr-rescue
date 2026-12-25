@@ -6,15 +6,16 @@ chats, 'demo' = the failure lab. Metrics are shown per label, never mixed,
 and nothing is made up.
 """
 import json
+import re
 import statistics
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 import threading
 
-from app import agent, attempts, auth, brands, config, intake, lab, outbox, timeline
+from app import agent, attempts, auth, brands, config, intake, lab, outbox, privacy, timeline
 from app.tms import TMSUnavailable
 from app.templates import date_words, say, slot_words
 
@@ -43,6 +44,10 @@ class BrandSettings(BaseModel):
     tone: str
     actions: list[str]
     languages: list[str]
+
+
+class Reveal(BaseModel):
+    reason: str
 
 
 class Correction(BaseModel):
@@ -191,9 +196,21 @@ def conversation(conv_id: str, request: Request):
                         " WHERE tenant=? AND awb=? ORDER BY id", (conv["tenant"], conv["awb"]))
     for w in writes:
         w["payload"] = json.loads(w["payload"])
-    return {"conversation": _public(conv), "messages": messages, "writes": writes,
-            "timeline": timeline.show(store, conv["tenant"], conv["awb"]),
-            "summary": summary(conv, messages, writes),
+    public = _public(conv)
+    events = timeline.show(store, conv["tenant"], conv["awb"])
+    masked = _masked_for(request, conv_id)
+    if masked:                      # phone numbers and addresses hidden unless "Show" was used
+        parts = privacy.address_parts(conv["plan"], *[w["payload"] for w in writes])
+        public["plan"] = privacy.mask_address(conv["plan"])
+        for w in writes:
+            w["payload"] = privacy.mask_address(w["payload"])
+        for m in messages + events:
+            for field in ("text", "note", "why"):
+                if isinstance(m.get(field), str):
+                    m[field] = privacy.mask_text(m[field], parts)
+    return {"conversation": public, "messages": messages, "writes": writes, "masked": masked,
+            "timeline": events,
+            "summary": summary({**conv, "plan": public["plan"]}, messages, writes),
             "checks": [attempts.WHY_WORDS[w] for w in attempts.for_shipment(store, conv["tenant"], conv["awb"])]}
 
 
@@ -270,8 +287,41 @@ def person_message(conv_id: str, body: Text, request: Request):
     text = body.text.strip()[:1000]
     if not text:
         raise HTTPException(422, "Empty message")
+    if any(re.search(p, text, re.I) for p in PROMISES):
+        raise HTTPException(422, "Not sent: this reads like a promise of a refund, discount or free delivery. "
+                                 "Only the brand can promise those. Please reword it without the promise.")
     agent.add_message(store, conv_id, "person", text, "written by ops")
     return {"ok": True}
+
+
+# Words a desk person must not promise (all 4 languages). Checked before sending.
+PROMISES = [r"\b(refund|refunded|cashback|cash back|money back|compensat\w*|voucher|coupon|discount|waive\w*)\b",
+            r"\bfree\b.{0,20}\b(delivery|shipping|of cost|next time)\b|\b(delivery|shipping|order|it)\b.{0,20}\b(is|will be) free\b",
+            r"\d+\s*%\s*off\b",
+            r"\bpaise wapas\b|\bpaisa wapas\b|\bmuft\b|\bchhoot\b|\bchoot\b",
+            r"रिफंड|रिफ़ंड|पैसे वापस|पैसा वापस|छूट|मुफ़्त|मुफ्त|डिस्काउंट|कैशबैक",
+            r"இலவச|தள்ளுபடி|பணம் திரும்ப|ரீஃபண்ட்|கேஷ்பேக்"]
+SHOWN_FOR = timedelta(minutes=10)
+_shown = {}                         # conv_id -> when ops' "Show" ends (ops only, never judges)
+
+
+@router.post("/conversations/{conv_id}/reveal", dependencies=ops_only)
+def reveal(conv_id: str, body: Reveal, request: Request):
+    """Show the full phone and address for a while. Needs a reason, which is logged."""
+    store = request.app.state.store
+    conv = _conv(store, conv_id)
+    reason = body.reason.strip()[:200]
+    if len(reason) < 5:
+        raise HTTPException(422, "Please give a reason for showing the full details")
+    until = datetime.now(timezone.utc) + SHOWN_FOR
+    _shown[conv_id] = until
+    timeline.add(store, conv["tenant"], conv["awb"], "details_shown", by=request.state.role, reason=reason)
+    return {"ok": True, "until": until.isoformat()}
+
+
+def _masked_for(request, conv_id):
+    until = _shown.get(conv_id)
+    return not (request.state.role == "ops" and until and until > datetime.now(timezone.utc))
 
 
 @router.post("/conversations/{conv_id}/correct", dependencies=login_needed)

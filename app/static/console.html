@@ -382,7 +382,8 @@ function timelineItem(i) {   // one event, as a sentence with a coloured dot
     handback: ["Handed back to the agent", "info"],
     ndr_closed: ["NDR closed in the TMS", "good"],
     attempt_disputed: ["Customer disputes the attempt", "warn"],
-    attempt_flagged: ["Flagged for checking", "warn"]};
+    attempt_flagged: ["Flagged for checking", "warn"],
+    details_shown: [`Full phone and address shown${i.reason ? ": " + i.reason : ""}`, "warn"]};
   const [text, tone] = map[i.kind] || [i.kind.replaceAll("_", " "), ""];
   const tries = Array.isArray(i.tries) && i.tries.length > 1 ? ` after ${i.tries.length} tries` : "";
   return `<li class="${tone}"><div>${esc(text + tries)}</div>${i.why && i.kind !== "write_saved" ? `<div class="small muted">${esc(niceWhy(i.why))}</div>` : ""}<div class="t">${esc(when(i.at))}</div></li>`;
@@ -410,8 +411,12 @@ async function openConv(id, quiet) {
     ${c.chat_token ? `<p class="small"><a href="/c/${esc(c.chat_token)}" target="_blank" rel="noreferrer">Open the customer's view ↗</a></p>` : `<p class="small muted">Tester chat: it came through the test endpoints, so it has no customer page.</p>`}
     ${(d.checks || []).length ? `<div class="box check" style="margin-bottom:12px"><b>Needs checking</b><ul class="summary">${d.checks.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><div class="small muted">This is for a person to look at. It does not stop the rescue, and the courier's clock may be wrong.</div></div>` : ""}
     <div class="box"><b>Summary for a person</b><ul class="summary">${d.summary.map((l) => `<li>${esc(niceWhy(l))}</li>`).join("")}</ul></div>
-    <div class="sec"><h3>Chat</h3><div class="chat">${chat || `<div class="muted">No messages yet.</div>`}</div>
-      ${human && mayAct ? `<form class="form" id="sayForm" style="margin-top:12px"><input type="text" id="say" placeholder="Write to the customer" aria-label="Message to the customer" required><button class="btn primary">Send</button></form>` : ""}</div>
+    <div class="sec"><h3>Chat</h3>
+      <div class="small muted" style="margin-bottom:8px">${d.masked ? `Phone numbers and addresses are hidden.${role === "ops" ? ` <button class="link" id="showBtn">Show full details</button>` : " The judge view always hides them."}` : `Full details shown. This was logged with your reason.`}</div>
+      <form class="form" id="showForm" hidden style="margin-bottom:12px"><input type="text" id="showWhy" placeholder="Why do you need the full details?" aria-label="Reason for showing full details" required minlength="5"><button class="btn">Show</button></form>
+      <div class="chat">${chat || `<div class="muted">No messages yet.</div>`}</div>
+      ${human && mayAct ? `<form class="form" id="sayForm" style="margin-top:12px"><input type="text" id="say" placeholder="Write to the customer" aria-label="Message to the customer" required><button class="btn primary">Send</button></form>
+        <div class="small muted">Please don't promise refunds, discounts or free delivery: those messages are not sent.</div><div class="note" id="saymsg" role="alert"></div>` : ""}</div>
     <div class="sec"><h3>Changes sent to the TMS</h3><div class="writes">${d.writes.map(writeLine).join("") || `<div class="muted">Nothing sent yet. Nothing is sent until the customer says yes.</div>`}</div></div>
     <div class="sec"><h3>What happened, and why</h3><ol class="tl">${events.map(timelineItem).join("") || `<li>No events yet.</li>`}</ol></div>
     ${mayAct ? `<div class="sec"><h3>Fix a wrong re-attempt</h3><div class="box"><form class="form" id="fixForm">
@@ -420,7 +425,13 @@ async function openConv(id, quiet) {
         <div class="note" id="cmsg"></div></div></div>` : ""}`);
   if ($("takeover")) $("takeover").onclick = () => act(() => post(`/conversations/${id}/takeover`), id, "You hold this chat now. The agent is quiet.");
   if ($("handback")) $("handback").onclick = () => act(() => post(`/conversations/${id}/handback`), id, "The agent has the chat again.");
-  if ($("sayForm")) $("sayForm").onsubmit = (e) => { e.preventDefault(); act(() => post(`/conversations/${id}/messages`, {text: $("say").value}), id, "Sent to the customer."); };
+  if ($("sayForm")) $("sayForm").onsubmit = async (e) => {
+    e.preventDefault();
+    try { await post(`/conversations/${id}/messages`, {text: $("say").value}); toast("Sent to the customer."); openConv(id, true); }
+    catch (err) { $("saymsg").className = "note no"; $("saymsg").textContent = err.message; }   // stays on the page, the text is kept
+  };
+  if ($("showBtn")) $("showBtn").onclick = () => { $("showForm").hidden = false; $("showWhy").focus(); };
+  if ($("showForm")) $("showForm").onsubmit = (e) => { e.preventDefault(); act(() => post(`/conversations/${id}/reveal`, {reason: $("showWhy").value}), id, "Full details shown for 10 minutes. This was logged."); };
   if ($("fixForm")) $("fixForm").onsubmit = async (e) => {
     e.preventDefault();
     try { const r = await post(`/conversations/${id}/correct`, {date: $("cdate").value, slot: $("cslot").value, reason: $("creason").value});

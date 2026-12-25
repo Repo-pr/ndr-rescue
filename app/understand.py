@@ -387,7 +387,7 @@ def read_slot(text):
 PIN_WORDS = r"(pincode|pin code|pin|zip|पिनकोड|पिन|பின்கோடு|பின்)"
 NEAR_BEFORE = r"^(near|landmark|opp\.?|opposite|behind|next to|beside)\s+"
 NEAR_AFTER = r"\s+(ke paas|ke pass|के पास|அருகில்)$"
-INTRO = (r"^(my address (has )?changed[.,]?\s*(and )?(the |my )?new (one|address) is|(the )?new (one|address) is|"
+INTRO = (r"^(my address (has )?changed[.,]?\s*(and )?(the |my )?new (one|address) is|(the )?new (one is|address( is)?:?)|"
          r"address badal gaya( hai)?[.,]?\s*naya (address|pata) hai|पता बदल गया( है)?[।,]?\s*नया पता है|"
          r"முகவரி மாறிவிட்டது[.,]?\s*புதிய முகவரி|"
          r"my (home|house|flat|delivery) address is|my (house|home|flat) is|the delivery address is|"
@@ -454,7 +454,7 @@ def read_address(original):
 def read_pincode_only(text):
     """A message that just corrects the pincode: "Sorry, it's 400021 actually"."""
     digits = re.findall(r"\d+", text)
-    long_ones = [d for d in digits if len(d) >= 5]
+    long_ones = [d for d in digits if 5 <= len(d) <= 7]      # a 10-digit phone number is not a pincode
     if len(long_ones) == 1 and len(text) < 60:
         return long_ones[0]
     return None

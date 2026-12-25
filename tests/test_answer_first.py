@@ -125,3 +125,7 @@ def test_not_home_after_booking_goes_to_a_person_for_a_change(store, tms, fake, 
 ])
 def test_address_changed_lead_in_is_not_saved(text, line1):
     assert read_address(text)["line1"] == line1
+
+
+def test_new_address_without_is_is_not_saved_in_the_address():
+    assert read_address("new address Flat 302, Shanti Apartments, near SBI ATM, pincode 400021")["line1"] == "Flat 302, Shanti Apartments"
