@@ -510,8 +510,10 @@ def follow_up(store, clients):
                 add_message(store, c["id"], "agent", r, note)
 
 
-def nudge(store, now=None, remind_after=60, handoff_after=120, only=None):
+def nudge(store, now=None, remind_after=None, handoff_after=120, only=None):
     """No reply: one reminder, then a person. Reminders only 8 AM to 9 PM IST.
+    remind_after: minutes before the reminder; None means each brand's own
+    setting (today's server value unless the brand changed it).
     `only` limits it to one conversation (used by the sample runner)."""
     now = now or dates.now_ist()
     utc_now = now.astimezone(timezone.utc)
@@ -525,7 +527,8 @@ def nudge(store, now=None, remind_after=60, handoff_after=120, only=None):
         quiet = utc_now - last_agent
         with _lock(c["id"]):
             conv = load(store, c["id"])
-            if c["reminders"] == 0 and quiet >= timedelta(minutes=remind_after) and 8 <= now.hour < 21:
+            wait = remind_after if remind_after is not None else brands.get(store, c["brand"])["remind_after_min"]
+            if c["reminders"] == 0 and quiet >= timedelta(minutes=wait) and 8 <= now.hour < 21:
                 text = say("reminder", conv["lang"], name=conv["first_name"], brand=conv["brand"] or "your")
                 conv["reminders"] = 1
                 save(store, conv)

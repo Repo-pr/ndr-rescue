@@ -45,6 +45,7 @@ class BrandSettings(BaseModel):
     tone: str
     actions: list[str]
     languages: list[str]
+    remind_after_min: int | None = None
 
 
 class Reveal(BaseModel):
@@ -438,12 +439,14 @@ def demo_chat(body: Demo, request: Request):
 @router.get("/brands", dependencies=login_needed)
 def list_brands(request: Request):
     return {"brands": brands.all_brands(request.app.state.store), "actions": brands.ACTIONS,
-            "languages": brands.LANGUAGES, "tones": brands.TONES}
+            "languages": brands.LANGUAGES, "tones": brands.TONES,
+            "default_remind_after_min": config.REMIND_AFTER_MIN, "remind_range": brands.WAIT_RANGE}
 
 
 @router.post("/brands/{name}", dependencies=ops_only)
 def save_brand(name: str, body: BrandSettings, request: Request):
-    error = brands.save(request.app.state.store, name[:60], body.tone, body.actions, body.languages)
+    error = brands.save(request.app.state.store, name[:60], body.tone, body.actions, body.languages,
+                        body.remind_after_min)
     if error:
         raise HTTPException(422, error)
     return {"ok": True}

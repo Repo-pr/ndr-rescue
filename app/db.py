@@ -138,7 +138,7 @@ class Store:
         self.lock = threading.Lock()        # one statement at a time across threads
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(SCHEMA)
-        for table, column in (("conversations", "chat_token TEXT"),):
+        for table, column in (("conversations", "chat_token TEXT"), ("brands", "remind_after_min INTEGER")):
             try:                                      # an older database lacks the new column
                 self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
             except sqlite3.OperationalError:

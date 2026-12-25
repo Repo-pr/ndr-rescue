@@ -48,7 +48,7 @@ def run_once(store, make_tms, minute=0):
             log.exception("flush failed for one key")
     try:
         agent.follow_up(store, make_tms)
-        agent.nudge(store, remind_after=config.REMIND_AFTER_MIN, handoff_after=config.HANDOFF_AFTER_MIN)
+        agent.nudge(store, handoff_after=config.HANDOFF_AFTER_MIN)     # each brand's own reminder wait
     except Exception:
         log.exception("follow-up or reminder job failed")
     run_intake(store, make_tms, minute)

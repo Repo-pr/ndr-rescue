@@ -607,11 +607,14 @@ $("brandBtn").onclick = async () => {
       <div class="checks"><label>Tone <select id="tone${i}" ${off}>${b.tones.map((t) => `<option ${t === br.tone ? "selected" : ""}>${t}</option>`).join("")}</select></label></div>
       <div class="small muted">What the agent may do</div><div class="checks">${b.actions.map((a) => `<label><input type="checkbox" class="act${i}" value="${a}" ${br.actions.includes(a) ? "checked" : ""} ${off}> ${esc(nice[a] || a)}</label>`).join("")}</div>
       <div class="small muted">Languages</div><div class="checks">${b.languages.map((l) => `<label><input type="checkbox" class="lang${i}" value="${l}" ${br.languages.includes(l) ? "checked" : ""} ${off}> ${esc(LANG[l] || l)}</label>`).join("")}</div>
+      <div class="checks"><label>Reminder after <input type="number" id="wait${i}" value="${esc(br.remind_after_min)}" min="${b.remind_range[0]}" max="${b.remind_range[1]}" step="5" style="width:90px" ${off}> minutes of no reply</label>
+        <span class="small muted">Today's default is ${esc(b.default_remind_after_min)} minutes. Reminders go out only 8 AM to 9 PM.</span></div>
       ${role === "ops" ? `<button class="btn primary">Save ${esc(br.name)}</button>` : ""}</form>`).join(""));
   document.querySelectorAll(".brandForm").forEach((f) => f.onsubmit = async (e) => {
     e.preventDefault();
     const i = f.dataset.i, pick = (cls) => [...document.querySelectorAll("." + cls + i)].filter((x) => x.checked).map((x) => x.value);
-    try { await post("/brands/" + encodeURIComponent(f.dataset.name), {tone: $("tone" + i).value, actions: pick("act"), languages: pick("lang")});
+    try { await post("/brands/" + encodeURIComponent(f.dataset.name), {tone: $("tone" + i).value, actions: pick("act"), languages: pick("lang"),
+                                                                    remind_after_min: Number($("wait" + i).value) || null});
           toast(f.dataset.name + " saved."); }
     catch (err) { toast(err.message, true); }
   });
