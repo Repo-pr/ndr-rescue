@@ -73,12 +73,14 @@ def _to_address_readback(store, tms, fake, line="Flat 7, Rose Apts, near Metro M
 
 
 def test_yes_but_a_new_house_number_is_a_correction(store, tms, fake):
+    # Round 7: a short correction asks for the full line, then that line is read back.
     c = _to_address_readback(store, tms, fake)
     reply = send(store, tms, c, "yes but it is Flat 9")
-    assert fake.writes_sent() == 0
-    assert "Flat 9" in reply[-1], reply
+    assert fake.writes_sent() == 0 and any("full address line" in r for r in reply), reply
+    reply = send(store, tms, c, "Flat 9, Rose Apts")
+    assert "Flat 9, Rose Apts" in reply[-1], reply
     send(store, tms, c, "yes")
-    assert fake.ships["AWB0001"]["address"]["line1"].startswith("Flat 9")
+    assert fake.ships["AWB0001"]["address"]["line1"] == "Flat 9, Rose Apts"
 
 
 @pytest.mark.parametrize("text", ["landmark is wrong, it is near City Hospital", "the landmark is near City Hospital"])

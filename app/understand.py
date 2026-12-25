@@ -228,7 +228,7 @@ def still_wants(text, now):
     return False
 
 
-NEGATIVE = (r"\b(don'?t|dont|do not|no|not|never|stop|quit|nahi|nahin|mat|band|venaam|vendam|venam|pareshan)\b|"
+NEGATIVE = (r"\b(don'?t|dont|do not|no|not|never|stop|quit|nahi|nahin|mat|band|venaam|vendam|venam|pareshan|spam|spamming)\b|"
             r"नहीं|मत|बंद|परेशान|நிறுத்து|வேண்டாம்")
 
 
@@ -737,7 +737,7 @@ def read(original, now):
     wants = still_wants(text, now) and not starts_with_stop
     if (stop_hit or starts_with_stop) and not wants:  # "STOP" alone acts; "stop at the gate and call me" does not
         found["stop"] = True
-    elif (not wants or has(text, THIRD_PERSON)) and has(text, MSG_WORD, r"\b(spam\w*|stop)\b|\bस्पैम\b") and has(text, NEGATIVE) \
+    elif (not wants or has(text, THIRD_PERSON)) and has(text, MSG_WORD, r"\bspam\w*\b|स्पैम") and has(text, NEGATIVE) \
             and not has(text, NOT_ABOUT_MESSAGES) and not courier_only and not calls_only \
             and not has(text, r"wasting|idiot|time\b") \
             and not has(text, r"\b(don'?t|do not|never|pls don'?t|please don'?t)\s+stop\b") \
@@ -809,7 +809,8 @@ def read(original, now):
     if address and (address["pincode"] or address["bad_pincode"] or address["landmark"]):
         found["address"] = address
     elif address and address["line1"] and re.search(r"\d", address["line1"]) and "day" not in found \
-            and "slot" not in found and not read_pincode_only(text):
+            and "slot" not in found and not read_pincode_only(text) \
+            and (re.search(HOUSE, address["line1"].lower()) or re.search(STREET, address["line1"].lower())):
         found["address_line"] = address["line1"]      # one piece of an address sent in parts
     elif (pin := read_pincode_only(text)):
         found["pincode_only"] = pin

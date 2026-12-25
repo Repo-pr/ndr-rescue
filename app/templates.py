@@ -217,6 +217,12 @@ T = {
         "hi": "परेशानी के लिए माफ़ कीजिए। मैं यहीं रुकता हूँ। हमारी टीम के किसी व्यक्ति से बात करनी हो तो HELP लिखिए।",
         "ta": "சிரமத்திற்கு மன்னிக்கவும். இங்கே நிறுத்துகிறேன். எங்கள் குழுவில் ஒருவரிடம் பேச விரும்பினால் HELP என்று பதில் அனுப்புங்கள்.",
     },
+    "ask_full_line": {
+        "en": "Please send the full address line again: house number and street.",
+        "hinglish": "Kripya poori address line dobara bhejiye: makaan number aur gali/road.",
+        "hi": "कृपया पूरी पता लाइन फिर से भेजें: मकान नंबर और गली/सड़क।",
+        "ta": "முழு முகவரி வரியை மீண்டும் அனுப்புங்கள்: வீட்டு எண் மற்றும் தெரு.",
+    },
     "ask_stop": {
         "en": "Should we stop messaging you about this order? If yes, reply STOP. Your parcel is not affected by this.",
         "hinglish": "Kya hum is order ke baare mein message bhejna band kar dein? Haan to STOP likhiye. Isse aapke parcel par koi asar nahi padega.",

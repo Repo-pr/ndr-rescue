@@ -18,7 +18,7 @@ import secrets
 from app import ai, attempts, brands, dates, outbox, timeline
 from app.dates import check_reattempt, nearest_valid
 from app.templates import T, date_words, say, slot_words
-from app.understand import city_for, clear_yes, date_for, has_yes_word, language, read
+from app.understand import STREET, city_for, clear_yes, date_for, has_yes_word, language, read
 
 log = logging.getLogger("ndr.agent")
 
@@ -137,17 +137,27 @@ def _decide(store, tms, conv, found, now, text=""):
     allowed = (conv.get("brand_cfg") or brands.DEFAULT)["actions"]
 
     if found.get("stop"):                                    # the only write with no YES
-        outbox.write(store, tms, conv["awb"], "opt_out", {})
-        store.run("INSERT OR IGNORE INTO opt_outs(tenant, awb, created_at) VALUES(?,?,?)",
-                  (conv["tenant"], conv["awb"], _now()))
-        conv["state"], conv["plan"] = "opted_out", None
-        return [say("opted_out", lang)], "STOP: opted out, no YES needed"
+        return _opt_out(store, tms, conv), "STOP: opted out, no YES needed"
 
     if conv["state"] == "human":
         return [], "a person is handling this conversation"
 
+    plan = conv["plan"] or {}
+    if plan.get("asked") == "stop":
+        # Our last question was "Should we stop messaging you?". It owns this answer.
+        conv["plan"] = {k: v for k, v in plan.items() if k != "asked"} or None
+        if not conv["plan"] and conv["state"] == "confirm":
+            conv["state"] = "open"
+        if has_yes_word(text) and not found.get("no") and not found.get("unsure"):
+            return _opt_out(store, tms, conv), "said yes to our stop question: opted out"
+        if found.get("no") and not any(k in found for k in ("day", "slot", "address", "return", "prepaid")):
+            again = _last_read_back(store, conv) if conv["state"] == "confirm" else None
+            return ([again] if again else _back_question(conv)), "said no to our stop question: carried on"
+
     if found.get("stop_unsure") and not found.get("handoff"):
         # Messages and a "no" together, with no sure reading: ask, never read a return or a day.
+        # The question owns the next yes: a yes opts out, it never confirms the plan.
+        conv["plan"] = {**(conv["plan"] or {}), "asked": "stop"}
         return [say("ask_stop", lang)], "messages and a no, not a sure opt-out: asked whether to stop, nothing written"
 
     if found.get("handoff"):
@@ -197,6 +207,12 @@ def _decide(store, tms, conv, found, now, text=""):
         found = {**found, "address": {"line1": None, "landmark": landmark, "pincode": None, "bad_pincode": None}}
     changes = _changes(found, plan, now)
 
+    if conv["state"] == "confirm" and plan.get("action") == "address" and has_yes_word(text) \
+            and not found.get("no") and not found.get("unsure") and ("day" in found or "slot" in found) \
+            and not any(k in found for k in ("address", "address_line", "pincode_only")):
+        # "yes come after 6" to the address read-back: the yes is for the address. Save it; the
+        # time is asked next (an address change re-plans the delivery).
+        return _execute(store, tms, conv, plan, now)
     if conv["state"] == "confirm" and found.get("yes") and not found.get("no") and not changes \
             and not found.get("money") and clear_yes(text, also=PLAN_WORDS.get(plan.get("action"), ())):
         return _execute(store, tms, conv, plan, now)
@@ -265,6 +281,17 @@ def _decide(store, tms, conv, found, now, text=""):
         # A plan is waiting for YES: read it back again, so a later "ok" answers the plan they can see.
         return [say("redirect_short", lang), again], f"not understood ({conv['unclear']}): read the plan back again"
     return [say("redirect", lang)], f"not understood ({conv['unclear']}): steered back to the delivery"
+
+
+def _opt_out(store, tms, conv):
+    """STOP. Saved on our side first, so a crash or a server update between here and the
+    TMS can never lose it; the outbox row saved before sending finishes the TMS side."""
+    store.run("INSERT OR IGNORE INTO opt_outs(tenant, awb, created_at) VALUES(?,?,?)",
+              (conv["tenant"], conv["awb"], _now()))
+    conv["state"], conv["plan"] = "opted_out", None
+    save(store, conv)
+    outbox.write(store, tms, conv["awb"], "opt_out", {})
+    return [say("opted_out", conv["lang"])]
 
 
 def _last_sent(store, conv, key):
@@ -463,6 +490,12 @@ def _is_address(conv, found, plan):
     return collecting or (conv["reason"] == "ADDRESS_ISSUE" and "day" not in found and "slot" not in found)
 
 
+def _full_line(line):
+    """A full address line: a house number and a street or area ("Flat 9, Lake Road")."""
+    low = line.lower()
+    return bool(re.search(r"\d", low)) and bool(re.search(STREET, low) or len([p for p in low.split(",") if p.strip()]) >= 2)
+
+
 def _address(tms, conv, found, plan):
     lang = conv["lang"]
     draft = {k: plan.get(k) for k in ("line1", "landmark", "pincode", "city") if plan.get(k)} \
@@ -470,6 +503,14 @@ def _address(tms, conv, found, plan):
     new = dict(found.get("address") or {})
     if found.get("address_line"):
         new["line1"] = found["address_line"]
+    if draft.get("line1") and new.get("line1") and not _full_line(new["line1"]):
+        # "no, Flat 9", "2nd floor": never let a piece replace the whole line. Ask for it again.
+        draft["line1"] = None
+        for k in ("landmark", "pincode", "city"):
+            if new.get(k):
+                draft[k] = new[k]
+        conv["plan"], conv["state"], conv["unclear"] = {"action": "address_draft", **draft}, "open", 0
+        return [say("ask_full_line", lang)], "short correction to the address line: asked for the full line"
     for k in ("line1", "landmark", "pincode", "city"):
         if new.get(k):
             draft[k] = new[k]
@@ -518,6 +559,8 @@ def _execute(store, tms, conv, plan, now):
     else:
         conv["state"] = "open"
         return [say("redirect", lang)], "YES with nothing to confirm"
+    conv["state"] = "processing"                            # saved first: after a crash, follow_up tells them
+    save(store, conv)
     out = outbox.write(store, tms, conv["awb"], action, payload)
     note = f"YES: wrote {action}, outbox said {out.result}" + (f" ({out.code})" if out.code else "")
     if out.result in ("done", "duplicate"):
@@ -567,7 +610,9 @@ def follow_up(store, clients):
             c = load(store, conv["id"])
             if c is None or c["state"] != "processing" or not c["plan"]:
                 continue
-            action = c["plan"]["action"]
+            action = c["plan"].get("action")
+            if not action:
+                continue
             row = store.rows("SELECT status, response FROM outbox WHERE tenant=? AND awb=? AND action=?"
                              " ORDER BY id DESC LIMIT 1", (c["tenant"], c["awb"], action))
             if not row or row[0]["status"] == "pending":
