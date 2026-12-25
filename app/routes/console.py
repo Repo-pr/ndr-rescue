@@ -134,6 +134,7 @@ def attempt_check(request: Request, label: str = ""):
 def metrics(request: Request):
     """Contacted, resolved, rescued %, time to resolve: one block per data label."""
     store = request.app.state.store
+    now = datetime.now(timezone.utc)
     convs = store.rows("SELECT c.id, c.tenant, c.awb, c.state, c.created_at, c.updated_at, n.source, n.cod_amount"
                        " FROM conversations c LEFT JOIN ndrs n ON n.conversation_id = c.id")
     rescued_writes = {(r["tenant"], r["awb"]): r["updated_at"] for r in store.rows(
@@ -161,11 +162,31 @@ def metrics(request: Request):
             "median_minutes_to_resolve": round(statistics.median(minutes), 1) if minutes else None,
             "rupees_rescued": sum(c["cod_amount"] or 0 for c in rescued),
             "needs_person": sum(1 for c in mine if c["state"] == "human"),
+            # How long the oldest chat in "Needs a person" has waited since it got there.
+            "longest_wait_minutes": round(max((now - _t(c["updated_at"])).total_seconds() / 60
+                                              for c in waiting)) if (waiting := [c for c in mine if c["state"] == "human"]) else None,
         }
     open_ndrs = store.rows("SELECT COUNT(*) n, COALESCE(SUM(cod_amount),0) rs FROM ndrs WHERE status='open'"
                            " AND source IN ('poll','webhook')")[0]
     out["live"]["open_ndrs"], out["live"]["rupees_at_risk"] = open_ndrs["n"], open_ndrs["rs"]
     return out
+
+
+@router.get("/activity", dependencies=login_needed)
+def activity(request: Request, label: str = "live", limit: int = 15):
+    """The latest things that happened, newest first. Event kinds only: no messages, no addresses."""
+    sources = [s for s, lab in LABEL.items() if lab == label] or ["-"]
+    rows = request.app.state.store.rows(
+        "SELECT e.at, e.awb, e.kind, e.detail, (SELECT n.conversation_id FROM ndrs n WHERE n.tenant = e.tenant"
+        " AND n.awb = e.awb AND n.conversation_id IS NOT NULL LIMIT 1) AS conversation_id FROM events e"
+        " WHERE e.kind NOT IN ('write_saved', 'details_shown') AND EXISTS (SELECT 1 FROM ndrs n WHERE"
+        f" n.tenant = e.tenant AND n.awb = e.awb AND n.source IN ({','.join('?' * len(sources))}))"
+        " ORDER BY e.id DESC LIMIT ?", (*sources, max(1, min(limit, 50))))
+    feed = []
+    for r in rows:
+        detail = json.loads(r.pop("detail") or "{}")
+        feed.append({**r, **{k: detail[k] for k in ("action", "result") if k in detail}})
+    return feed
 
 
 def _t(text):

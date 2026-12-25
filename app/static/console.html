@@ -90,6 +90,9 @@
   .cmp th { text-align:left; color:var(--muted); font-weight:500; padding:4px 6px; }
   .cmp td { padding:6px; border-top:1px solid var(--line); vertical-align:top; }
   .cmp tr.diff td { background:var(--bad-soft); }
+  .feed { list-style:none; margin:0; padding:0 16px 12px; max-height:240px; overflow:auto; font-size:13px; }
+  .feed li { display:flex; gap:10px; align-items:baseline; padding:5px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .feed .t { color:var(--faint); min-width:110px; }
   .box.check { border-color:#fcd34d; background:var(--warn-soft); }
   .pill.bad { background:var(--bad-soft); color:var(--bad); }
   .pill.info { background:var(--accent-soft); color:var(--accent); }
@@ -161,6 +164,8 @@
     .tiles { grid-template-columns:repeat(2, 1fr); gap:8px; }
     .tile { padding:10px 12px; } .tile .v { font-size:19px; }
     .detail { padding:14px; }
+    .feed li > span:last-child { flex-basis:100%; }     /* the sentence on its own line */
+    .feed .t { min-width:0; }
     .page { padding:12px 12px 32px; }
     .msg { max-width:92%; }
   }
@@ -202,6 +207,11 @@
       <summary id="checkTitle">Attempt check</summary>
       <p class="small muted" style="padding:0 16px">Failed attempts a person should look at: the customer says nobody came or they never refused, or the courier stamped the attempt between 10 PM and 7 AM India time. "Needs checking" is not a verdict, because the courier's clock may be wrong. A flag never stops the rescue.</p>
       <div class="cols" id="checkCols"></div>
+    </details>
+
+    <details class="panel checkpanel" id="feedPanel">
+      <summary id="feedTitle">Latest activity</summary>
+      <ul class="feed" id="feed" aria-live="polite"></ul>
     </details>
 
     <div class="grid">
@@ -287,13 +297,14 @@ async function loadMetrics() {
       ["Rescued", m.rescued + (m.rescued_pct == null ? "" : ` · ${m.rescued_pct}%`), "Resolved chats where the parcel stays with the customer: a new slot, a fixed address or paying online. Always part of Resolved. The % is of Contacted."],
       ["Median time to resolve", time, "Half of resolved chats took less than this, from our first message to the outcome in the TMS."],
       ["₹ rescued", rupees(m.rupees_rescued), "Cash-on-delivery value of the rescued parcels."],
-      ["Needs a person", m.needs_person, "Chats handed to the desk: damage, already paid, 'call me', or not understood three times."]];
+      ["Needs a person" + (m.longest_wait_minutes == null ? "" : ` · longest wait ${m.longest_wait_minutes < 1 ? "under 1" : m.longest_wait_minutes} min`), m.needs_person,
+       "Chats handed to the desk: damage, already paid, 'call me', or not understood three times. 'Longest' is how long the oldest of them has waited."]];
     if (label === "live") tiles.push(["Open NDRs", m.open_ndrs, "Failed deliveries in the TMS that are still open."],
                                      ["₹ at risk", rupees(m.rupees_at_risk), "Cash-on-delivery value of the open NDRs."]);
     $("tiles").innerHTML = tiles.map(([k, v, why], i) => `<div class="tile" tabindex="0" aria-describedby="tip${i}">
       <div class="v">${esc(v)}</div><div class="k">${esc(k)} <span aria-hidden="true">ⓘ</span></div>
       <div class="tip" role="tooltip" id="tip${i}">${esc(why)}</div></div>`).join("");
-    loadChecks();
+    loadChecks(); loadFeed();
     $("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN", {hour: "numeric", minute: "2-digit"});
   } catch (err) { $("tiles").innerHTML = `<div class="tile"><span class="muted">Couldn't load the numbers. ${esc(err.message)}</span></div>`; }
 }
@@ -307,6 +318,24 @@ async function loadChecks() {
     $("checkCols").innerHTML = table("Why", c.by_why, (r) => r.words) + table("By city", c.by_city, (r) => r.name)
       + table("By reason", c.by_reason, (r) => REASON[r.name] || r.name);
   } catch (err) { /* the panel is extra; the list still works without it */ }
+}
+
+function feedWords(e) {   // one event in the feed, as a short sentence
+  const act = ACTION[e.action] || e.action || "change";
+  return ({ndr_found: "Failed delivery found", contacted: "First message sent", ndr_closed: "NDR closed in the TMS",
+    write_sent: e.result === "done" ? `${act} saved in the TMS` : `${act}: ${e.result || "sent"}`, correction: "Slot corrected by a person",
+    takeover: "A person took over", handback: "Handed back to the agent", attempt_disputed: "Customer disputes the attempt",
+    attempt_flagged: "Flagged for checking"})[e.kind] || e.kind.replaceAll("_", " ");
+}
+async function loadFeed() {
+  try {
+    const feed = await api("/activity?label=" + label);
+    $("feedTitle").textContent = feed.length ? `Latest activity · ${feedWords(feed[0])}, ${when(feed[0].at)}` : "Latest activity";
+    $("feed").innerHTML = feed.map((e) => `<li><span class="t">${esc(when(e.at))}</span>
+      ${e.conversation_id ? `<button class="link" data-feed="${esc(e.conversation_id)}">${esc(e.awb)}</button>` : `<span class="awb">${esc(e.awb)}</span>`}
+      <span>${esc(feedWords(e))}</span></li>`).join("") || `<li class="muted">Nothing yet.</li>`;
+    document.querySelectorAll("[data-feed]").forEach((b) => b.onclick = () => openConv(b.dataset.feed));
+  } catch (err) { /* the feed is extra; the list still works without it */ }
 }
 
 // ------------------------------------------------------------ the list
