@@ -87,3 +87,22 @@ def test_no_issue_is_a_clear_yes(store, tms, fake, lang, text):
     send(store, tms, c, {"en": "tomorrow evening", "hinglish": "kal shaam"}[lang])
     send(store, tms, c, text)
     assert fake.bookings("AWB0001") == 1, text
+
+
+# ---- from the research list (26 Dec): checked after 15897fc, these were still wrong
+@pytest.mark.parametrize("text", ["thiruppi anuppadheenga", "நாளை அனுப்ப வேண்டாம்", "stop sending the wrong boy"])
+def test_research_list_not_an_opt_out(text):
+    found = understand.read(text, FIXED_NOW)
+    assert not found.get("stop"), (text, found)
+
+
+@pytest.mark.parametrize("text", ["நாளை அனுப்ப வேண்டாம்", "I never said return it", "I didn't say cancel"])
+def test_research_list_not_a_return(text):
+    found = understand.read(text, FIXED_NOW)
+    assert not found.get("return"), (text, found)
+
+
+@pytest.mark.parametrize("text,slot", [("सुबह मत भेजो, शाम को भेजो", "evening"), ("subah mat bhejo, shaam ko bhejo", "evening"),
+                                       ("don't send in the morning, send in the evening", "evening")])
+def test_a_slot_said_with_dont_send_is_refused(text, slot):
+    assert understand.read(text, FIXED_NOW).get("slot") == slot, text

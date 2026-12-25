@@ -160,7 +160,9 @@ DONT_SEND = [r"मत भेजो|मत भेजना|न भेजें|�
              r"அனுப்பாதீ|அனுப்பாதே|அனுப்ப வேண்டாம்|அனுப்பவேண்டாம்", r"\b(anuppadh?ee?nga|anuppadhe|anuppa vendam|anupadheenga)\b"]
 # Words that show the "don't send" is about the parcel, not about messages.
 ABOUT_PARCEL = [r"\b(back|return|returned|parcel|package|order|it)\b", r"\b(wapas|vapas|parcel|order)\b",
-                r"वापस|पार्सल|ऑर्डर|लौटा", r"திருப்பி|பார்சல்|ஆர்டர்", r"\bthirumbi\b"]
+                r"वापस|पार्सल|ऑर्डर|लौटा", r"திருப்பி|பார்சல்|ஆர்டர்", r"\b(thirumbi|thiruppi|thirupi)\b"]
+# "Stop sending the wrong boy" is about the courier, not about messages.
+NOT_ABOUT_MESSAGES = r"\bstop sending (the |that |this |a )?(wrong |same )?(boy|guy|man|person|courier|rider|delivery)"
 
 
 ABUSE = [r"\b(idiots?|stupid|useless|nonsense|worst|hell|bloody|damn|fools?|rubbish|pathetic|shut up)\b",
@@ -183,7 +185,7 @@ RETURN_ACT = [r"\breturn (it|the parcel|this)\b", r"\bsend it back\b", r"\bcance
               r"\btake (it|this|that|the parcel|the order|the package)? ?back\b", r"திருப்பி (எடுத்து|எடுத்துட்டு)",
               r"\bthirumbi (eduthu|eduthuttu)", RETURN_KAR,
               r"wapas (le ja|bhej)", r"वापस (ले|भेज)|रद्द|कैंसल|कैन्सल", r"திருப்பி அனுப்பு|ரத்து"]
-KEEP = [r"(do not|don'?t|dont|never) (cancel|return)", r"(do not|don'?t|dont|never) (send|ship) (it |the parcel |the order )?back",
+KEEP = [r"(do not|don'?t|dont|never) (cancel|return)", r"\b(never|didn'?t|did not|not) (said|say) (to )?(return|cancel)", r"(do not|don'?t|dont|never) (send|ship) (it |the parcel |the order )?back",
         r"திருப்பி அனுப்ப(ாதீ|ாதே| வேண்டாம்|வேண்டாம்)", r"\bthirumbi anuppa(dh?ee?nga| vendam)\b", r"(do not|don'?t|dont) want to (cancel|return)",
         r"cancel mat|wapas mat|return mat",
         r"रद्द मत|वापस मत", r"ரத்து செய்ய வேண்டாம்"]
@@ -389,8 +391,8 @@ def _offset_to(now, day_num, month):
     return None
 
 
-NOT_BEFORE = r"(\bnot|\bnahi|\bnahin)\s+$"
-NOT_AFTER = r"^\s+(nahi|nahin|नहीं|வேண்டாம்|இல்லை|illa|venam)"
+NOT_BEFORE = r"((\bnot|\bnahi|\bnahin)\s+|\b(don'?t|do not) send( it)?( in the| in| on the| on)?\s+)$"
+NOT_AFTER = r"^\s+(nahi|nahin|नहीं|வேண்டாம்|இல்லை|illa|venam|mat\b|मत|அனுப்பாதீ|அனுப்ப வேண்டாம்)"
 
 
 # Slot windows in hours (IST). The same start times as dates.SLOT_START.
@@ -527,7 +529,7 @@ def read(original, now):
     """Everything the rules can see in one message. Keys only appear when found."""
     text = clean(original)
     found = {}
-    if has(text, *STOP) and not has(text, r"wasting|idiot|time\b"):
+    if has(text, *STOP) and not has(text, r"wasting|idiot|time\b") and not has(text, NOT_ABOUT_MESSAGES):
         found["stop"] = True
     elif has(text, *DONT_SEND) and not has(text, *ABOUT_PARCEL) and not _days_in(text, now) \
             and not read_slot(text):
@@ -560,6 +562,8 @@ def read(original, now):
         found["prepaid"] = True
     if has(text, *RETURN) and not has(text, *KEEP) and not found.get("handoff"):
         found["return"] = True
+    if found.get("return") and has(text, *DONT_SEND) and (_days_in(text, now) or has(text, *[p for ps in SLOTS.values() for p in ps])):
+        del found["return"]                          # "நாளை அனுப்ப வேண்டாம்": not tomorrow, not a return
     if found.get("return") and (read_day(text, now) is not None or read_slot(text)) \
             and not has(text, *RETURN_ACT):
         # "I didn't want it, but send it tomorrow morning": a delivery request.
