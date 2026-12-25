@@ -257,7 +257,10 @@ RETURN_ACT = [r"\breturn (it|the parcel|this)\b", r"\bsend it back\b", r"\bcance
               r"\bthirumbi (eduthu|eduthuttu)", RETURN_KAR,
               r"wapas (le ja|bhej)", r"वापस (ले|भेज)|रद्द|कैंसल|कैन्सल", r"திருப்பி அனுப்பு|ரத்து"]
 KEEP = [r"(do not|don'?t|dont|never) (cancel|return)",
-        r"\b(if|agar)\b.*\b(again|late|phir|fir|dobara)\b.*\b(return|cancel|wapas)",     # a warning, not a request r"\b(don'?t|do not)\s+want\s+to\s+(pay|use|do)\b",
+        r"\b(if|agar)\b.*\b(again|late|phir|fir|dobara)\b.*\b(return|cancel|wapas)",     # a warning, not a request
+        # "मुझे देरी नहीं चाहिए" (I don't want delays): the thing not wanted comes first in Hindi and Tamil.
+        r"\b(delay|delays|deri|der|late|tension|problem|call|calls|messages?|baar baar|pareshani)\s+(bilkul\s+)?(nahi|nahin)\s+chahiye",
+        r"(देरी|देर|परेशानी|कॉल|लेट|मैसेज|टेंशन)\s*(बिल्कुल\s*)?नहीं चाहिए", r"(தாமதம்|லேட்|கால்|தொல்லை|மெசேஜ்)\S*\s*வேண்டாம்", r"\b(don'?t|do not)\s+want\s+to\s+(pay|use|do)\b",
         # "I didn't cancel anything", "why would I return it", "किसने कहा नहीं चाहिए? मुझे चाहिए"
         r"\b(didn'?t|did not|never|haven'?t|have not)\s+(cancel|return|refuse)\w*",
         r"\b(never|didn'?t|did not)\s+(say|said)\s+(that\s+)?(i\s+)?(don'?t|do not)\s+want",
@@ -740,8 +743,8 @@ def read(original, now):
     stop_hit = has(text, *STOP) and not has(text, r"wasting|idiot|time\b") and not has(text, NOT_ABOUT_MESSAGES) \
         and not courier_only and not calls_only
     starts_with_stop = re.match(r"\s*stop\s*([.!,:;\-–—]|$)|\s*stop (this|it|now)[.! ]*$", text) or any(
-        re.fullmatch(r"\s*((please|pls|plz|ok|okay|so|just|now|bas)\s+)?stop(\s+(it|now|please|this|pls))?\s*", part)
-        for part in re.split(r"[.!?\n]+", text)[1:])          # "enough!! stop.", "I said no. Stop"
+        re.fullmatch(r"\s*((please|pls|plz|ok|okay|so|just|now|bas|not interested|no)[\s,]+)*stop(\s+(it|now|please|this|pls))?\s*", part)
+        for part in re.split(r"[.!?\n]+", text))             # "enough!! stop.", "Not interested, stop.", "ok ok stop."
     wants = still_wants(text, now) and not starts_with_stop
     if (stop_hit or starts_with_stop) and not wants:  # "STOP" alone acts; "stop at the gate and call me" does not
         found["stop"] = True

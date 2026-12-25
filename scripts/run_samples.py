@@ -53,7 +53,7 @@ from app.templates import T as TEMPLATES, say        # noqa: E402
 # outcomes by their fixed replies, in every language.
 REPLY_NOTES = {say(k, lang): note for lang in ("en", "hinglish", "hi", "ta")
                for k, note in (("close_abuse", "closed politely"), ("no_promise", "no promise"),
-                               ("no_promise_short", "no promise"), ("redirect", "steered back"))}
+                               ("no_promise_short", "no promise"), ("redirect", "steered back"), ("menu", "steered back"))}
 # Replies that carry a name, an amount or a brand: the template with each {field} as "anything".
 REPLY_SHAPES = [(re.compile(re.sub(r"\\\{\w+\\\}", ".+", re.escape(TEMPLATES[k][lang])), re.S), note)
                 for lang in ("en", "hinglish", "hi", "ta")

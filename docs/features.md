@@ -22,3 +22,23 @@ number.
 
 **Code:** `app/scorecard.py` (one function, `build`), endpoint `GET /api/console/scorecard?label=`,
 tests in `tests/test_scorecard.py`.
+
+## Numbered menu when nothing is understood
+
+**What it does:** when the rules (and the AI step) understand nothing, the agent answers in the
+customer's language: "I can only help with this delivery. Reply with a number: 1 another day, 2 fix
+the address, 3 return the parcel, 4 talk to a person." It catches every sentence nobody thought of.
+
+**Rules:** a number counts only as the very next message, and only a bare number ("4", "4."), so
+"kal 4 baje" is a time, not a choice. 1 asks for a day and time, 2 asks for the address, 3 reads the
+return back and waits for YES, 4 hands the chat to a person. Nothing is written without the usual
+read-back and YES. The reply keeps its first sentence and stays one message, so the test endpoints'
+shape doesn't change.
+
+**Code:** `_menu_choice` and the `asked = "menu"` mark in `app/agent.py`, tests in `tests/test_menu.py`.
+
+## Questions own their answer
+
+When the agent asks something other than "Reply YES" (the numbered menu, or "Should we stop messaging
+you?"), it marks the plan with `asked`. The next message answers that question first: a yes to the stop
+question opts out and never confirms a booking waiting underneath it.

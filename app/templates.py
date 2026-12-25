@@ -205,6 +205,12 @@ T = {
         "en": "I can only help with this delivery.", "hinglish": "Main sirf is delivery mein madad kar sakta hoon.",
         "hi": "मैं सिर्फ़ इस डिलीवरी में मदद कर सकता हूँ।", "ta": "இந்த டெலிவரிக்கு மட்டுமே என்னால் உதவ முடியும்.",
     },
+    "menu": {
+        "en": "I can only help with this delivery. Reply with a number: 1 another day, 2 fix the address, 3 return the parcel, 4 talk to a person.",
+        "hinglish": "Main sirf is delivery mein madad kar sakta hoon. Number likhiye: 1 doosra din, 2 address theek karein, 3 parcel wapas bhejein, 4 kisi vyakti se baat.",
+        "hi": "मैं सिर्फ़ इस डिलीवरी में मदद कर सकता हूँ। नंबर लिखें: 1 दूसरा दिन, 2 पता ठीक करें, 3 पार्सल वापस भेजें, 4 किसी व्यक्ति से बात।",
+        "ta": "இந்த டெலிவரியில் மட்டுமே என்னால் உதவ முடியும். எண்ணை அனுப்புங்கள்: 1 வேறு நாள், 2 முகவரியைத் திருத்த, 3 பார்சலைத் திருப்பி அனுப்ப, 4 ஒருவரிடம் பேச.",
+    },
     "redirect": {
         "en": "I can only help with this delivery. When should we deliver, or would you like us to return the parcel?",
         "hinglish": "Main sirf is delivery mein madad kar sakta hoon. Kab deliver karein, ya parcel wapas bhej dein?",
@@ -216,6 +222,12 @@ T = {
         "hinglish": "Pareshani ke liye maaf kijiye. Main yahin rukta hoon. Hamari team ke kisi vyakti se baat karni ho toh HELP likhiye.",
         "hi": "परेशानी के लिए माफ़ कीजिए। मैं यहीं रुकता हूँ। हमारी टीम के किसी व्यक्ति से बात करनी हो तो HELP लिखिए।",
         "ta": "சிரமத்திற்கு மன்னிக்கவும். இங்கே நிறுத்துகிறேன். எங்கள் குழுவில் ஒருவரிடம் பேச விரும்பினால் HELP என்று பதில் அனுப்புங்கள்.",
+    },
+    "noted_after_saving": {
+        "en": "Noted. Your change is being saved now; I'll confirm the delivery time as soon as it is done.",
+        "hinglish": "Theek hai. Aapka badlav abhi save ho raha hai; hote hi main delivery ka samay confirm karunga.",
+        "hi": "ठीक है। आपका बदलाव अभी सहेजा जा रहा है; होते ही मैं डिलीवरी का समय पक्का करूँगा।",
+        "ta": "சரி. உங்கள் மாற்றம் இப்போது சேமிக்கப்படுகிறது; முடிந்ததும் டெலிவரி நேரத்தை உறுதிப்படுத்துகிறேன்.",
     },
     "ask_full_line": {
         "en": "Please send the full address line again: house number and street.",

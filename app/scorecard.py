@@ -85,7 +85,7 @@ def build(store, sources, now=None):
             "SELECT m.created_at at FROM messages m JOIN conversations c ON c.id = m.conversation_id"
             " WHERE c.tenant=? AND c.awb=? AND m.sender='person'", (tenant, awb))]
         person += [_t(r["at"]) for r in store.rows(
-            "SELECT at FROM events WHERE tenant=? AND awb=? AND kind IN ('slot_corrected','details_shown','handback')",
+            "SELECT at FROM events WHERE tenant=? AND awb=? AND kind IN ('correction','details_shown','handback')",
             (tenant, awb))]
         minutes, open_now = _desk_minutes(events, person, now)
         desk, still_open, handed = desk + minutes, still_open + open_now, handed + bool(events)

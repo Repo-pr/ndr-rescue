@@ -143,6 +143,11 @@ def _decide(store, tms, conv, found, now, text=""):
         return [], "a person is handling this conversation"
 
     plan = conv["plan"] or {}
+    if plan.get("asked") == "menu":
+        conv["plan"] = {k: v for k, v in plan.items() if k != "asked"} or None
+        choice = re.fullmatch(r"\s*([1-4])\s*[.)!]?\s*", text)
+        if choice:                                       # only a bare number right after the menu
+            return _menu_choice(conv, choice.group(1), allowed)
     if plan.get("asked") == "stop":
         # Our last question was "Should we stop messaging you?". It owns this answer.
         conv["plan"] = {k: v for k, v in plan.items() if k != "asked"} or None
@@ -177,10 +182,23 @@ def _decide(store, tms, conv, found, now, text=""):
         back = [say("ask_when", lang)] if conv["state"] == "open" and not conv["plan"] else _back_question(conv)
         return [say("sorry_dispute", lang)] + back, "customer disputes the attempt: said sorry, flagged it, asked again"
 
+    if conv["state"] == "processing" and ("day" in found or "slot" in found) \
+            and (conv["plan"] or {}).get("action") in ("prepaid", "address"):
+        # An address fix or a switch to online payment is being sent; a day is the natural next step.
+        # Keep it and read it back once the change is saved (follow_up does that).
+        p = conv["plan"]
+        nxt = dict(p.get("next") or {})
+        if "day" in found:
+            nxt["date"] = date_for(found["day"], now)
+        if "slot" in found:
+            nxt["slot"] = found["slot"]
+        conv["plan"] = {**p, "next": nxt}
+        return [say("noted_after_saving", lang)], "a change is being sent: kept the day for after it is saved"
     if conv["state"] == "processing" and ("day" in found or "slot" in found or found.get("not_home")):
-        # A booking is being sent: a new day now can't be applied safely, so a person handles it
-        # (and the customer is told the first booking may still go through).
+        # A booking is being sent: a new day now can't be applied safely, so a person handles it.
+        # follow_up still tells the customer how the first booking ended (pending_tell).
         conv["state"] = "human"
+        conv["plan"] = {**(conv["plan"] or {}), "pending_tell": True}
         return [say("after_booking_change", lang)], "a booking is being sent: wants a change, a person must do it"
 
     if conv["state"] == "done":                              # after a booking (or a return)
@@ -286,7 +304,26 @@ def _decide(store, tms, conv, found, now, text=""):
     if conv["state"] == "confirm" and (again := _last_read_back(store, conv)):
         # A plan is waiting for YES: read it back again, so a later "ok" answers the plan they can see.
         return [say("redirect_short", lang), again], f"not understood ({conv['unclear']}): read the plan back again"
-    return [say("redirect", lang)], f"not understood ({conv['unclear']}): steered back to the delivery"
+    # A numbered menu catches every sentence nobody thought of. The next message owns it.
+    conv["plan"] = {**(conv["plan"] or {}), "asked": "menu"}
+    return [say("menu", lang)], f"not understood ({conv['unclear']}): steered back to the delivery with the numbered menu"
+
+
+def _menu_choice(conv, number, allowed):
+    """1 another day, 2 fix the address, 3 return, 4 a person. Writes still need the read-back and YES."""
+    lang = conv["lang"]
+    conv["unclear"] = 0
+    if number == "1":
+        conv["state"], conv["plan"] = "open", None
+        return [say("ask_when", lang)], "menu 1: asked for a day and slot"
+    if number == "2" and "address" in allowed:
+        conv["state"], conv["plan"] = "open", {"action": "address_draft"}
+        missing = ", ".join(say(f"part_{k}", lang) for k in ("line1", "landmark", "pincode"))
+        return [say("ask_address", lang, missing=missing)], "menu 2: asked for the address"
+    if number == "3" and "rto" in allowed:
+        conv["plan"], conv["state"] = {"action": "rto"}, "confirm"
+        return [say("confirm_rto", lang)], "menu 3: confirm return before writing"
+    return _handoff(conv, f"menu {number}: hand to a person")
 
 
 def _opt_out(store, tms, conv):
@@ -611,10 +648,12 @@ def _done(conv, plan, out):
 # ---------------------------------------------------------------- every minute
 def follow_up(store, clients):
     """Conversations waiting on a pending write: tell the customer once it is done."""
-    for conv in store.rows("SELECT id FROM conversations WHERE state='processing'"):
+    for conv in store.rows("SELECT id FROM conversations WHERE state='processing'"
+                           " OR (state='human' AND plan LIKE '%pending_tell%')"):
         with _lock(conv["id"]):
             c = load(store, conv["id"])
-            if c is None or c["state"] != "processing" or not c["plan"]:
+            if c is None or not c["plan"] or not (c["state"] == "processing"
+                                                  or (c["state"] == "human" and c["plan"].get("pending_tell"))):
                 continue
             action = c["plan"].get("action")
             if not action:
@@ -623,11 +662,20 @@ def follow_up(store, clients):
                              " ORDER BY id DESC LIMIT 1", (c["tenant"], c["awb"], action))
             if not row or row[0]["status"] == "pending":
                 continue
+            held_by_person = c["state"] == "human"
+            nxt = c["plan"].get("next")
             if row[0]["status"] == "done":
                 out = outbox.Outcome("done", None, json.loads(row[0]["response"] or "null"))
                 replies, note = _done(c, c["plan"], out), f"pending {action} finished: told the customer"
+                if nxt and not held_by_person and c["state"] == "open":
+                    # The day they gave while it was being sent: read it back now.
+                    c["plan"] = {"action": "reattempt", "date": nxt.get("date"), "slot": nxt.get("slot")}
+                    more, more_note = _reattempt(c, {}, c["plan"], dates.now_ist())
+                    replies, note = replies + more, f"{note}; then {more_note}"
             else:
                 replies, note = _handoff(c, f"pending {action} ended as {row[0]['status']}")
+            if held_by_person:
+                c["state"], c["plan"] = "human", None             # a person still holds the chat
             save(store, c)
             for r in replies:
                 add_message(store, c["id"], "agent", r, note)

@@ -61,3 +61,45 @@ def test_talk_to_your_manager_goes_to_a_person():
 def test_landmark_opposite(text):
     a = read(text).get("address") or {}
     assert a.get("landmark"), (text, a)
+
+
+@pytest.mark.parametrize("text", ["Not interested, stop.", "ok ok stop.", "no no, stop"])
+def test_short_stops(text):
+    assert read(text).get("stop"), text
+
+
+@pytest.mark.parametrize("text", ["मुझे देरी नहीं चाहिए", "delay nahi chahiye", "தாமதம் வேண்டாம்", "baar baar call nahi chahiye"])
+def test_dont_want_delays_is_not_a_return_in_hindi_and_tamil(text):
+    assert not read(text).get("return"), text
+
+
+def test_a_day_while_a_prepaid_switch_is_being_sent_is_kept(store, tms, fake):
+    from app import agent
+    c, _ = begin(store, tms, fake, reason="COD_NOT_READY")
+    store.run("UPDATE conversations SET state='processing', plan=? WHERE id=?", ('{"action": "prepaid"}', c))
+    reply = send(store, tms, c, "tomorrow evening")
+    cv = conv(store, c)
+    assert cv["state"] == "processing" and cv["plan"]["next"]["slot"] == "evening", reply
+    store.run("INSERT INTO outbox(tenant, awb, action, payload, idem_key, status, response, created_at, updated_at)"
+              " VALUES(?,?,?,?,?,?,?,?,?)", (cv["tenant"], "AWB0001", "prepaid", "{}", "k-test", "done",
+                                             '{"payment_link": "https://pay.example/x"}', "2026-12-23T00:00:00+00:00",
+                                             "2026-12-23T00:00:00+00:00"))
+    agent.follow_up(store, {})
+    cv = conv(store, c)
+    assert cv["state"] == "confirm" and cv["plan"]["action"] == "reattempt" and cv["plan"]["slot"] == "evening"
+
+
+def test_a_finished_write_is_reported_when_a_person_holds_the_chat(store, tms, fake):
+    from app import agent
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "tomorrow evening")
+    store.run("UPDATE conversations SET state='processing' WHERE id=?", (c,))
+    send(store, tms, c, "Saturday")                       # goes to a person, with pending_tell
+    cv = conv(store, c)
+    store.run("INSERT INTO outbox(tenant, awb, action, payload, idem_key, status, response, created_at, updated_at)"
+              " VALUES(?,?,?,?,?,?,?,?,?)", (cv["tenant"], "AWB0001", "reattempt", "{}", "k-test2", "done", "null",
+                                             "2026-12-23T00:00:00+00:00", "2026-12-23T00:00:00+00:00"))
+    before = store.rows("SELECT COUNT(*) n FROM messages WHERE conversation_id=? AND sender='agent'", (c,))[0]["n"]
+    agent.follow_up(store, {})
+    after = store.rows("SELECT COUNT(*) n FROM messages WHERE conversation_id=? AND sender='agent'", (c,))[0]["n"]
+    assert after == before + 1 and conv(store, c)["state"] == "human"
