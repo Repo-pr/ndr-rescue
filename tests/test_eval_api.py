@@ -164,3 +164,10 @@ def test_home_page_claims_match_the_settings():
     assert f"every {config.POLL_EVERY_MIN} minutes" in html
     assert f"up to {config.CONTACT_PER_RUN} new customers a minute" in html    # the default; the demo server uses 0
     assert "every minute" not in html and "within minutes" not in html
+
+
+@pytest.mark.parametrize("path", ["/favicon.ico", "/favicon.svg"])
+def test_favicon_is_served(api, path):
+    server, _ = api
+    with urllib.request.urlopen(f"http://127.0.0.1:{server.port}{path}", timeout=10) as resp:
+        assert resp.status == 200 and b"<svg" in resp.read()

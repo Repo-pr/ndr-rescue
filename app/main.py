@@ -44,6 +44,11 @@ def create_app(store=None, make_tms=None, run_jobs=None):
     app.include_router(console_router)
     app.include_router(chat_router)
 
+    @app.get("/favicon.ico", include_in_schema=False)
+    @app.get("/favicon.svg", include_in_schema=False)
+    def favicon():                           # browsers ask for this on every page
+        return FileResponse(STATIC / "favicon.svg", media_type="image/svg+xml")
+
     @app.get("/", include_in_schema=False)
     def home_page():                         # public: what this is, and measured proof
         return FileResponse(STATIC / "home.html")
