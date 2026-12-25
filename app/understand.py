@@ -137,10 +137,17 @@ NO = [r"^(no|nope|nah|not)\b", r"\bwrong\b", r"\b(nahi|nahin|nai|na)\b", r"\bgal
       r"^नहीं|^ना\b|गलत", r"^இல்லை|தவறு|^வேண்டாம்", r"\b(illa|illai|venam|vendam)\b"]
 
 # ---------------------------------------------------------------- opt-out, abuse, money
-MESSAGING = r"(message|messages|messaging|msg|msgs|sms|text|texts|texting|sending|calls?|calling|whatsapp|bhejna|bhejo)"
+MESSAGING = r"(message|messages|messaging|msg|msgs|sms|text|texts|texting|sending|calls?|calling|whatsapp|bhejna|bhejo|spam|spamming)"
 STOP = [r"^((please|pls|plz|kindly|ok|okay|bro|bhai)\s+)?(stop|unsubscribe|stop all|end|quit)([\s.!,]+(stop|please|pls|plz|now|it|all|it now|bro|yaar|bhai))*[.! ]*$",
         r"^(band karo|band kar do|bas karo|बंद करो|बंद कर दो|बस करो)[.! ]*$", r"^\s*(please\s+|pls\s+)?opt(-| )?out( me)?[.! ]*$", r"\bopt me out\b", r"^remove me\b",
         r"\b(don'?t|dont|do not|never)\b[^.?!]{0,25}\b(message|text|msg|sms|contact|whatsapp)\s+(me|us)\b",
+        # A STOP sentence at the start: "STOP - wrong person", "Stop. I will call you", "Stop this".
+        r"^\s*stop\s*([.!,:;\-–—]|$)", r"^\s*stop (this|it|now|all this)\b",
+        r"\bquit (messaging|texting|sending|spamming)\b", r"\bstop spamming\b", r"\bspam (mat|band|na) ?(karo|kar)",
+        r"\b(message|msg|messages)\s+(mat|na)\s+bheja\s+karo\b", r"\b(message|msg)\s+(bhejna|karna)\s+(chhodo|chodo|band)\b",
+        r"\b(message|msg|messages)\s+(venaam|vendam|venam|vendaam)\b", r"\btake my number off\b",
+        r"\b(don'?t|do not)\s+want\s+(your|any|these|those|the)?\s*(messages|texts|msgs|sms|updates)\b",
+        r"\b(message|messages|msg)\s+nahi?n?\s+chahiye\b", r"(உங்க|உங்கள்)?\s*மெசேஜ்\s*வேண்டாம்",
         rf"\bstop\b.*\b{MESSAGING}\b", rf"\b{MESSAGING}\b.*\b(band|mat bhejo|mat karo)\b",
         r"\bbhejna band\b", r"मैसेज (मत|बंद)|संदेश (मत|बंद)",
         r"நிறுத்து",
@@ -184,7 +191,11 @@ NOT_ABOUT_MESSAGES = r"\bstop sending (the |that |this |a )?(wrong |same )?(boy|
 # An opt-out can't be undone in chat, so STOP acts at once only when the message asks for
 # nothing else. "stop at the gate and call me", "call mat karo, message karo", "don't send to
 # the old number", "non stop calling, just come tomorrow evening": these want the delivery.
-STILL_WANTS = [r"\bstop at\b", r"\bnon[- ]?stop\b", r"\b(old|previous|other) (address|number|no\.?)\b",
+THIRD_PERSON = r"\b(send|message|text)\s+(him|her|them|my (father|mother|husband|wife|son|daughter|brother|sister))\b"
+STILL_WANTS = [r"\bstop at\b", r"\b(don'?t|do not|never|pls don'?t|please don'?t)\s+stop\b",
+               r"\b(raat|night|subah|morning|shaam|evening|dopahar|afternoon)\s+(ko\s+|mein\s+|me\s+)?(message|msg|call)\s+(mat|na|nahi)\b",
+               r"\bat night\b|\bmornings? (are|is) fine\b|\bafter \d{1,2}\s*(pm|am)?\b|\bbefore \d{1,2}\s*(pm|am)?\b",
+               THIRD_PERSON, r"\bnon[- ]?stop\b", r"\b(old|previous|other) (address|number|no\.?)\b",
                r"\b(purane|purana|dusre) (number|address|pate|pata)\b", r"\bnew number\b",
                r"पुराने (नंबर|पते)|दूसरे नंबर", r"பழைய (நம்ப|முகவரி)"]
 CONTACT_ME = [r"\b(call|message|msg|text|whatsapp|sms)\s+(me|us|karo|kar do|kariye|kijiye|karna|pannunga|pannu)\b",
@@ -215,6 +226,10 @@ def still_wants(text, now):
                     not re.match(r"\s*(band|mat|nahi|na\b|बंद|मत|नहीं|வேண்டாம்)", text[m.end():]):
                 return True
     return False
+
+
+NEGATIVE = (r"\b(don'?t|dont|do not|no|not|never|stop|quit|nahi|nahin|mat|band|venaam|vendam|venam|pareshan)\b|"
+            r"नहीं|मत|बंद|परेशान|நிறுத்து|வேண்டாம்")
 
 
 ABUSE = [r"\b(idiots?|stupid|useless|nonsense|worst|hell|bloody|damn|fools?|rubbish|pathetic|shut up)\b",
@@ -290,7 +305,9 @@ HANDOFF = {
     "no_bot": [r"\b(don'?t|do not|dont)\b.*\b(want|like)\b.*\b(bot|robot|machine)\b|\bno (bot|robot)s?\b|\b(talk|speak) to (a )?(real )?(human|person)\b",
                r"\b(bot|robot)\b.*\b(baat nahi|nahi chahiye)\b", r"(बॉट|रोबोट).*(बात नहीं|नहीं चाहिए)", r"(பாட்|ரோபோ).*வேண்டாம்"],
     # A death in the family, a parcel opened or missing, a courier who misbehaved: only a person.
-    "bereavement": [r"\b(passed away|demise|funeral|no more with us|passed on)\b",
+    "bereavement": [r"\b(passed away|demise|funeral|no more with us|passed on|is no more)\b", r"\bdeath ho (gayi|gaya)\b",
+                    r"(पापा|पिताजी|माँ|मां|मम्मी|पति|पत्नी|बेटा|बेटी|भाई|बहन|दादा|दादी|नाना|नानी)\s+(अब\s+)?नहीं रहे",
+                    r"\b(papa|mummy|maa|pitaji|dad|father|mother|husband|wife|bhai|behen|dada|dadi|nana|nani)\s+(ab\s+)?nahi rahe\b",
                     r"\b(father|mother|dad|mom|papa|mummy|husband|wife|son|daughter|brother|sister|grand\w*|uncle|aunt|"
                     r"nana|nani|dada|dadi|relative|friend|someone|he|she)\b[^.!?]{0,30}\b(died|has died|expired)\b", r"\b(guzar gaye|gujar gaye|expire ho gaye|chal base)\b",
                     r"देहांत|निधन|गुज़र गए|गुजर गए|स्वर्गवास|चल बसे", r"இறந்து|இறந்துவிட்ட|காலமான|மறைந்த"],
@@ -609,6 +626,21 @@ def read_address(original):
     parts = [p.strip(" .।") for p in text.split(",") if p.strip(" .।")]
     # "deliver Friday evening", "कल शाम को आना": a time, not part of the address (the day is read elsewhere).
     parts = [p for p in parts if not _time_part(p)]
+    # A phone number is never part of the address: "my number 98xxxxxxxx".
+    parts = [p for p in parts if not re.search(r"(?<!\d)[6-9]\d{9}(?!\d)", p)
+             and not re.fullmatch(r"(my\s+)?(number|phone|mobile|contact)(\s+(is|no\.?))?", p.strip().lower())]
+    # "yes but it is Flat 9", "landmark is wrong, it is near City Hospital": lead-in words, not the house.
+    parts = [re.sub(r"^(yes|ok|okay|no|haan|nahi)?\s*,?\s*(but\s+)?(it is|it's|its|the address is|the|"
+                    r"(the\s+)?landmark\s+is(\s+wrong)?)\s+", "", p, flags=re.I).strip() for p in parts]
+    parts = [p for p in parts if p and not re.fullmatch(r"(the\s+)?landmark\s+is(\s+wrong)?|wrong|galat", p.lower())]
+    city = None
+    for p in list(parts):                             # "Bengaluru 560038": the city they typed
+        m = re.fullmatch(rf"({CITY_WORDS})\s*(\d{{6}})?", p, flags=re.I)
+        if m:
+            city = CITY_NAMES.get(m.group(1).lower(), m.group(1).title())
+            parts.remove(p)
+            if m.group(2):
+                parts.append(m.group(2))
     while parts and re.fullmatch(FILLER, parts[0].lower()):
         parts.pop(0)                                  # never save "no," as part of the address
     if parts:
@@ -628,9 +660,15 @@ def read_address(original):
         else:
             line_parts.append(part)
     line1 = ", ".join(line_parts) or None
+    if line1 and landmark and not re.search(r"\d", line1) and not re.search(HOUSE, line1.lower()) \
+            and not re.search(STREET, line1.lower()):
+        line1 = None                                  # "there is nothing" near a landmark is not a house
     if not (pincode or bad_pin or landmark or (line1 and re.search(HOUSE, line1.lower()))):
         return None
-    return {"line1": line1, "landmark": landmark, "pincode": pincode, "bad_pincode": bad_pin}
+    out = {"line1": line1, "landmark": landmark, "pincode": pincode, "bad_pincode": bad_pin}
+    if city:
+        out["city"] = city
+    return out
 
 
 TIME_WORDS = (r"\b(today|tomorrow|tmrw|tonight|day after|monday|tuesday|wednesday|thursday|friday|saturday|morning|"
@@ -644,6 +682,36 @@ def _time_part(part):
     street = r"\b(road|rd|street|st|lane|marg|nagar|colony|bazaar|bazar|market|sector|block|apts?|apartments?|society|chowk|gali)\b|रोड|मार्ग|नगर|गली|சாலை|தெரு|நகர்"
     return bool(re.search(TIME_WORDS, low)) and not re.search(r"\d", low) and not re.search(HOUSE, low) \
         and not re.search(street, low) and len(low.split()) <= 6
+
+
+STREET = (r"\b(road|rd|street|st|lane|marg|nagar|colony|bazaar|bazar|market|sector|block|apts?|apartments?|society|chowk|"
+          r"gali|villa|niwas|nivas|tower|enclave|vihar|layout|cross|main)\b|रोड|मार्ग|नगर|गली|சாலை|தெரு|நகர்")
+# Big cities, with the first two digits of their pincodes (to tell when a new pincode is in another city).
+CITY_PIN = {"Delhi": "11", "New Delhi": "11", "Mumbai": "40", "Bengaluru": "56", "Chennai": "60", "Kolkata": "70",
+            "Hyderabad": "50", "Pune": "41", "Ahmedabad": "38", "Jaipur": "30", "Lucknow": "22", "Ranchi": "83",
+            "Patna": "80", "Chandigarh": "16", "Noida": "20", "Gurugram": "12", "Kochi": "68", "Coimbatore": "64",
+            "Indore": "45", "Bhopal": "46", "Madurai": "62", "Mysuru": "57", "Surat": "39", "Nagpur": "44"}
+CITY_NAMES = {"delhi": "Delhi", "new delhi": "New Delhi", "mumbai": "Mumbai", "bombay": "Mumbai", "bengaluru": "Bengaluru",
+              "bangalore": "Bengaluru", "chennai": "Chennai", "madras": "Chennai", "kolkata": "Kolkata", "calcutta": "Kolkata",
+              "hyderabad": "Hyderabad", "pune": "Pune", "ahmedabad": "Ahmedabad", "jaipur": "Jaipur", "lucknow": "Lucknow",
+              "ranchi": "Ranchi", "patna": "Patna", "chandigarh": "Chandigarh", "noida": "Noida", "gurgaon": "Gurugram",
+              "gurugram": "Gurugram", "kochi": "Kochi", "cochin": "Kochi", "coimbatore": "Coimbatore", "indore": "Indore",
+              "bhopal": "Bhopal", "madurai": "Madurai", "mysore": "Mysuru", "mysuru": "Mysuru", "surat": "Surat",
+              "nagpur": "Nagpur", "दिल्ली": "Delhi", "मुंबई": "Mumbai", "बेंगलुरु": "Bengaluru", "चेन्नई": "Chennai",
+              "रांची": "Ranchi", "पटना": "Patna", "சென்னை": "Chennai", "பெங்களூரு": "Bengaluru", "கோயம்புத்தூர்": "Coimbatore",
+              "மதுரை": "Madurai"}
+CITY_WORDS = "|".join(sorted((re.escape(k) for k in CITY_NAMES), key=len, reverse=True))
+
+
+def city_for(old_city, pincode, typed=None):
+    """The city to save with a new address: the one they typed; else the parcel's city if the
+    new pincode is in that city; else none (we don't guess, and the TMS pincode check gives no city)."""
+    if typed:
+        return typed
+    prefix = CITY_PIN.get((old_city or "").strip().title())
+    if prefix and pincode and not pincode.startswith(prefix):
+        return ""
+    return old_city or ""
 
 
 def read_pincode_only(text):
@@ -663,10 +731,22 @@ def read(original, now):
     calls_only = has(text, r"\b(call|calls|calling|phone)\b|कॉल|फोन|फ़ोन|கால்|போன்") and not has(text, MSG_WORD) \
         and not has(text, r"^((please|pls|ok)\s+)?stop[.! ]*$|\bunsubscribe\b|\bremove\b|\bnumber\b|नंबर|நம்பர")
     courier_only = has(text, COURIER) and has(text, *DONT_SEND) and not has(text, r"\b(message|messages|msg|msgs|sms|text|texts|whatsapp|calls?)\b", r"मैसेज|संदेश|மெசேஜ்|செய்தி")
-    if has(text, *STOP) and not has(text, r"wasting|idiot|time\b") and not has(text, NOT_ABOUT_MESSAGES) and not courier_only \
-            and not calls_only:
-        if not still_wants(text, now):               # "STOP" alone acts; "stop at the gate and call me" does not
-            found["stop"] = True
+    stop_hit = has(text, *STOP) and not has(text, r"wasting|idiot|time\b") and not has(text, NOT_ABOUT_MESSAGES) \
+        and not courier_only and not calls_only
+    starts_with_stop = re.match(r"\s*stop\s*([.!,:;\-–—]|$)|\s*stop (this|it|now)[.! ]*$", text)
+    wants = still_wants(text, now) and not starts_with_stop
+    if (stop_hit or starts_with_stop) and not wants:  # "STOP" alone acts; "stop at the gate and call me" does not
+        found["stop"] = True
+    elif (not wants or has(text, THIRD_PERSON)) and has(text, MSG_WORD, r"\b(spam\w*|stop)\b|\bस्पैम\b") and has(text, NEGATIVE) \
+            and not has(text, NOT_ABOUT_MESSAGES) and not courier_only and not calls_only \
+            and not has(text, r"wasting|idiot|time\b") \
+            and not has(text, r"\b(don'?t|do not|never|pls don'?t|please don'?t)\s+stop\b") \
+            and not has(text, *CONTACT_ME) and not has(text, r"\bstop at\b|\bnon[- ]?stop\b"):
+        # Messages and a "no" together, with no sure reading: never read a return or a day
+        # from it ("I don't want your messages" is not "I don't want the parcel"). Ask once.
+        for k in ("return", "day", "slot", "prepaid", "no"):
+            found.pop(k, None)
+        found["stop_unsure"] = True
     elif has(text, *DONT_SEND) and not has(text, *ABOUT_PARCEL) and not _days_in(text, now) \
             and not read_slot(text) and not courier_only and not still_wants(text, now):
         found["stop"] = True                         # bare "मत भेजो": an opt-out
@@ -703,6 +783,9 @@ def read(original, now):
         found["keep"] = True                         # "I didn't cancel", "मुझे चाहिए": they want the parcel
     if has(text, *RETURN) and not has(text, *KEEP) and not found.get("handoff"):
         found["return"] = True
+    if found.get("stop"):
+        for k in ("return", "prepaid"):              # "I don't want your messages" is not about the parcel
+            found.pop(k, None)
     if found.get("return") and has(text, *PREPAID_NO) and not has(text, *RETURN_ACT):
         del found["return"]                          # "mujhe online nahi chahiye, cash dunga": about paying
     if found.get("return") and has(text, *DONT_SEND) and (_days_in(text, now) or has(text, *[p for ps in SLOTS.values() for p in ps])):

@@ -217,6 +217,12 @@ T = {
         "hi": "परेशानी के लिए माफ़ कीजिए। मैं यहीं रुकता हूँ। हमारी टीम के किसी व्यक्ति से बात करनी हो तो HELP लिखिए।",
         "ta": "சிரமத்திற்கு மன்னிக்கவும். இங்கே நிறுத்துகிறேன். எங்கள் குழுவில் ஒருவரிடம் பேச விரும்பினால் HELP என்று பதில் அனுப்புங்கள்.",
     },
+    "ask_stop": {
+        "en": "Should we stop messaging you about this order? If yes, reply STOP. Your parcel is not affected by this.",
+        "hinglish": "Kya hum is order ke baare mein message bhejna band kar dein? Haan to STOP likhiye. Isse aapke parcel par koi asar nahi padega.",
+        "hi": "क्या हम इस ऑर्डर के बारे में संदेश भेजना बंद कर दें? हाँ तो STOP लिखें। इससे आपके पार्सल पर कोई असर नहीं पड़ेगा।",
+        "ta": "இந்த ஆர்டர் பற்றி செய்தி அனுப்புவதை நிறுத்தவா? ஆம் என்றால் STOP என்று அனுப்புங்கள். இதனால் உங்கள் பார்சலுக்கு எந்த பாதிப்பும் இல்லை.",
+    },
     "condolence": {
         "en": "I am very sorry for your loss. You don't need to do anything now. Someone from our team will take care of this parcel and contact you only if needed.",
         "hinglish": "Aapke nuksaan ke liye hamein bahut dukh hai. Abhi aapko kuch karne ki zaroorat nahi. Hamari team is parcel ka dhyan rakhegi aur zaroorat hone par hi aapse baat karegi.",

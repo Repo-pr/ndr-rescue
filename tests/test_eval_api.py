@@ -171,3 +171,35 @@ def test_favicon_is_served(api, path):
     server, _ = api
     with urllib.request.urlopen(f"http://127.0.0.1:{server.port}{path}", timeout=10) as resp:
         assert resp.status == 200 and b"<svg" in resp.read()
+
+# ---- W1 and W2 (outside tester, round 1c): very long messages and half an emoji
+@pytest.mark.parametrize("text", ["1" * 100_000, "kal shaam aana " * 7000, "near " * 20_000, "a," * 50_000,
+                                  "कल शाम " * 15_000, ("House 9 MG Road near metro 560038, " * 3000)])
+def test_a_very_long_message_is_answered_fast_in_the_same_shape(api, text):
+    server, fake = api
+    status, body = server.post("/api/eval/conversations", {"awb": "AWB0001", "tms_api_key": "tms_tester"})
+    started = time.monotonic()
+    status, body = server.post(f"/api/eval/conversations/{body['conversation_id']}/messages", {"text": text})
+    assert status == 200 and set(body) == {"messages"}
+    assert time.monotonic() - started < 2.0
+
+
+def test_a_long_message_does_not_stop_others_being_answered(api):
+    server, fake = api
+    _, a = server.post("/api/eval/conversations", {"awb": "AWB0001", "tms_api_key": "tms_tester"})
+    _, b = server.post("/api/eval/conversations", {"awb": "AWB0002", "tms_api_key": "tms_tester"})
+    slow = threading.Thread(target=server.post, args=(f"/api/eval/conversations/{a['conversation_id']}/messages",
+                                                       {"text": "1" * 200_000}))
+    slow.start()
+    started = time.monotonic()
+    status, _ = server.post(f"/api/eval/conversations/{b['conversation_id']}/messages", {"text": "tomorrow evening"})
+    slow.join()
+    assert status == 200 and time.monotonic() - started < 2.0
+
+
+@pytest.mark.parametrize("text", ["\ud800 hi", "tomorrow \udfff evening", "\ud83d", "yes \ud83d\ude00"])
+def test_half_an_emoji_is_answered_not_an_error(api, text):
+    server, fake = api
+    _, body = server.post("/api/eval/conversations", {"awb": "AWB0001", "tms_api_key": "tms_tester"})
+    status, reply = server.post(f"/api/eval/conversations/{body['conversation_id']}/messages", {"text": text})
+    assert status == 200 and set(reply) == {"messages"} and reply["messages"]

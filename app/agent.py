@@ -18,7 +18,7 @@ import secrets
 from app import ai, attempts, brands, dates, outbox, timeline
 from app.dates import check_reattempt, nearest_valid
 from app.templates import T, date_words, say, slot_words
-from app.understand import clear_yes, date_for, has_yes_word, language, read
+from app.understand import city_for, clear_yes, date_for, has_yes_word, language, read
 
 log = logging.getLogger("ndr.agent")
 
@@ -98,8 +98,21 @@ def start(store, tms, ndr, channel="eval"):
 
 
 # ---------------------------------------------------------------- one customer message
+# Customer messages are short. The rules read only the start of a very long one, so a
+# 100,000-character message can't keep the server busy (some patterns get slower with length).
+READ_LIMIT = 1000
+SAVE_LIMIT = 4000
+
+
+def clean_text(text):
+    """Drop half emojis (lone surrogates a broken client can send) and cut very long text."""
+    text = "".join(ch for ch in (text or "") if not 0xD800 <= ord(ch) <= 0xDFFF)
+    return text[:SAVE_LIMIT]
+
+
 def handle(store, tms, conv_id, text, now=None):
     """Read one customer message, act on it, and return the replies."""
+    text = clean_text(text)
     with _lock(conv_id):
         conv = load(store, conv_id)
         if conv is None:
@@ -109,9 +122,9 @@ def handle(store, tms, conv_id, text, now=None):
             return []                                        # silence forever after STOP
         conv["brand_cfg"] = brands.get(store, conv["brand"])
         # Follow the customer's language, if the brand allows it.
-        conv["lang"] = brands.language_for(conv["brand_cfg"], language(text) or conv["lang"])
+        conv["lang"] = brands.language_for(conv["brand_cfg"], language(text[:READ_LIMIT]) or conv["lang"])
         now = now or dates.now_ist()     # via the module, so tests can fix the time
-        replies, note = _decide(store, tms, conv, read(text, now), now, text)
+        replies, note = _decide(store, tms, conv, read(text[:READ_LIMIT], now), now, text[:READ_LIMIT])
         save(store, conv)
         for r in replies:
             add_message(store, conv_id, "agent", r, note)
@@ -132,6 +145,10 @@ def _decide(store, tms, conv, found, now, text=""):
 
     if conv["state"] == "human":
         return [], "a person is handling this conversation"
+
+    if found.get("stop_unsure") and not found.get("handoff"):
+        # Messages and a "no" together, with no sure reading: ask, never read a return or a day.
+        return [say("ask_stop", lang)], "messages and a no, not a sure opt-out: asked whether to stop, nothing written"
 
     if found.get("handoff"):
         return _handoff(conv, f"hand to a person: {found['handoff']}")
@@ -306,6 +323,8 @@ def _changes(found, plan, now):
         return True
     if "address" in found or "pincode_only" in found:
         return True
+    if found.get("address_line") and action in ("address", "address_draft"):
+        return True                                  # "yes but it is Flat 9": a correction, read it back again
     if found.get("prepaid") and action != "prepaid":
         return True
     if found.get("return") and action != "rto":
@@ -446,12 +465,12 @@ def _is_address(conv, found, plan):
 
 def _address(tms, conv, found, plan):
     lang = conv["lang"]
-    draft = {k: plan.get(k) for k in ("line1", "landmark", "pincode")} \
+    draft = {k: plan.get(k) for k in ("line1", "landmark", "pincode", "city") if plan.get(k)} \
         if plan.get("action") in ("address", "address_draft") else {}
     new = dict(found.get("address") or {})
     if found.get("address_line"):
         new["line1"] = found["address_line"]
-    for k in ("line1", "landmark", "pincode"):
+    for k in ("line1", "landmark", "pincode", "city"):
         if new.get(k):
             draft[k] = new[k]
     bad = new.get("bad_pincode")
@@ -477,10 +496,11 @@ def _address(tms, conv, found, plan):
         pin = draft["pincode"]
         conv["plan"]["pincode"] = None
         return [say("not_served", lang, pin=pin)], f"pincode {pin} not served: asked again"
-    conv["plan"] = {"action": "address", **draft, "city": conv["city"] or ""}
+    city = city_for(conv["city"], draft["pincode"], draft.get("city"))
+    conv["plan"] = {"action": "address", **draft, "city": city}
     conv["state"] = "confirm"
     return [say("confirm_address", lang, line1=draft["line1"], landmark=draft["landmark"],
-                city=conv["city"] or "", pincode=draft["pincode"])], "address complete: confirm before writing"
+                city=city, pincode=draft["pincode"]).replace(",  ", ", ")], "address complete: confirm before writing"
 
 
 # ---------------------------------------------------------------- after YES
