@@ -25,7 +25,7 @@ number is on a console tile today; "query" means it is one SQL query on the serv
 | 10 | Not understood | Customer messages the rules could not read, and how many the AI then labelled | query: `ai_calls`, and notes "not understood" in `messages` | Each one is a rule to add |
 | 11 | Writes refused or held | Writes the TMS said no to, or that wait for a person | Console: each shipment's "Changes sent to the TMS"; query: `outbox` status | Should be close to zero |
 | 12 | Double bookings | Parcels with more than one booking from us | query: TMS shipment timelines; the failure lab | Must be zero |
-| 13 | Attempts needing checking | Disputed or night-time attempts, by city and reason | Console: Attempt check panel | For the courier team: a pattern by city is worth a look |
+| 13 | Attempts needing checking | Attempts the customer disputes, by city and reason (not night stamps: pilot times are spread evenly over the day) | Console: Attempt check panel | For the courier team: a pattern by city is worth a look |
 | 14 | AI cost | Calls and tokens | query: `ai_calls` | Replaces the measured-on-samples figure in `docs/cost.md` |
 
 ## How we use it

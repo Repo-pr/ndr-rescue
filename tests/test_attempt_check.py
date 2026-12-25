@@ -82,14 +82,20 @@ def test_night_stamp_is_10pm_to_7am_ist(stamp, night):
     assert attempts.night_stamp(stamp) is night
 
 
-def test_a_night_stamped_ndr_is_flagged_when_we_first_see_it(store, tms, fake):
+def test_a_night_stamped_ndr_is_a_quiet_timeline_line_not_a_flag(store, tms, fake):
+    # Plan item 0: pilot attempt times are spread evenly over 24 hours, so a night stamp is no sign.
     from app import intake
     ndr = tms.ndr("AWB0001")
     ndr["attempted_at"] = "2026-12-13T20:00:00Z"                  # 1:30 AM IST
     intake.record(store, tms.tenant, ndr, "poll")
-    intake.record(store, tms.tenant, ndr, "poll")                 # seen again: still one flag
-    assert flags(store) == {"night"}
-    assert store.rows("SELECT COUNT(*) n FROM attempt_flags")[0]["n"] == 1
+    intake.record(store, tms.tenant, ndr, "poll")                 # seen again: still one line
+    assert flags(store) == set()
+    assert store.rows("SELECT COUNT(*) n FROM events WHERE kind='attempt_stamped_at_night'")[0]["n"] == 1
+
+
+def _old_night_row(store, tenant, awb):
+    store.run("INSERT OR IGNORE INTO attempt_flags(tenant, awb, why, at) VALUES(?,?,?,?)",
+              (tenant, awb, "night", "2026-12-24T00:00:00+00:00"))
 
 
 def test_a_daytime_ndr_is_not_flagged(store, tms, fake):
@@ -116,10 +122,11 @@ def test_console_list_shows_flags_and_filters_by_them(ops):  # noqa: F811
     browser, store, tms, fake = ops
     browser.call("POST", "/api/console/login", {"password": "right-password"})
     attempts.flag(store, tms.tenant, "AWB0002", "disputed")
-    attempts.flag(store, tms.tenant, "AWB0002", "night")
+    _old_night_row(store, tms.tenant, "AWB0002")
+    _old_night_row(store, tms.tenant, "AWB0003")                  # an old night row alone shows nothing
     status, rows = browser.call("GET", "/api/console/ndrs")
     by_awb = {r["awb"]: r for r in rows}
-    assert by_awb["AWB0002"]["flags"] == ["disputed", "night"]
+    assert by_awb["AWB0002"]["flags"] == ["disputed"] and by_awb["AWB0003"]["flags"] == []
     assert by_awb["AWB0001"]["flags"] == []
     status, rows = browser.call("GET", "/api/console/ndrs?flagged=1")
     assert [r["awb"] for r in rows] == ["AWB0002"]
@@ -129,12 +136,13 @@ def test_console_attempt_check_panel_counts_by_city_and_reason(ops):  # noqa: F8
     browser, store, tms, fake = ops
     browser.call("POST", "/api/console/login", {"password": "right-password"})
     attempts.flag(store, tms.tenant, "AWB0002", "disputed")
-    attempts.flag(store, tms.tenant, "AWB0002", "night")
-    attempts.flag(store, tms.tenant, "AWB0003", "night")
+    attempts.flag(store, tms.tenant, "AWB0003", "disputed")
+    _old_night_row(store, tms.tenant, "AWB0002")
+    _old_night_row(store, tms.tenant, "AWB0004")                  # old night rows are never counted
     status, body = browser.call("GET", "/api/console/attempt-check")
     assert status == 200
     assert body["shipments"] == 2
-    assert {r["why"]: r["n"] for r in body["by_why"]} == {"disputed": 1, "night": 2}
+    assert {r["why"]: r["n"] for r in body["by_why"]} == {"disputed": 2}
     assert sum(r["n"] for r in body["by_city"]) == 2               # counted once per shipment
     assert sum(r["n"] for r in body["by_reason"]) == 2
     assert all("fake" not in r["words"].lower() for r in body["by_why"])
@@ -145,6 +153,7 @@ def test_console_attempt_check_panel_counts_by_city_and_reason(ops):  # noqa: F8
 def test_conversation_detail_says_why_it_needs_checking(ops):  # noqa: F811
     browser, store, tms, fake = ops
     browser.call("POST", "/api/console/login", {"password": "right-password"})
-    attempts.flag(store, tms.tenant, "AWB0001", "night")
+    _old_night_row(store, tms.tenant, "AWB0001")
+    attempts.flag(store, tms.tenant, "AWB0001", "disputed")
     status, body = browser.call("GET", f"/api/console/conversations/{_conv(store, 'AWB0001')}")
-    assert body["checks"] == [attempts.WHY_WORDS["night"]]
+    assert body["checks"] == [attempts.WHY_WORDS["disputed"]]

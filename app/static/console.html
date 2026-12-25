@@ -252,7 +252,7 @@ const STATE = {none: ["Not contacted", ""], open: ["Talking", "info"], confirm: 
 const REASON = {CUSTOMER_NOT_REACHABLE: "Customer not reachable", ADDRESS_ISSUE: "Address problem",
   FUTURE_DELIVERY_REQUESTED: "Asked for a later day", CUSTOMER_REFUSED: "Refused at the door", COD_NOT_READY: "Cash not ready"};
 const LANG = {en: "English", hinglish: "Hinglish", hi: "Hindi", ta: "Tamil"};
-const CHECK = {disputed: "Customer says nobody came, or that they never refused", night: "Attempt stamped between 10 PM and 7 AM India time"};
+const CHECK = {disputed: "Customer says nobody came, or that they never refused"};
 const ACTION = {reattempt: "Re-attempt", address: "New address", prepaid: "Pay online", rto: "Return to brand", opt_out: "Opt-out"};
 
 let label = "live", current = null, role = "ops", queueMode = false, pollTimer = null;
@@ -369,7 +369,7 @@ async function loadList() {
   } catch (err) { $("list").innerHTML = `<div class="empty"><b>Couldn't load shipments</b>${esc(err.message)} <button class="link" id="retry">Try again</button></div>`; $("retry").onclick = loadList; }
 }
 function emptyList() {
-  if (checkOnly) return `<div class="empty"><b>Nothing needs checking</b>Disputed or night-time attempts show here.</div>`;
+  if (checkOnly) return `<div class="empty"><b>Nothing needs checking</b>Attempts the customer disputes show here.</div>`;
   if (label === "live") return `<div class="empty"><b>No live failed deliveries yet</b>New ones show here within a few minutes of reaching the TMS.
     <div style="margin-top:10px"><button class="btn" id="toSample">See the sample desk</button></div></div>`;
   if (label === "demo") return `<div class="empty"><b>No demo chats yet</b>Start one with "Try a demo chat" at the top.</div>`;

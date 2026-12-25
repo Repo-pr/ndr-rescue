@@ -30,8 +30,9 @@ see and take over any chat.
   delivery times and addresses are 74% of the work.
 - **Language:** 31% have no preferred language. We open in English and follow the customer.
 - **Volume:** 2,000 NDRs in 5 days, about 400 a day.
-- **Night attempts:** 37% of failed attempts are stamped 10 PM to 7 AM IST. A wrong clock or attempts
-  that never happened: either is a courier problem, not a customer problem.
+- **Attempt times:** spread evenly over all 24 hours (36.6% fall 10 PM to 7 AM, against 37.5% for an
+  even spread; chi-square 32.6 on 23 degrees of freedom). Real rounds never look like that, so the
+  times can't be trusted yet. We flag only attempts the customer disputes, and ask Karan about the field.
 - **Samples:** 300 chats but only about 130 different ones, so we also test our own messier chats.
 
 ## 4. What the TMS really does (we tested it)
@@ -58,7 +59,7 @@ see and take over any chat.
 ## 6. Questions for Ritu
 
 1. **Slot times.** We assume 9 AM, 1 PM and 5 PM IST. Right?
-2. **Night attempts.** Are the night-stamped attempts real?
+2. **Attempt times.** What does attempted_at hold? It is spread evenly over the day, so we don't use it.
 3. **City and pincode.** Should we stop an address whose city and pincode don't match?
 4. **Reminder.** We remind once after 60 minutes (8 AM to 9 PM) and hand over 2 hours later. Does that
    fit your shifts?

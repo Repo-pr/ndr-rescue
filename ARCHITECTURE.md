@@ -48,7 +48,7 @@ The three rules that matter most:
 | ![Sample desk](docs/screens/sample-desk.png) | ![Customer chat in Hindi](docs/screens/customer-chat-hindi.png) |
 | The console on its Sample desk tab: made-up customers. | A demo customer chat in Hindi, on a phone. |
 | ![Attempt check](docs/screens/attempt-check.png) | ![Failure lab](docs/screens/failure-lab.png) |
-| The attempt check: a disputed or night-time attempt, "needs checking". | The failure lab: the same failures against a simple retry and against our outbox. |
+| The attempt check: an attempt the customer disputes, "needs checking". | The failure lab: the same failures against a simple retry and against our outbox. |
 
 ## Try it in 2 minutes
 

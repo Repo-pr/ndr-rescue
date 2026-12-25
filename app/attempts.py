@@ -1,13 +1,18 @@
 """Attempt check: flag a failed delivery attempt for a person to look at.
 
-Two things raise a flag:
-  - "disputed": the customer says nobody came, or that they never refused;
-  - "night":    the courier stamped the attempt between 10 PM and 7 AM IST.
+One thing raises a flag: "disputed", when the customer says nobody came, or
+that they never refused.
 
-A flag means "needs checking", never "fake": the courier's phone clock may be
-wrong, and the customer may remember wrongly. A flag never blocks or changes
-the rescue. It only adds a row here, a line in the timeline and a badge in the
-console."""
+A night stamp (10 PM to 7 AM IST) is NOT a flag. In the pilot data 733 of 2,000
+attempts (36.6%) are stamped at night, about the 37.5% (9 of 24 hours) that
+evenly spread times would give: the attempt times are spread evenly over the
+day, which real delivery rounds never are, so they can't be trusted yet. A
+night stamp only adds a quiet line to the timeline. (Old rows with why="night"
+are ignored everywhere.)
+
+A flag means "needs checking", never "fake": the customer may remember wrongly.
+A flag never blocks or changes the rescue. It only adds a row here, a line in
+the timeline and a badge in the console."""
 from datetime import datetime, timedelta, timezone
 
 from app import timeline
@@ -17,8 +22,8 @@ NIGHT_FROM, NIGHT_TO = 22, 7          # 10 PM to 7 AM, India time
 
 WHY_WORDS = {
     "disputed": "Customer says nobody came, or that they never refused",
-    "night": "Attempt stamped between 10 PM and 7 AM India time",
 }
+COUNTED = tuple(WHY_WORDS)            # only these raise "needs checking"
 
 
 def night_stamp(attempted_at):
@@ -43,19 +48,23 @@ def flag(store, tenant, awb, why):
 
 
 def check_new_ndr(store, tenant, ndr):
-    if night_stamp(ndr.get("attempted_at")):
-        flag(store, tenant, ndr["awb"], "night")
+    """A night stamp is a quiet timeline line, once per shipment, never a flag."""
+    if night_stamp(ndr.get("attempted_at")) and not store.rows(
+            "SELECT 1 FROM events WHERE tenant=? AND awb=? AND kind='attempt_stamped_at_night' LIMIT 1",
+            (tenant, ndr["awb"])):
+        timeline.add(store, tenant, ndr["awb"], "attempt_stamped_at_night",
+                     note="courier's stamp is between 10 PM and 7 AM India time (not a flag: pilot times look evenly spread)")
 
 
 def for_shipment(store, tenant, awb):
-    return [r["why"] for r in store.rows("SELECT why FROM attempt_flags WHERE tenant=? AND awb=? ORDER BY why",
-                                         (tenant, awb))]
+    return [r["why"] for r in store.rows("SELECT why FROM attempt_flags WHERE tenant=? AND awb=? AND why='disputed'"
+                                         " ORDER BY why", (tenant, awb))]
 
 
 def summary(store, sources=None):
     """Counts for the console panel. A shipment with two flags counts once by city and reason.
     sources limits it to NDRs from those places (poll/webhook = live, demo, eval = tester)."""
-    only = f" WHERE n.source IN ({','.join('?' * len(sources))})" if sources else ""
+    only = " WHERE f.why='disputed'" + (f" AND n.source IN ({','.join('?' * len(sources))})" if sources else "")
     args = tuple(sources or ())
     flags = ("SELECT f.* FROM attempt_flags f LEFT JOIN ndrs n ON n.tenant = f.tenant AND n.awb = f.awb" + only)
     one_row_each = ("SELECT DISTINCT f.tenant, f.awb, n.city, n.reason FROM attempt_flags f"
