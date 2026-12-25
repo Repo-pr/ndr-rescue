@@ -500,15 +500,20 @@ def _with_wishes(conv, found, before, replies):
             words.append(say("with_cash", lang, cod=f"₹{conv['cod_amount']:,}"))
         told = say("rider_told", lang, wishes=", ".join(words))
         # Put it before "Reply YES", so the message still ends on the question.
-        first, _, rest = _split_first(replies[-1])
-        replies = replies[:-1] + [f"{first} {told} {rest}".strip()]
+        replies = replies[:-1] + [_before_the_ask(replies[-1], told)]
     return replies
 
 
-def _split_first(text):
-    """The first sentence, and the rest."""
-    m = re.search(r"(?<=[.।])\s", text)
-    return (text[:m.start()], None, text[m.end():]) if m else (text, None, "")
+def _before_the_ask(text, told):
+    """Put `told` just before the sentence that asks for YES, so the message still ends on the question."""
+    m = re.search(r"YES|हाँ लिख|हां लिख|ஆம் என்று", text)
+    if not m:
+        return f"{text} {told}"
+    yes = m.start()
+    cut = max((m.end() for m in re.finditer(r"[.?!।]\s", text[:yes])), default=0)
+    if cut and re.search(r"[?]\s$", text[:cut]):            # "Shall we deliver then? Reply YES": keep them together
+        cut = max((m.end() for m in re.finditer(r"[.?!।]\s", text[:cut - 2])), default=0)
+    return f"{text[:cut]}{told} {text[cut:]}".strip()
 
 
 def _reattempt(conv, found, plan, now):

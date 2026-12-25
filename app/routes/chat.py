@@ -66,6 +66,29 @@ def send(token: str, body: Text, request: Request):
     return _view(store, agent.load(store, conv["id"]))
 
 
+@router.get("/api/try/{token}/panel")
+def try_panel(token: str, request: Request):
+    """Beside a home-page try chat: what the agent understood and what the made-up courier system got."""
+    store = request.app.state.store
+    return try_chat.panel(store, _try_conv(store, token))
+
+
+@router.post("/api/try/{token}/yes-again")
+def try_yes_again(token: str, request: Request):
+    store = request.app.state.store
+    conv = _try_conv(store, token)
+    _slow_down(token)
+    again = try_chat.yes_again(store, conv)
+    return {"again": again, **try_chat.panel(store, agent.load(store, conv["id"]))}
+
+
+def _try_conv(store, token):
+    conv = _conv(store, token)
+    if conv["channel"] != try_chat.SOURCE:
+        raise HTTPException(404, "This chat link is not valid")      # real and tester chats never show this
+    return conv
+
+
 def _conv(store, token):
     rows = store.rows("SELECT id FROM conversations WHERE chat_token=?", (token[:64],))
     if not rows:
@@ -104,6 +127,7 @@ def _view(store, conv):
     # The day buttons: only days we can really deliver on, with their real date.
     days = [date_words(d, conv["lang"]) for d in dates.allowed_days()]
     return {"brand": conv["brand"], "lang": conv["lang"], "state": conv["state"], "suggest": _suggest(store, conv), "days": days,
+            "try": conv["channel"] == try_chat.SOURCE,
             "messages": [{"from": "you" if m["sender"] == "customer" else "us", "text": m["text"],
                           "at": m["created_at"]} for m in msgs]}
 

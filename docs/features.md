@@ -70,3 +70,22 @@ the rider's lines.
 
 **Code:** `read_wishes` in `app/understand.py`, `_with_wishes` and the note in `_execute` in
 `app/agent.py`, `RIDER_LINES` in `app/templates.py`, tests in `tests/test_rider_note.py`.
+
+## What the courier system got, beside the try chat
+
+**Why:** a judge who opens the live link without a password only sees the customer's half. The
+strongest part of NDR Rescue, saving each change exactly once, was behind the login.
+
+**What it does:** on the public "try it" chat only, a panel beside the phone (a fold-out on a phone)
+shows four steps: what the agent understood, "waiting for your YES", saving, and saved in the courier
+system. Under them: the shipment's status, next attempt, payment mode and rider note, and each write
+with its status, the last 4 characters of its key, and how many times it changed the shipment. The
+button "Send my last YES again" sends the last saved write again, the way a double tap or a lost reply
+would. It shows "still saved once", and the count stays at 1.
+
+**Safe by design:** it runs on the same made-up courier system as every try chat, so no real parcel
+changes. A real, tester, demo or sample chat link gets 404 from the panel. It never shows a key, the
+tenant or an address: addresses are stored as "***" on the made-up system.
+
+**Code:** `panel` and `yes_again` in `app/try_chat.py`, the two routes in `app/routes/chat.py`, the
+panel in `app/static/chat.html`, tests in `tests/test_try_panel.py`.

@@ -42,11 +42,36 @@
   #keypad button b { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; background:#1e293b; color:#fff; flex:none; }
   #keypad .hint { font-size:13px; color:#475569; text-align:center; }
   #startCall { margin:auto; border:none; border-radius:28px; padding:14px 26px; background:#16a34a; color:#fff; font:inherit; font-size:17px; cursor:pointer; }
+  /* Try chats only: what the made-up courier system got, beside the phone (under it on a phone). */
+  #tms { background:#fff; color:#0f172a; font-size:14px; border-left:1px solid #d1d5db; overflow-y:auto; }
+  #tms h2 { font-size:15px; margin:0 0 4px; } #tms p { margin:4px 0; color:#475569; }
+  #tms ol { list-style:none; padding:0; margin:12px 0; display:grid; gap:8px; }
+  #tms li { display:flex; gap:10px; align-items:flex-start; color:#64748b; }
+  #tms li b { flex:none; width:22px; height:22px; border-radius:50%; border:2px solid #cbd5e1; display:grid; place-items:center; font-size:12px; }
+  #tms li.on { color:#0f172a; } #tms li.on b { border-color:#16a34a; background:#16a34a; color:#fff; }
+  #tms li.now b { border-color:#d97706; color:#d97706; }
+  #tms dl { display:grid; grid-template-columns:auto 1fr; gap:4px 10px; margin:8px 0; font-size:13px; }
+  #tms dt { color:#64748b; } #tms dd { margin:0; overflow-wrap:anywhere; }
+  #tms code { background:#f1f5f9; border-radius:4px; padding:1px 5px; }
+  #tms button { border:1px solid #075e54; background:#fff; color:#075e54; border-radius:8px; padding:8px 12px; font:inherit; font-size:14px; cursor:pointer; width:100%; }
+  #tms .ok { background:#dcfce7; color:#14532d; border-radius:8px; padding:6px 10px; font-size:13px; }
+  #tms .inner { padding:16px; }
+  @media (min-width: 900px) {
+    body.try { padding-right:380px; }
+    #tms { position:fixed; top:0; right:0; bottom:0; width:380px; }
+    #tms summary { display:none; }
+  }
+  @media (max-width: 899px) {
+    #tms { border-left:none; border-bottom:1px solid #d1d5db; max-height:45vh; }
+    #tms summary { padding:10px 16px; font-weight:600; cursor:pointer; }
+    #tms h2 { display:none; }
+  }
   .err { align-self:center; background:#fde8e8; color:#9b1c1c; border-radius:8px; padding:6px 10px; font-size:13px; }
 </style>
 </head>
 <body>
 <header><div class="dot" aria-hidden="true">D</div><div><b id="title">Dellivery</b><small id="status">Delivery help · replies in seconds</small></div></header>
+<details id="tms" hidden open><summary>What the courier system got</summary><div class="inner" id="tmsInner"></div></details>
 <div id="msgs" aria-live="polite"><div class="note">Loading…</div></div>
 <div class="callnote" id="callNote" hidden>Browser call demo, not a real phone call. Your device reads the messages aloud; nothing is recorded.</div>
 <div id="quick" role="group" aria-label="Quick replies" hidden></div>
@@ -76,8 +101,54 @@ const GROUPS = {slot: ["morning", "afternoon", "evening"], yes: ["yes"], no: ["n
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function words() { return WORDS[last && last.lang] || WORDS.en; }
 
+// Try chats only: the panel beside the phone. It reads; the one button sends the last YES again.
+const STEP_ORDER = ["asked", "waiting_yes", "saving", "saved"];
+let panelAt = -1;
+async function loadPanel() {
+  const r = await fetch(`/api/try/${encodeURIComponent(token)}/panel`);
+  if (r.ok) drawPanel(await r.json());
+}
+async function sendYesAgain() {
+  const b = $("again"); if (b) b.disabled = true;
+  const r = await fetch(`/api/try/${encodeURIComponent(token)}/yes-again`,
+                        {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+  if (r.ok) drawPanel(await r.json());
+}
+function drawPanel(p) {
+  const at = STEP_ORDER.indexOf(p.step);
+  const steps = [["Understood your reply", p.understood || "Waiting for your first reply"],
+                 ["Waiting for your YES", "Nothing is sent before you say YES"],
+                 ["Saving", "Sent once, with one key that every retry reuses"],
+                 ["Saved in the courier system", ""]];
+  const li = steps.map(([t, d], i) => {
+    const cls = p.step === "opted_out" || p.step === "person" ? "" : (i < at || (i === at && p.step === "saved") ? "on" : i === at ? "now" : "");
+    return `<li class="${cls}"><b>${i + 1}</b><span><strong>${esc(t)}</strong><br><small>${esc(d)}</small></span></li>`;
+  }).join("");
+  const writes = p.writes.map((w) => `<dt>${esc(w.action)}</dt><dd>${esc(w.status)}, key …<code>${esc(w.key_end)}</code>, changed the shipment <b>${w.applied}</b> time${w.applied === 1 ? "" : "s"}</dd>`).join("");
+  const c = p.courier, na = c.next_attempt;
+  const extra = p.step === "opted_out" ? `<p class="ok">Messages stopped. The courier system marks this customer as opted out.</p>`
+              : p.step === "person" ? `<p>A person from the team handles this chat now.</p>` : "";
+  const msg = p.again === "already_saved" ? `<p class="ok" role="status">Sent again: still saved once. The second send changed nothing.</p>`
+            : p.again === "nothing_yet" ? `<p role="status">Nothing is saved yet, so there is nothing to send again.</p>` : "";
+  $("tmsInner").innerHTML = `<h2>What the courier system got</h2>
+    <p>A made-up courier system for this demo. No real parcel changes.</p>
+    <ol>${li}</ol>${extra}
+    <dl><dt>Status</dt><dd>${esc(c.status)}</dd>
+        <dt>Next attempt</dt><dd>${na ? esc(na.date + ", " + na.slot) : "not booked"}</dd>
+        <dt>Payment</dt><dd>${esc(c.payment_mode)}</dd>
+        <dt>Rider note</dt><dd>${c.rider_note ? esc(c.rider_note) : "none"}</dd>
+        ${writes ? `<dt style="grid-column:1/-1;margin-top:6px"><strong>Writes</strong></dt>${writes}` : ""}</dl>
+    <button id="again" type="button" ${p.writes.length ? "" : "disabled"}>Send my last YES again</button>${msg}`;
+  const b = $("again"); if (b) b.onclick = sendYesAgain;
+}
+
 function draw(data) {
   last = data;
+  if (data.try && !callMode) {
+    if ($("tms").hidden) { $("tms").hidden = false; document.body.classList.add("try");
+                           if (matchMedia("(max-width: 899px)").matches) $("tms").open = false; }
+    if (data.messages.length !== panelAt) { panelAt = data.messages.length; loadPanel(); }
+  }
   $("title").textContent = "Dellivery" + (data.brand ? " · " + data.brand : "");
   drawQuick();
   if (data.messages.length === shown && !sending) return;          // nothing new: don't jump the scroll

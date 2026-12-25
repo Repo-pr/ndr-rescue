@@ -11,7 +11,9 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from app import agent, intake, sample_desk
+import json
+
+from app import agent, intake, outbox, sample_desk
 from app.tms import TMS, RateLimiter, tenant_of
 
 KEY, SOURCE = "try-desk", "try"
@@ -65,3 +67,58 @@ def clean_old(store, now=None):
             store.change(f"DELETE FROM {table} WHERE tenant=? AND awb=?", (TENANT, c["awb"]))
         store.change("DELETE FROM conversations WHERE id=?", (c["id"],))
     return len(old)
+
+
+# What a visitor sees beside the chat: the plan, then what the (made-up) courier system got.
+# Read only from rows that already exist. Never a key, tenant or address: the key's last 4 characters
+# show that every retry uses the same one.
+ACTIONS = {"reattempt": "Book a new delivery", "address": "Fix the address", "prepaid": "Switch to online payment",
+           "rto": "Return the parcel", "opt-out": "Stop messages"}
+STEPS = {"confirm": "waiting_yes", "processing": "saving", "done": "saved", "opted_out": "opted_out", "human": "person"}
+
+
+def _understood(plan, rows=()):
+    if (not plan or not plan.get("action")) and rows:
+        last = rows[-1]                                     # after the write the plan is gone: describe the write
+        plan = {"action": "opt-out" if last["action"] == "opt_out" else last["action"], **json.loads(last["payload"])}
+        plan["wishes"] = []
+    if not plan or not plan.get("action"):
+        return ""
+    words = [ACTIONS.get(plan["action"], plan["action"])]
+    if plan.get("date"):
+        words.append(plan["date"])
+    if plan.get("slot"):
+        words.append(plan["slot"])
+    if plan.get("wishes"):
+        words.append("rider: " + ", ".join(w.replace("_", " ") for w in plan["wishes"]))
+    return " · ".join(words)
+
+
+def panel(store, conv):
+    rows = store.rows("SELECT action, payload, idem_key, status FROM outbox WHERE tenant=? AND awb=? ORDER BY id",
+                      (TENANT, conv["awb"]))
+    ship = _made_up.ships.get(conv["awb"], {})
+    step = STEPS.get(conv["state"], "asked")
+    if step == "person" and rows and rows[-1]["status"] == "done":
+        step = "saved"
+    return {
+        "step": step,
+        "understood": _understood(conv["plan"], rows),
+        "writes": [{"action": "opt-out" if r["action"] == "opt_out" else r["action"],
+                    "status": r["status"], "key_end": r["idem_key"][-4:],
+                    "applied": _made_up.applied.get(r["idem_key"], 0)} for r in rows],
+        "courier": {"status": ship.get("status", "NDR"), "next_attempt": ship.get("next_attempt"),
+                    "payment_mode": ship.get("payment_mode", "COD"), "opted_out": bool(ship.get("opted_out")),
+                    "address_changed": bool((ship.get("address") or {}).get("pincode")),
+                    "rider_note": ship.get("rider_note") or ""},
+    }
+
+
+def yes_again(store, conv):
+    """Send the last saved write again, the way a lost reply or a double tap would. It must not book twice."""
+    rows = store.rows("SELECT action, payload FROM outbox WHERE tenant=? AND awb=? AND status='done' ORDER BY id DESC"
+                      " LIMIT 1", (TENANT, conv["awb"]))
+    if not rows:
+        return "nothing_yet"
+    result = outbox.write(store, client(), conv["awb"], rows[0]["action"], json.loads(rows[0]["payload"]))
+    return "already_saved" if result.result in ("duplicate", "done") else result.result

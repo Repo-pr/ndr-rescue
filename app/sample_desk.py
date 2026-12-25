@@ -35,6 +35,7 @@ class MadeUpTMS:
 
     def __init__(self):
         self.ships, self.keys = {}, {}
+        self.applied = {}            # key -> how many times a write with that key changed the shipment
 
     def __call__(self, method, url, headers, body, timeout):
         if m := re.search(r"/v1/pincodes/(\d+)$", url):
@@ -52,8 +53,10 @@ class MadeUpTMS:
         if key in self.keys:
             return 200, {}, self.keys[key]
         action = m.group(2)
+        self.applied[key] = self.applied.get(key, 0) + 1
         if action == "reattempt":
-            ship.update(status="REATTEMPT_SCHEDULED", next_attempt={"date": body["date"], "slot": body["slot"]})
+            ship.update(status="REATTEMPT_SCHEDULED", next_attempt={"date": body["date"], "slot": body["slot"]},
+                        rider_note=body.get("note"))
         elif action == "address":
             ship["address"] = {"line1": "***", "landmark": "***", "city": body.get("city"), "pincode": body["pincode"]}
         elif action == "payment-mode":
