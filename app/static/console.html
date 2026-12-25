@@ -228,10 +228,14 @@
     <div class="box check" id="sampleBanner" hidden style="margin-bottom:14px"><b>Sample desk: made-up customers.</b>
       Each chat was played through the real agent against a made-up TMS inside this server. Nobody real is here, nothing was sent anywhere,
       and none of it is counted as live. The chats are read-only.</div>
+    <div class="box" id="liveEmpty" hidden style="margin-bottom:14px"><b>No live NDRs have been messaged on this server.</b>
+      This demo server reads the TMS sandbox's failed deliveries but messages nobody by itself, because sandbox customers can't reply.
+      To see the desk at work, open the <button class="link" id="toSample">Sample desk</button>, or press the demo chat button at the top and be the customer.</div>
     <div class="tiles" id="tiles"><div class="tile"><span class="spin"></span> Loading the numbers…</div></div>
 
     <section class="panel score" id="scorePanel" hidden aria-labelledby="scoreTitle">
       <h2 id="scoreTitle">Pilot scorecard</h2>
+      <p class="note" id="scoreLayout" hidden></p>
       <div class="scorecols">
         <div><h3>Cost per rescued shipment</h3><div class="big" id="perRescue">–</div>
           <table class="small" id="costParts" aria-label="Cost, part by part"></table>
@@ -326,6 +330,7 @@ $("logout").onclick = async () => { try { await post("/logout"); } catch (e) {} 
 async function loadMetrics() {
   try {
     const m = (await api("/metrics"))[label];
+    $("liveEmpty").hidden = !(label === "live" && m.contacted === 0);
     const mins = m.median_minutes_to_resolve;
     const time = mins == null ? "–" : mins < 1 ? "under 1 min" : mins < 90 ? Math.round(mins) + " min" : (mins / 60).toFixed(1) + " h";
     const tiles = [   // [name, value, what it means]
@@ -351,13 +356,20 @@ async function loadScore() {
     const s = await api("/scorecard?label=" + label);
     $("scorePanel").hidden = false;
     const c = s.cost;
+    // Sample, demo and tester chats are scripted or played by hand, so their numbers show the layout only.
+    const layout = {sample: "Scripted chats played in one second: these numbers show the layout, not a result.",
+                    demo: "Demo chats played by people trying it out: these numbers show the layout, not a result.",
+                    tester: "The tester's chats: these numbers show the layout, not a result."}[label];
+    $("scoreLayout").hidden = !layout; $("scoreLayout").textContent = layout || "";
     $("perRescue").textContent = c.per_rescue_rupees == null ? "No rescues yet" : "₹" + c.per_rescue_rupees.toFixed(2);
     $("costParts").innerHTML = c.parts.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.count)}</td><td class="muted">${esc(p.unit)}</td><td>₹${p.rupees.toFixed(2)}</td></tr>`).join("")
       + `<tr class="total"><td>Total</td><td></td><td></td><td>₹${c.total_rupees.toFixed(2)}</td></tr>`;
     $("perRescue").textContent += c.per_rescue_rupees == null ? "" : `  (limit ₹${c.limit_rupees})`;
     $("costNote").textContent = (c.over_limit ? c.over_limit + " " : "") + `Total ÷ ${s.rescued} rescued.`
       + (c.desk_still_open ? ` ${c.desk_still_open} takeover still open.` : "")
-      + " Desk minutes are time a person worked on a chat, up to 5 minutes after their last message. Prices are in docs/cost.md.";
+      + " Desk minutes are time a person worked on a chat, up to 5 minutes after their last message. ";
+    $("costNote").insertAdjacentHTML("beforeend", `<a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/cost.md" target="_blank" rel="noreferrer">Where the prices come from ↗</a>`);
+    $("scorePanel").hidden = label === "live" && s.contacted === 0;     // nothing to score yet
     $("goals").innerHTML = s.goals.map(g => `<li><b>${esc(g.name)}</b> <span class="muted">(${esc(g.target)})</span><br>
       <span class="${g.met === false ? "warn" : ""}">${g.value == null ? "–" : esc(g.value)}</span>
       ${g.median_minutes == null ? "" : `<span class="muted"> · median ${g.median_minutes < 1 ? "under 1" : g.median_minutes} min</span>`}
@@ -642,7 +654,10 @@ async function showLab() {
   let r;
   try { r = await api("/lab"); } catch (err) { openDetail(`<div class="empty"><b>Couldn't load the failure lab</b>${esc(err.message)}</div>`); return; }
   const total = Object.keys(r.bookings || {}).length;
-  const result = r.state === "done" ? `
+  const partial = r.state === "done" && ((r.tested || total) < (r.asked_for || r.parcels || total) || (r.unread || []).length)
+    ? `<p class="note">Tested ${esc(r.tested || total)} of ${esc(r.asked_for || r.parcels)} parcels.${(r.unread || []).length
+        ? ` Couldn't read the history of ${esc(r.unread.length)} afterwards, so they are counted neither way.` : " The sandbox made fewer parcels than asked."}</p>` : "";
+  const result = r.state === "done" ? `${partial}
     <div class="tiles" style="margin-top:14px">
       <div class="tile"><div class="v">${esc(r.double_bookings)}</div><div class="k">Parcels booked twice</div></div>
       <div class="tile"><div class="v">${esc(total - r.not_booked)} / ${esc(total)}</div><div class="k">Parcels booked once</div></div>
@@ -738,6 +753,7 @@ function drawPause(s) {
   $("pauseBtn").dataset.paused = s.paused ? "1" : "";
   $("pauseBtn").classList.toggle("primary", !!s.paused);
 }
+$("toSample").onclick = () => setLabel("sample");
 $("pauseBtn").onclick = async () => {
   const paused = !$("pauseBtn").dataset.paused;
   try { drawPause(await post("/pause", {paused})); toast(paused ? "The agent is paused." : "The agent is back on."); }

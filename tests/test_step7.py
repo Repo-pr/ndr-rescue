@@ -191,3 +191,63 @@ def test_failure_lab_books_each_parcel_exactly_once(store, clock):
     assert lab.LAST["state"] == "done"
     assert lab.LAST["double_bookings"] == 0 and lab.LAST["not_booked"] == 0
     assert all(n == 1 for n in lab.LAST["bookings"].values()) and len(lab.LAST["bookings"]) == 8
+
+
+def _lab_clients(store, clock, fake):
+    from app import lab
+    lab.LAST.clear()                                     # run() clears it; these tests call _run directly
+    return make_client(fake, clock), make_client(fake, clock)
+
+
+def test_failure_lab_never_passes_with_nothing_tested(store, clock):
+    from app import lab
+    fake = FakeTMS(clock, awbs=0)
+    plain, broken = _lab_clients(store, clock, fake)
+    fake.down = True                                     # the sandbox makes no parcels
+    lab._run(store, plain, broken, {"lost_after_saved": 0, "failed_before_sending": 0}, parcels=6, copies=3)
+    assert lab.LAST["state"] == "failed" and "nothing was tested" in lab.LAST["error"]
+    assert "double_bookings" not in lab.LAST
+
+
+def test_failure_lab_says_when_it_tested_fewer(store, clock):
+    from app import lab
+    fake = FakeTMS(clock, awbs=0)
+    plain, broken = _lab_clients(store, clock, fake)
+    made = {"n": 0}
+    real = fake.__call__
+
+    def three_then_down(method, url, headers, body, timeout):
+        if method == "POST" and url.endswith("/v1/sandbox/ndr"):
+            made["n"] += 1
+            if made["n"] > 3:
+                return 500, {}, {"error": {"code": "INTERNAL"}}
+        return real(method, url, headers, body, timeout)
+    plain.transport = three_then_down
+    lab._run(store, plain, broken, {"lost_after_saved": 0, "failed_before_sending": 0}, parcels=6, copies=3)
+    assert lab.LAST["state"] == "done" and lab.LAST["tested"] == 3 and lab.LAST["asked_for"] == 6
+
+
+def test_failure_lab_unreadable_history_is_not_a_zero(store, clock):
+    from app import lab
+    fake = FakeTMS(clock, awbs=0)
+    plain, broken = _lab_clients(store, clock, fake)
+    real = fake.__call__
+
+    def no_reads(method, url, headers, body, timeout):
+        if method == "GET" and "/v1/shipments/" in url:
+            return 500, {}, {"error": {"code": "INTERNAL"}}
+        return real(method, url, headers, body, timeout)
+    plain.transport = no_reads
+    lab._run(store, plain, broken, {"lost_after_saved": 0, "failed_before_sending": 0}, parcels=4, copies=2)
+    assert lab.LAST["state"] == "failed" and lab.LAST["bookings"] == {} and len(lab.LAST["unread"]) == 4
+
+
+def test_ai_calls_have_a_daily_cap(store, monkeypatch):
+    from app import ai, config
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "k")
+    monkeypatch.setattr(config, "AI_CALLS_PER_DAY", 3)
+    sent = []
+    for _ in range(5):
+        ai.label(store, {"id": "c"}, "something odd", post=lambda p: sent.append(p) or ("unclear", (1, 1)))
+    assert len(sent) == 3                          # past the cap the rules answer alone
+    assert store.rows("SELECT COUNT(*) n FROM ai_calls")[0]["n"] == 3

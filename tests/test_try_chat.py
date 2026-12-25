@@ -47,10 +47,14 @@ def test_anyone_can_try_a_chat_and_book_on_the_made_up_tms(site):
     assert store.rows("SELECT source FROM ndrs")[0]["source"] == "try"
 
 
-def test_three_an_hour_per_visitor(site):
+def test_twenty_an_hour_per_visitor(site):
     server, store = site
-    codes = [call(server, "POST", "/api/try", {"reason": "COD_NOT_READY", "language": "en"})[0] for _ in range(4)]
-    assert codes == [200, 200, 200, 429]
+    n = try_chat.PER_VISITOR_HOUR
+    assert n == 20                                 # a judge trying every reason and language isn't locked out
+    codes = [call(server, "POST", "/api/try", {"reason": "COD_NOT_READY", "language": "en"})[0] for _ in range(n + 1)]
+    assert codes == [200] * n + [429]
+    status, body = call(server, "POST", "/api/try", {"reason": "COD_NOT_READY", "language": "en"})
+    assert "sample chats" in body["detail"]
 
 
 def test_a_day_limit_for_the_whole_site():

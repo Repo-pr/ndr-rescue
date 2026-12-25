@@ -16,7 +16,7 @@ import re
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app import config
 
@@ -62,6 +62,9 @@ def label(store, conv, text, post=None):
     """One label from LABELS, or None if the model was not asked or failed."""
     if not config.GEMINI_API_KEY or may_hold_address(text):
         return None
+    since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    if store.rows("SELECT COUNT(*) n FROM ai_calls WHERE at > ?", (since,))[0]["n"] >= config.AI_CALLS_PER_DAY:
+        return None                           # past the daily cap the rules answer alone: nothing can cost more
     started = time.monotonic()
     result, tokens = None, (None, None)
     try:

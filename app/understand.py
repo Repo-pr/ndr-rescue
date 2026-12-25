@@ -333,6 +333,8 @@ PREPAID_NO = [r"\b(don'?t|do not|not|never|no|can'?t|cannot)\s+(want( to)?\s+)?(
               r"\b(safe|secure|fraud)\b.*\?", r"\bno (upi|online)\b",
               r"(ऑनलाइन|यूपीआई)\s*(भुगतान\s*|पेमेंट\s*)?(नहीं|मत)", r"(ஆன்லைன்|யுபிஐ|யூபிஐ)\s*(பேமெண்ட்\s*)?(வேண்டாம்|இல்லை)"]
 HELP = [r"^(help|human|agent|person)[.! ]*$", r"talk to (a )?(person|human|someone|agent)",
+        r"\b(kisi )?(person|insaan|insan|vyakti|aadmi) se baat\b", r"(किसी )?(व्यक्ति|इंसान|आदमी) से बात",
+        r"(ஒருவரிடம்|மனிதரிடம்|ஆளிடம்)\s*(பேச|பேசு)",
         r"\b(talk|speak) to (your |the )?(manager|supervisor|senior|boss)\b", r"\bmanager se baat\b"]
 # Things only a person should handle (each gives the reason we hand over).
 HANDOFF = {

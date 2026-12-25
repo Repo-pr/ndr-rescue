@@ -160,3 +160,9 @@ def test_after_a_return_a_new_day_never_mentions_a_booked_delivery(store, tms, f
     send(store, tms, c, "yes")
     reply = send(store, tms, c, "Sunday")
     assert "back to the seller" in reply[-1] and "booked" not in reply[-1].lower()
+
+
+@pytest.mark.parametrize("text", ["Kisi person se baat", "किसी व्यक्ति से बात", "ஒருவரிடம் பேச வேண்டும்",
+                                  "kisi insaan se baat karni hai"])
+def test_key_9_in_every_language_asks_for_a_person(text):
+    assert understand.read(text, FIXED_NOW).get("handoff")

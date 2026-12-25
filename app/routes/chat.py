@@ -34,7 +34,8 @@ def start_try_chat(body: TryChat, request: Request):
         raise HTTPException(422, "Pick a reason and a language from the list")
     visitor = request.client.host if request.client else "?"
     if not try_chat.allowed(visitor):
-        raise HTTPException(429, "That's enough tries for now. Please come back in an hour.")
+        raise HTTPException(429, f"That's {try_chat.PER_VISITOR_HOUR} chats this hour, the most we allow. "
+                                 "The sample chats in the console are still open.")
     token = try_chat.create(request.app.state.store, body.reason, body.language)
     return {"chat_path": f"/c/{token}"}
 

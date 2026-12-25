@@ -19,7 +19,9 @@ from app.tms import TMS, RateLimiter, tenant_of
 
 KEY, SOURCE = "try-desk", "try"
 TENANT = tenant_of(KEY)
-PER_VISITOR_HOUR, PER_DAY = 3, 100
+# Judges in one office can share one address, and we offer 5 reasons x 4 languages. Most replies come
+# from the rules, and AI model calls have their own daily cap (config.AI_CALLS_PER_DAY).
+PER_VISITOR_HOUR, PER_DAY = 20, 400
 REASONS = ["CUSTOMER_NOT_REACHABLE", "COD_NOT_READY", "ADDRESS_ISSUE", "CUSTOMER_REFUSED", "FUTURE_DELIVERY_REQUESTED"]
 LANGS = ["en", "hinglish", "hi", "ta"]
 

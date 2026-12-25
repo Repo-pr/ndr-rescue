@@ -67,6 +67,12 @@ def _run(store, plain, broken, counts, parcels, copies):
                                                       "language": "en", "customer_name": "Lab Demo"})
         if made.ok:
             awbs.append(made.body["awb"])
+    if not awbs:
+        # Never show a pass for a test that didn't happen.
+        LAST.update(state="failed", finished=datetime.now(timezone.utc).isoformat(), tested=0, **counts,
+                    error="The TMS sandbox gave us no test parcels, so nothing was tested. The side-by-side run "
+                          "below works without it.")
+        return
     day = next_valid_day().isoformat()
 
     def confirm(awb):
@@ -78,13 +84,19 @@ def _run(store, plain, broken, counts, parcels, copies):
     for t in threads:
         t.join()
     outbox.flush(store, plain)                 # what the every-minute job does
-    per_parcel = {}
+    per_parcel, unread = {}, []
     for awb in awbs:
-        ship = plain.shipment(awb).body or {}
-        per_parcel[awb] = sum(1 for e in ship.get("timeline", []) if e["event"] == "REATTEMPT_SCHEDULED")
+        reply = plain.shipment(awb)
+        if not reply.ok or not isinstance(reply.body, dict):
+            unread.append(awb)                  # couldn't read its history: counted neither way, never as "0"
+            continue
+        per_parcel[awb] = sum(1 for e in reply.body.get("timeline", []) if e["event"] == "REATTEMPT_SCHEDULED")
     writes = store.rows("SELECT COUNT(*) n FROM outbox WHERE awb IN (%s)" % ",".join("?" * len(awbs)),
                         tuple(awbs))[0]["n"] if awbs else 0
-    LAST.update(state="done", finished=datetime.now(timezone.utc).isoformat(), bookings=per_parcel,
+    LAST.update(state="done" if per_parcel else "failed", finished=datetime.now(timezone.utc).isoformat(),
+                bookings=per_parcel, unread=unread, tested=len(per_parcel), asked_for=parcels,
+                error=None if per_parcel else "Couldn't read any parcel's history back from the TMS, so nothing "
+                                              "can be counted. Try again in a minute.",
                 double_bookings=sum(1 for n in per_parcel.values() if n > 1),
                 not_booked=sum(1 for n in per_parcel.values() if n == 0),
                 customer_yes_messages=len(awbs) * copies, saved_writes=writes, **counts)

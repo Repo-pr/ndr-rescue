@@ -178,3 +178,18 @@ Since about 4:50 AM IST on 26 Dec the TMS sandbox answers 500 to every request t
 (a test key or a demo parcel), while reads and writes on existing parcels still work. "Try a demo
 chat" now falls back to the made-up courier system, like the home page's try chat, and says so in
 plain words. Nothing in the running app needs a new sandbox key.
+
+
+## Honest screens when something is missing (tester round 22)
+
+- **Failure lab:** if the sandbox makes no test parcels, the lab says "nothing was tested" instead of
+  showing "0 booked twice" for zero tests. If it made fewer than asked, it says "tested 3 of 6". A
+  parcel whose history can't be read back is counted neither way, never as a red 0.
+- **Try chats:** 20 an hour per visitor (judges in one office can share one address) and 400 a day.
+  AI model calls now have their own cap for the whole server, 500 in any 24 hours
+  (`AI_CALLS_PER_DAY`). Past it the rules answer alone, so a busy demo can never cost more.
+- **Scorecard:** on the Sample, Demo and Tester tabs it says plainly that the numbers show the layout,
+  not a result. On Live it stays hidden until someone has been messaged, and a note explains why this
+  demo server messages nobody by itself.
+- **Chat page:** the line under the name says "A person will reply here" or "Messages stopped" when
+  that is true. Key 9 in a call sends "talk to a person" in the customer's own language.
