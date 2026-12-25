@@ -15,7 +15,7 @@ import logging
 import math
 from datetime import datetime, timezone
 
-from app import agent, timeline
+from app import agent, attempts, timeline
 from app.tms import RateLimiter, TMSUnavailable
 
 log = logging.getLogger("ndr.intake")
@@ -41,6 +41,7 @@ def record(store, tenant, ndr, source):
          ndr.get("payment_mode"), (ndr.get("address") or {}).get("city"), cust.get("preferred_language"),
          ndr.get("attempt_no"), ndr.get("attempted_at"), ndr.get("status", "open"), source, now, now))
     if new:
+        attempts.check_new_ndr(store, tenant, ndr)
         timeline.add(store, tenant, ndr["awb"], "ndr_found", source=source, reason=ndr.get("reason_code"),
                      attempt=ndr.get("attempt_no"))
     else:

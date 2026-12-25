@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 
 import secrets
 
-from app import ai, brands, dates, outbox
+from app import ai, attempts, brands, dates, outbox, timeline
 from app.dates import check_reattempt, nearest_valid
 from app.templates import date_words, say, slot_words
 from app.understand import date_for, language, read
@@ -135,6 +135,20 @@ def _decide(store, tms, conv, found, now, text=""):
 
     if found.get("handoff"):
         return _handoff(conv, f"hand to a person: {found['handoff']}")
+
+    if found.get("dispute"):
+        # B1: say sorry, record that they dispute the attempt, and still help them rebook.
+        # The flag is for a person to check later; it never blocks or changes the rescue.
+        attempts.flag(store, conv["tenant"], conv["awb"], "disputed")
+        timeline.add(store, conv["tenant"], conv["awb"], "attempt_disputed",
+                     note="customer disputes the attempt")
+        rest = {k: v for k, v in found.items() if k != "dispute"}
+        if conv["state"] in ("open", "confirm") and any(k in rest for k in ("day", "slot", "address", "address_line",
+                                                                           "pincode_only", "yes", "prepaid", "question")):
+            replies, note = _decide(store, tms, conv, rest, now, text)
+            return [say("sorry_dispute", lang)] + replies, f"customer disputes the attempt (flagged); then {note}"
+        back = [say("ask_when", lang)] if conv["state"] == "open" and not conv["plan"] else _back_question(conv)
+        return [say("sorry_dispute", lang)] + back, "customer disputes the attempt: said sorry, flagged it, asked again"
 
     if conv["state"] == "done":                              # after a booking (or a return)
         if found.get("not_home") or "day" in found or "slot" in found:

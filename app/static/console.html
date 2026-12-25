@@ -72,6 +72,12 @@
   .pill { display:inline-block; font-size:12px; font-weight:500; padding:1px 8px; border-radius:999px; background:#f1f5f9; color:var(--muted); white-space:nowrap; }
   .pill.good { background:var(--good-soft); color:var(--good); }
   .pill.warn { background:var(--warn-soft); color:var(--warn); }
+  .checkpanel { margin:0 0 16px; }
+  .checkpanel summary { cursor:pointer; font-weight:600; padding:12px 16px; list-style-position:inside; }
+  .checkpanel .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; padding:0 16px 14px; }
+  .checkpanel table { width:100%; border-collapse:collapse; font-size:13px; }
+  .checkpanel td { padding:3px 0; border-bottom:1px solid var(--line); } .checkpanel td:last-child { text-align:right; font-weight:600; }
+  .box.check { border-color:#fcd34d; background:var(--warn-soft); }
   .pill.bad { background:var(--bad-soft); color:var(--bad); }
   .pill.info { background:var(--accent-soft); color:var(--accent); }
   .empty { padding:28px 20px; text-align:center; color:var(--muted); }
@@ -179,6 +185,12 @@
     </div>
     <div class="tiles" id="tiles"><div class="tile"><span class="spin"></span> Loading the numbers…</div></div>
 
+    <details class="panel checkpanel" id="checkPanel" hidden>
+      <summary id="checkTitle">Attempt check</summary>
+      <p class="small muted" style="padding:0 16px">Failed attempts a person should look at: the customer says nobody came or they never refused, or the courier stamped the attempt between 10 PM and 7 AM India time. "Needs checking" is not a verdict, because the courier's clock may be wrong. A flag never stops the rescue.</p>
+      <div class="cols" id="checkCols"></div>
+    </details>
+
     <div class="grid">
       <section class="panel" aria-label="Shipments">
         <div class="filters">
@@ -187,6 +199,7 @@
           <select id="state" aria-label="Chat state"></select>
           <select id="reason" aria-label="Reason"></select>
           <button class="btn" id="queueBtn" aria-pressed="false">Needs a person</button>
+          <button class="btn" id="checkBtn" aria-pressed="false">Needs checking</button>
         </div>
         <div class="list" id="list" aria-live="polite"></div>
       </section>
@@ -211,6 +224,7 @@ const STATE = {none: ["Not contacted", ""], open: ["Talking", "info"], confirm: 
 const REASON = {CUSTOMER_NOT_REACHABLE: "Customer not reachable", ADDRESS_ISSUE: "Address problem",
   FUTURE_DELIVERY_REQUESTED: "Asked for a later day", CUSTOMER_REFUSED: "Refused at the door", COD_NOT_READY: "Cash not ready"};
 const LANG = {en: "English", hinglish: "Hinglish", hi: "Hindi", ta: "Tamil"};
+const CHECK = {disputed: "Customer says nobody came, or that they never refused", night: "Attempt stamped between 10 PM and 7 AM India time"};
 const ACTION = {reattempt: "Re-attempt", address: "New address", prepaid: "Pay online", rto: "Return to brand", opt_out: "Opt-out"};
 
 let label = "live", current = null, role = "ops", queueMode = false, pollTimer = null;
@@ -266,8 +280,20 @@ async function loadMetrics() {
     $("tiles").innerHTML = tiles.map(([k, v, why], i) => `<div class="tile" tabindex="0" aria-describedby="tip${i}">
       <div class="v">${esc(v)}</div><div class="k">${esc(k)} <span aria-hidden="true">ⓘ</span></div>
       <div class="tip" role="tooltip" id="tip${i}">${esc(why)}</div></div>`).join("");
+    loadChecks();
     $("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN", {hour: "numeric", minute: "2-digit"});
   } catch (err) { $("tiles").innerHTML = `<div class="tile"><span class="muted">Couldn't load the numbers. ${esc(err.message)}</span></div>`; }
+}
+
+async function loadChecks() {
+  try {
+    const c = await api("/attempt-check?label=" + label);
+    $("checkPanel").hidden = false;
+    $("checkTitle").textContent = c.shipments ? `Attempt check: ${c.shipments} shipment${c.shipments === 1 ? "" : "s"} need${c.shipments === 1 ? "s" : ""} checking` : "Attempt check: nothing needs checking";
+    const table = (title, rows, name) => `<div><b class="small">${esc(title)}</b><table>${rows.map((r) => `<tr><td>${esc(name(r))}</td><td>${esc(r.n)}</td></tr>`).join("") || `<tr><td class="muted">None yet</td><td></td></tr>`}</table></div>`;
+    $("checkCols").innerHTML = table("Why", c.by_why, (r) => r.words) + table("By city", c.by_city, (r) => r.name)
+      + table("By reason", c.by_reason, (r) => REASON[r.name] || r.name);
+  } catch (err) { /* the panel is extra; the list still works without it */ }
 }
 
 // ------------------------------------------------------------ the list
@@ -280,13 +306,14 @@ function rowHtml(r, state) {
     <span><span class="awb">${esc(r.awb)}</span> ${pill(state ?? r.state)}</span>
     <span class="amt">${rupees(r.cod_amount)}</span>
     <span class="sub">${esc(REASON[r.reason] || r.reason || "")}${r.brand ? " · " + esc(r.brand) : ""}${r.city ? " · " + esc(r.city) : ""}</span>
-    <span class="sub">${esc(LANG[r.lang] || "Language not set")}</span></button>`;
+    <span class="sub">${esc(LANG[r.lang] || "Language not set")}${(r.flags || []).length ? ` <span class="pill warn" title="${esc(r.flags.map((f) => CHECK[f] || f).join("; "))}">Needs checking</span>` : ""}</span></button>`;
 }
 
 async function loadList() {
-  queueMode = false; $("queueBtn").setAttribute("aria-pressed", "false");
+  queueMode = false; $("queueBtn").setAttribute("aria-pressed", "false"); $("checkBtn").setAttribute("aria-pressed", String(checkOnly));
   $("list").innerHTML = `<div class="empty"><span class="spin"></span> Loading shipments…</div>`;
   const p = new URLSearchParams({label, status: $("status").value, state: $("state").value, reason: $("reason").value, q: $("q").value});
+  if (checkOnly) p.set("flagged", "1");
   try {
     const rows = await api("/ndrs?" + p);
     $("list").innerHTML = rows.length ? rows.map((r) => rowHtml(r)).join("") : emptyList();
@@ -294,6 +321,7 @@ async function loadList() {
   } catch (err) { $("list").innerHTML = `<div class="empty"><b>Couldn't load shipments</b>${esc(err.message)} <button class="link" id="retry">Try again</button></div>`; $("retry").onclick = loadList; }
 }
 function emptyList() {
+  if (checkOnly) return `<div class="empty"><b>Nothing needs checking</b>Disputed or night-time attempts show here.</div>`;
   if (label === "demo") return `<div class="empty"><b>No demo chats yet</b>Start one with "Try a demo chat" at the top.</div>`;
   if (label === "tester") return `<div class="empty"><b>No tester chats yet</b>Chats started through the test endpoints show here.</div>`;
   return `<div class="empty"><b>Nothing matches</b>New failed deliveries show here within a minute of reaching the TMS.</div>`;
@@ -304,6 +332,9 @@ function bindRows() {
 function notContacted() {
   openDetail(`<div class="empty"><b>Not contacted yet</b>The agent messages the customers with the most rupees at risk first.</div>`);
 }
+
+let checkOnly = false;
+$("checkBtn").onclick = () => { checkOnly = !checkOnly; loadList(); };
 
 $("queueBtn").onclick = async () => {
   if (queueMode) return loadList();
@@ -349,7 +380,9 @@ function timelineItem(i) {   // one event, as a sentence with a coloured dot
     correction: ["Slot corrected by a person", "warn"],
     takeover: ["A person took over the chat", "warn"],
     handback: ["Handed back to the agent", "info"],
-    ndr_closed: ["NDR closed in the TMS", "good"]};
+    ndr_closed: ["NDR closed in the TMS", "good"],
+    attempt_disputed: ["Customer disputes the attempt", "warn"],
+    attempt_flagged: ["Flagged for checking", "warn"]};
   const [text, tone] = map[i.kind] || [i.kind.replaceAll("_", " "), ""];
   const tries = Array.isArray(i.tries) && i.tries.length > 1 ? ` after ${i.tries.length} tries` : "";
   return `<li class="${tone}"><div>${esc(text + tries)}</div>${i.why && i.kind !== "write_saved" ? `<div class="small muted">${esc(niceWhy(i.why))}</div>` : ""}<div class="t">${esc(when(i.at))}</div></li>`;
@@ -375,6 +408,7 @@ async function openConv(id, quiet) {
         : human ? `<button class="btn primary" id="handback">Hand back to the agent</button>`
         : `<button class="btn" id="takeover" ${c.state === "opted_out" ? "disabled" : ""}>Take over</button>`}</div></div>
     ${c.chat_token ? `<p class="small"><a href="/c/${esc(c.chat_token)}" target="_blank" rel="noreferrer">Open the customer's view ↗</a></p>` : `<p class="small muted">Tester chat: it came through the test endpoints, so it has no customer page.</p>`}
+    ${(d.checks || []).length ? `<div class="box check" style="margin-bottom:12px"><b>Needs checking</b><ul class="summary">${d.checks.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><div class="small muted">This is for a person to look at. It does not stop the rescue, and the courier's clock may be wrong.</div></div>` : ""}
     <div class="box"><b>Summary for a person</b><ul class="summary">${d.summary.map((l) => `<li>${esc(niceWhy(l))}</li>`).join("")}</ul></div>
     <div class="sec"><h3>Chat</h3><div class="chat">${chat || `<div class="muted">No messages yet.</div>`}</div>
       ${human && mayAct ? `<form class="form" id="sayForm" style="margin-top:12px"><input type="text" id="say" placeholder="Write to the customer" aria-label="Message to the customer" required><button class="btn primary">Send</button></form>` : ""}</div>

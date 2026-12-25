@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 import threading
 
-from app import agent, auth, brands, config, intake, lab, outbox, timeline
+from app import agent, attempts, auth, brands, config, intake, lab, outbox, timeline
 from app.tms import TMSUnavailable
 from app.templates import date_words, say, slot_words
 
@@ -84,7 +84,7 @@ def logout(response: Response):
 # ---------------------------------------------------------------- list and metrics
 @router.get("/ndrs", dependencies=login_needed)
 def ndrs(request: Request, status: str = "open", reason: str = "", state: str = "", brand: str = "",
-         label: str = "", q: str = "", limit: int = 200):
+         label: str = "", q: str = "", flagged: int = 0, limit: int = 200):
     """The live list, most rupees at risk first."""
     where, args = ["1=1"], []
     if status in ("open", "closed"):
@@ -101,15 +101,28 @@ def ndrs(request: Request, status: str = "open", reason: str = "", state: str = 
         where.append(f"n.source IN ({','.join('?' * len(sources))})"), args.extend(sources)
     if q:
         where.append("n.awb LIKE ?"), args.append(f"%{q.strip()[:40]}%")
+    if flagged:
+        where.append("EXISTS (SELECT 1 FROM attempt_flags f WHERE f.tenant=n.tenant AND f.awb=n.awb)")
     rows = request.app.state.store.rows(
-        "SELECT n.awb, n.brand, n.reason, n.cod_amount, n.payment_mode, n.city, n.lang, n.status, n.source,"
-        " n.attempt_no, n.first_seen, c.id AS conversation_id, c.state, c.updated_at"
+        "SELECT n.awb, n.brand, n.reason, n.cod_amount, n.payment_mode, n.city, COALESCE(c.lang, n.lang) AS lang,"
+        " n.status, n.source,"
+        " n.attempt_no, n.first_seen, c.id AS conversation_id, c.state, c.updated_at,"
+        " (SELECT GROUP_CONCAT(f.why) FROM (SELECT why FROM attempt_flags f WHERE f.tenant=n.tenant"
+        " AND f.awb=n.awb ORDER BY why) f) AS flags"
         " FROM ndrs n LEFT JOIN conversations c ON c.id = n.conversation_id"
         f" WHERE {' AND '.join(where)} ORDER BY COALESCE(n.cod_amount,0) DESC, n.first_seen LIMIT ?",
         (*args, max(1, min(limit, 500))))
     for r in rows:
         r["label"] = LABEL.get(r["source"], r["source"])
+        r["flags"] = r["flags"].split(",") if r["flags"] else []
     return rows
+
+
+@router.get("/attempt-check", dependencies=login_needed)
+def attempt_check(request: Request, label: str = ""):
+    """Counts of attempts flagged for checking, by why, city and reason."""
+    sources = [s for s, lab in LABEL.items() if lab == label] if label else None
+    return attempts.summary(request.app.state.store, sources or None)
 
 
 @router.get("/metrics", dependencies=login_needed)
@@ -180,7 +193,8 @@ def conversation(conv_id: str, request: Request):
         w["payload"] = json.loads(w["payload"])
     return {"conversation": _public(conv), "messages": messages, "writes": writes,
             "timeline": timeline.show(store, conv["tenant"], conv["awb"]),
-            "summary": summary(conv, messages, writes)}
+            "summary": summary(conv, messages, writes),
+            "checks": [attempts.WHY_WORDS[w] for w in attempts.for_shipment(store, conv["tenant"], conv["awb"])]}
 
 
 REASON_WORDS = {"CUSTOMER_NOT_REACHABLE": "Customer not reachable", "ADDRESS_ISSUE": "Address problem",

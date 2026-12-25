@@ -220,6 +220,12 @@ T = {
         "ta": "சரி. இந்த ஆர்டர் பற்றி இனி எங்களிடமிருந்து எந்தச் செய்தியும் வராது.",
     },
     # ---------------------------------------------------------------- short answers, then back to the open question
+    "sorry_dispute": {
+        "en": "Sorry about that. I have noted that the courier did not reach you, and our team will check it. Let's still get your parcel to you.",
+        "hinglish": "Iske liye maaf kijiye. Maine note kar liya hai ki courier aap tak nahi pahuncha, hamari team ise check karegi. Chaliye, aapka parcel phir bhi aap tak pahunchate hain.",
+        "hi": "इसके लिए माफ़ कीजिए। मैंने नोट कर लिया है कि कूरियर आप तक नहीं पहुँचा, हमारी टीम इसे जाँचेगी। चलिए, आपका पार्सल फिर भी आप तक पहुँचाते हैं।",
+        "ta": "மன்னிக்கவும். கூரியர் உங்களை அடையவில்லை என்று குறித்துக்கொண்டேன், எங்கள் குழு இதைச் சரிபார்க்கும். உங்கள் பார்சலை உங்களிடம் சேர்ப்போம்.",
+    },
     "answer_scam": {
         "en": "This is a real message from Dellivery about your {brand} parcel. We will never ask for an OTP, PIN or card number.",
         "hinglish": "Yeh Dellivery ka asli message hai, aapke {brand} parcel ke baare mein. Hum kabhi OTP, PIN ya card number nahi maangte.",

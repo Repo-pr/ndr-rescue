@@ -183,6 +183,14 @@ ASK = {
                      r"(भाई|बहन|पापा|मम्मी|पत्नी|पड़ोसी|दोस्त|कोई और).*(ले लेगा|ले लेगी|ले लेंगे)",
                      r"(அண்ணன்|தம்பி|அக்கா|அம்மா|அப்பா|மனைவி|கணவர்|நண்பர்|வேற யாராவது).*(வாங்கி|வாங்கு|பெற்று)"],
 }
+# "Nobody came", "I never refused": the customer disputes the courier's attempt.
+DISPUTE = [r"\b(nobody|no one|no-one|noone)\b.{0,20}\b(came|come|visited|rang|knocked|called|showed up)\b",
+           r"\b(never|didn'?t|did not|dint)\b.{0,10}\brefuse", r"\bnever came\b",
+           r"\b(i was|i am|i'?m|was) (at )?home (all day|the whole day)\b",
+           r"\bkoi (nahi|nahin|bhi nahi) aaya\b|\bkoi aaya hi nahi\b|\bkoi call nahi aaya\b",
+           r"\bmana nahi kiya\b|\bmana nahin kiya\b|\bmain ghar (pe|par) hi tha\b",
+           r"कोई (नहीं|भी नहीं) आया|कोई आया ही नहीं|मना नहीं किया|मैं घर पर ही था",
+           r"யாரும் (வரவில்லை|வரல)|\byaarum varala\b|மறுக்கவில்லை|மறுக்கல|வீட்டில் தான் இருந்தேன்|வீட்ல தான் இருந்தேன்"]
 THANKS = [r"\b(thanks|thank you|thank u|thx|tysm)\b", r"\b(dhanyavaad|dhanyavad|shukriya)\b", r"धन्यवाद|शुक्रिया", r"நன்றி|\bnandri\b"]
 NOT_HOME = [r"\b(won'?t|will not|wont|cannot|can'?t) be (at )?home\b|\bnot (be )?(at )?home\b|\bout of town\b",
             r"\bghar (pe|par|mein) nahi\b|\bghar nahi rahunga\b|\bbahar (rahunga|hoon)\b",
@@ -470,6 +478,11 @@ def read(original, now):
         if has(text, *patterns):
             found["question"] = kind
             break
+    if has(text, *DISPUTE):
+        found["dispute"] = True
+        found.pop("no", None)                        # "nobody came" is not a no to our question
+        found.pop("return", None)                    # "I never refused" is not a return
+        found.pop("refused", None)
     if has(text, *THANKS):
         found["thanks"] = True
     if has(text, *NOT_HOME):

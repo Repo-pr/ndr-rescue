@@ -89,6 +89,14 @@ CREATE TABLE IF NOT EXISTS ndrs (
     PRIMARY KEY (tenant, ndr_id)
 );
 -- The shipment timeline: everything we did and why, besides chat messages.
+-- Attempt check: "needs checking" flags. Never blocks a rescue.
+CREATE TABLE IF NOT EXISTS attempt_flags (
+    tenant  TEXT NOT NULL,
+    awb     TEXT NOT NULL,
+    why     TEXT NOT NULL,          -- disputed | night
+    at      TEXT NOT NULL,
+    PRIMARY KEY (tenant, awb, why)
+);
 CREATE TABLE IF NOT EXISTS events (
     id      INTEGER PRIMARY KEY,
     tenant  TEXT NOT NULL,
