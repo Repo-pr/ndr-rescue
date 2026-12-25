@@ -18,7 +18,7 @@ import secrets
 from app import ai, attempts, brands, dates, outbox, timeline
 from app.dates import check_reattempt, nearest_valid
 from app.templates import date_words, say, slot_words
-from app.understand import date_for, language, read
+from app.understand import clear_yes, date_for, language, read
 
 log = logging.getLogger("ndr.agent")
 
@@ -176,13 +176,15 @@ def _decide(store, tms, conv, found, now, text=""):
     changes = _changes(found, plan, now)
 
     if conv["state"] == "confirm" and found.get("yes") and not found.get("no") and not changes \
-            and not found.get("money"):
+            and not found.get("money") and clear_yes(text, also=PLAN_WORDS.get(plan.get("action"), ())):
         return _execute(store, tms, conv, plan, now)
-    if conv["state"] == "confirm" and found.get("unsure") and not changes:
+    if conv["state"] == "confirm" and not changes and (found.get("unsure") or (
+            found.get("yes") and not found.get("no") and not clear_yes(text, also=PLAN_WORDS.get(plan.get("action"), ())))):
         # "maybe yes", "I didn't say yes", "yes? ...": never book on that. Ask once more.
         return [say("back_yes", lang)], "not a clear yes: asked again, nothing written"
     if conv["state"] == "confirm" and plan.get("action") == "rto" and found.get("return") \
-            and not found.get("no") and not changes and not found.get("money"):
+            and not found.get("no") and not changes and not found.get("money") \
+            and clear_yes(text, also=RETURN_WORDS):
         # We asked "shall we return it?" and they said "yes cancel" / "return kar do":
         # asking for the return IS the yes. ("cancel mat karo" is never a return.)
         return _execute(store, tms, conv, plan, now)
@@ -282,6 +284,21 @@ def _changes(found, plan, now):
     if found.get("return") and action != "rto":
         return True
     return False
+
+
+# Words that fit a yes to each kind of plan, beside the yes words in clear_yes:
+# "yes, send it" for the payment link, "haan aa jao" for a slot, "cancel pannunga" for a return.
+PLAN_WORDS = {
+    "rto": {"return", "returned", "back", "send", "cancel", "wapas", "vapas", "bhej", "bhejo", "pannunga",
+            "pannungal", "panunga", "वापस", "भेज", "भेजो", "भेजिए", "रद्द", "कैंसल", "திருப்பி", "அனுப்புங்கள்",
+            "அனுப்பு", "ரத்து", "செய்யுங்கள்", "பண்ணுங்க"},
+    "prepaid": {"send", "link", "pay", "online", "bhej", "bhejo", "bhejiye", "भेजो", "भेजिए", "लिंक", "ऑनलाइन",
+                "அனுப்புங்கள்", "அனுப்பு", "லிங்க்", "ஆன்லைன்"},
+    "reattempt": {"come", "deliver", "bring", "aa", "aao", "aana", "aaiye", "jao", "आ", "आओ", "आइए", "आना",
+                  "जाओ", "வாருங்கள்", "வாங்க", "கொண்டு"},
+    "address": {"address", "pata", "पता", "முகவரி", "save", "update"},
+}
+RETURN_WORDS = PLAN_WORDS["rto"]
 
 
 def _back_question(conv):

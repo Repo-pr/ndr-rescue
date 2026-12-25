@@ -81,6 +81,39 @@ UNSURE = [r"\?",                                                            # "y
           r"\b(but|lekin|magar|shayad|soch\w*|baad (mein|me)|ruko|bata(unga|ungi|ta|ti) hoon|pata nahi|haa?n nahi)\b",
           r"नहीं कहा|लेकिन|मगर|शायद|सोच|बाद में|रुको|बताऊँगा|बताऊंगा|बताता|पता नहीं",
           r"ஆனால்|ஆனா|ஒருவேளை|யோசி|பிறகு|அப்புறம்|காத்திரு|சொல்லவில்லை|தெரியவில்லை|தெரியல"]
+# While a plan waits for YES, a yes books only if the reply holds NOTHING but these words
+# (yes words, harmless extras like "please" or "ji", and the plan's own day and slot read back).
+# Anything else left over ("yes if my husband agrees", "haan dekhte hain") means: ask once more.
+# This is safer than a list of doubtful words, which can never be complete.
+CLEAR_YES_WORDS = set("""
+yes yeah yea yep yup ya yah yas ys ok okay okk k kk sure correct right confirm confirmed done fine perfect
+alright allright great good absolutely please pls plz thanks thank thanku thankyou thx thanx you u go ahead
+that thats its it is s book
+haan han haa ha haanji ji jee theek thik hai sahi bilkul kar do karo dijiye kijiye bhai bhaiya dhanyavaad
+dhanyawad shukriya acha accha achha
+हाँ हां हा जी ठीक है सही बिल्कुल कर दो दीजिए करो कीजिए धन्यवाद शुक्रिया अच्छा भाई कृपया
+ஆம் ஆமாம் ஆமா சரி சரிதான் நன்றி aama aamaa aamam sari seri da
+tomorrow tmrw tmr kal parso parson evening morning afternoon shaam sham subah dopahar
+कल परसों शाम सुबह दोपहर நாளை மாலை காலை மதியம் naalai nalai maalai kaalai madhiyam
+mon tue wed thu fri sat monday tuesday wednesday thursday friday saturday dec december jan january
+""".split())
+CLEAR_YES_PHRASES = [r"\bno problem\b", r"\bof course\b", r"\bgo ahead\b", r"\bkoi baat nahi\b"]
+
+
+def clear_yes(text, also=()):
+    """True when the reply is only yes words and harmless extras (see CLEAR_YES_WORDS)."""
+    low = text.lower().replace("'", "").replace("’", "")
+    for phrase in CLEAR_YES_PHRASES:
+        low = re.sub(phrase, " ", low)
+    # Drop punctuation and emoji, keep letters and the vowel signs of Hindi and Tamil.
+    low = "".join(" " if unicodedata.category(ch)[0] in "PS" else ch for ch in low)
+    words = low.split()
+    if not words:
+        return bool(re.search(r"👍|✅|👌", text))      # a thumbs-up alone is a clear yes
+    allowed = CLEAR_YES_WORDS | set(also)
+    return all(w in allowed or re.fullmatch(r"ye+s+|o+k+|\d{1,2}(st|nd|rd|th)?", w) for w in words)
+
+
 YES = [r"^(yes|yeah|yep|yup|ya|ok|okay|okk|kk?|sure|correct|right|confirm|confirmed|done|fine|perfect)\b", r"👍|✅",
        r"^(ye+s+|yea+h?|yah|yas+|ys)\b",                       # "yess", "yesss", "yea"
        r"\b(yes|correct|confirm)\b", r"that'?s right", r"\bhaa?n\b", r"\bha\b", r"\bji\b",
