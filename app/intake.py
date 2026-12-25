@@ -110,6 +110,9 @@ CONTACT_ORDER = "COALESCE(attempt_no, 1) DESC, COALESCE(cod_amount, 0) DESC, fir
 def contact_next(store, tms, limit=20):
     """Start conversations for NDRs we have not contacted: the fewest tries left first, then the most
     rupees at risk. A parcel gets three tries, so a second failure is the last chance to save it."""
+    from app import pause
+    if pause.applies(store, "chat"):
+        return 0                                         # the desk paused the agent: no new chats
     started = 0
     rows = store.rows("SELECT * FROM ndrs WHERE tenant=? AND status='open' AND conversation_id IS NULL"
                       f" ORDER BY {CONTACT_ORDER} LIMIT ?", (tms.tenant, limit))

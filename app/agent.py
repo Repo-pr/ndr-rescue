@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 
 import secrets
 
+from app import pause
 from app import ai, attempts, brands, dates, outbox, timeline
 from app.dates import check_reattempt, nearest_valid
 from app.templates import T, Said, date_words, english, rider_line, said_join, say, slot_words, wish_words
@@ -200,6 +201,10 @@ def _decide(store, tms, conv, found, now, text=""):
 
     if conv["state"] == "human":
         return [], "a person is handling this conversation"
+    if pause.applies(store, conv["channel"]):
+        # The desk paused the agent: no write from a chat, even a YES. One line, then a person.
+        conv["state"] = "human"
+        return [say("paused", conv["lang"])], "the desk paused the agent: a person will reply, nothing written"
 
     plan = conv["plan"] or {}
     if plan.get("asked") in ("menu", "booked_menu"):
@@ -844,6 +849,7 @@ def nudge(store, now=None, remind_after=None, handoff_after=120, only=None):
     now = now or dates.now_ist()
     utc_now = now.astimezone(timezone.utc)
     rows = store.rows("SELECT * FROM conversations WHERE state IN ('open','confirm') AND channel NOT IN ('sample', 'try')")
+    rows = [c for c in rows if not pause.applies(store, c["channel"])]       # paused: no reminders
     rows = [c for c in rows if only is None or c["id"] == only]
     for c in rows:
         last_agent = datetime.fromisoformat(c["last_agent_at"]) if c["last_agent_at"] else None

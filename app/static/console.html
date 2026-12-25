@@ -140,6 +140,8 @@
   .form { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .form input[type=text] { flex:1; min-width:180px; }
   .note { margin-top:8px; font-size:13px; }
+  .paused { background:#fef3c7; color:#713f12; border-bottom:1px solid #f59e0b; padding:10px 16px; font-size:14px; }
+  .paused b { font-weight:700; }
   .msg .en { margin-top:4px; font-size:12px; color:var(--muted, #64748b); border-top:1px dashed rgba(100,116,139,.35); padding-top:3px; }
   .msg .en span { font-weight:600; }
   .ready { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:6px; margin-top:12px; }
@@ -205,11 +207,13 @@
     <nav aria-label="Console">
       <button class="btn primary" id="demoBtn"><span class="long">Try a demo chat</span><span class="short">Demo chat</span></button>
       <button class="btn" id="labBtn"><span class="long">Failure lab</span><span class="short">Lab</span></button>
+      <button class="btn" id="pauseBtn" hidden><span class="long">Pause the agent</span><span class="short">Pause</span></button>
       <button class="btn" id="brandBtn"><span class="long">Brand settings</span><span class="short">Brands</span></button>
       <button class="btn" id="logout"><span class="long">Log out</span><span class="short">Exit</span></button>
     </nav>
   </header>
 
+  <div class="paused" id="pausedBar" role="status" hidden></div>
   <main class="page">
     <div class="bar">
       <div class="seg" role="group" aria-label="Which data">
@@ -690,9 +694,30 @@ async function start() {
   welcome();
   // A judge who arrives before any live NDR exists starts on the sample desk, not an empty screen.
   try { if (role === "judge" && (await api("/metrics")).live.contacted === 0) return setLabel("sample"); } catch (e) { /* stay on live */ }
-  loadMetrics(); loadList();
+  $("pauseBtn").hidden = role !== "ops";
+  loadMetrics(); loadList(); loadPause();
 }
-setInterval(() => { if (!$("app").hidden) loadMetrics(); }, 15000);
+
+// One switch that pauses the agent (desk only). Tester chats are never paused.
+async function loadPause() {
+  try { drawPause(await api("/pause")); } catch (e) { /* the bar stays as it is */ }
+}
+function drawPause(s) {
+  const bar = $("pausedBar");
+  bar.hidden = !s.paused;
+  bar.innerHTML = s.paused ? `<b>The agent is paused</b> since ${esc(when(s.at))}. No new chats, no reminders, no new changes from chats.
+    Customers who write get one line that a person will reply. STOP still works, and tester chats are not paused.` : "";
+  $("pauseBtn").innerHTML = s.paused ? `<span class="long">Switch the agent back on</span><span class="short">Resume</span>`
+                                     : `<span class="long">Pause the agent</span><span class="short">Pause</span>`;
+  $("pauseBtn").dataset.paused = s.paused ? "1" : "";
+  $("pauseBtn").classList.toggle("primary", !!s.paused);
+}
+$("pauseBtn").onclick = async () => {
+  const paused = !$("pauseBtn").dataset.paused;
+  try { drawPause(await post("/pause", {paused})); toast(paused ? "The agent is paused." : "The agent is back on."); }
+  catch (e) { toast(e.message, true); }
+};
+setInterval(() => { if (!$("app").hidden) { loadMetrics(); loadPause(); } }, 15000);
 fetch("/api/console/session").then((r) => r.json()).then((s) => (s.role ? start() : showLogin())).catch(showLogin);
 </script>
 </body>

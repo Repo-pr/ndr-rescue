@@ -17,6 +17,7 @@ from pydantic import BaseModel
 import threading
 
 from app.templates import ready_replies
+from app import pause
 from app import agent, attempts, auth, brands, compare, config, intake, lab, lab_compare, outbox, privacy, scorecard, timeline
 from app.tms import TMSUnavailable
 from app.templates import date_words, say, slot_words
@@ -485,3 +486,19 @@ def lab_compare_run():
 @router.get("/lab", dependencies=login_needed)
 def lab_result():
     return lab.LAST
+
+
+# ---------------------------------------------------------------- pause switch
+class PauseBody(BaseModel):
+    paused: bool
+
+
+@router.get("/pause", dependencies=login_needed)
+def pause_state(request: Request):
+    return pause.state(request.app.state.store)
+
+
+@router.post("/pause", dependencies=ops_only)
+def pause_switch(body: PauseBody, request: Request):
+    """Desk only. Tester chats are never paused (see app/pause.py)."""
+    return pause.set(request.app.state.store, body.paused, by="desk")

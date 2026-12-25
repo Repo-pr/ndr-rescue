@@ -227,6 +227,12 @@ T = {
         "en": "The rider will be told: {wishes}.", "hinglish": "Rider ko bataya jayega: {wishes}.",
         "hi": "राइडर को बताया जाएगा: {wishes}।", "ta": "டெலிவரி செய்பவரிடம் சொல்லப்படும்: {wishes}.",
     },
+    "paused": {
+        "en": "Thank you. A person from our team will reply to you here shortly.",
+        "hinglish": "Dhanyavaad. Hamari team ka ek vyakti jaldi hi yahan jawab dega.",
+        "hi": "धन्यवाद। हमारी टीम का एक व्यक्ति जल्द ही यहाँ जवाब देगा।",
+        "ta": "நன்றி. எங்கள் குழுவைச் சேர்ந்த ஒருவர் விரைவில் இங்கே பதில் அளிப்பார்.",
+    },
     "with_cash": {"en": "with {cod} in cash", "hinglish": "{cod} cash ke saath", "hi": "{cod} नकद के साथ",
                   "ta": "{cod} பணத்துடன்"},
     "booked_menu": {

@@ -99,6 +99,8 @@ CREATE TABLE IF NOT EXISTS attempt_flags (
     at      TEXT NOT NULL,
     PRIMARY KEY (tenant, awb, why)
 );
+-- Small settings for the whole app, like the desk's pause switch (app/pause.py).
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS events (
     id      INTEGER PRIMARY KEY,
     tenant  TEXT NOT NULL,

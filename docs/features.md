@@ -131,3 +131,22 @@ counts as the first try.
 
 **Code:** `CONTACT_ORDER` in `app/intake.py`, the list query in `app/routes/console.py`, tests in
 `tests/test_last_chance.py`.
+
+## One switch that pauses the agent
+
+**Why:** the first question of any operations head is "how do I stop it if it goes wrong?"
+
+**What it does:** the desk login has a "Pause the agent" button. While paused there are no new chats
+and no reminders, and no chat can write to the TMS, not even after a YES. A customer who writes gets
+one line ("a person from our team will reply here shortly") and the chat goes to "Needs a person".
+STOP still works at once, and writes that were already saved still finish, because the customer
+confirmed them. A yellow banner says since when it is paused. The setting is kept in the database, so
+it survives a restart. The judge login can see it but not press it.
+
+**The one danger, handled:** the tester's chats are never paused. If they were, the hidden evaluation
+would score zero because someone forgot to switch the agent back on. Try and sample chats use a
+made-up courier system, so they are not paused either. This is written in `app/pause.py` and tested.
+
+**Code:** `app/pause.py`, the check at the top of `_decide` and in `nudge` in `app/agent.py`, in
+`contact_next` in `app/intake.py`, the routes at the end of `app/routes/console.py`, tests in
+`tests/test_pause.py`.
