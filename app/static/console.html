@@ -93,6 +93,7 @@
   .feed { list-style:none; margin:0; padding:0 16px 12px; max-height:240px; overflow:auto; font-size:13px; }
   .feed li { display:flex; gap:10px; align-items:baseline; padding:5px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
   .feed .t { color:var(--faint); min-width:110px; }
+  .tiles.two { grid-template-columns:1fr 1fr; }
   .box.check { border-color:#fcd34d; background:var(--warn-soft); }
   .pill.bad { background:var(--bad-soft); color:var(--bad); }
   .pill.info { background:var(--accent-soft); color:var(--accent); }
@@ -561,7 +562,25 @@ async function showLab() {
     <p class="muted">Makes ${esc(r.parcels || 6)} test parcels in the TMS sandbox and books each one while things break on purpose:
     some replies are lost after the TMS saved them, some calls fail with a 500, and the same "yes" arrives three times at once.
     Then it reads each parcel's history back from the real TMS and counts the bookings. The right answer is one each.</p>
-    <button class="btn primary" id="labGo" ${r.state === "running" ? "disabled" : ""}>Run the failure lab</button>${result}`);
+    <button class="btn primary" id="labGo" ${r.state === "running" ? "disabled" : ""}>Run the failure lab</button>${result}
+    <div class="sec"><h3>The same failures, two ways</h3>
+      <p class="muted">A simple retry (send again on no answer, no key, no record) beside our outbox, on a pretend TMS that runs inside this server.
+      The simple retry would book real parcels twice, so it never touches the real TMS. Each parcel's 1st, 2nd, 3rd write meets the same fate on both sides.</p>
+      <button class="btn" id="cmpLab">Run side by side</button><div id="cmpLabOut" aria-live="polite"></div></div>`);
+  $("cmpLab").onclick = async () => {
+    $("cmpLabOut").innerHTML = `<p><span class="spin"></span> Running…</p>`;
+    try {
+      const x = await post("/lab/compare");
+      const col = (name, side) => `<div class="tile"><div class="k"><b>${esc(name)}</b></div>
+        <div class="v">${esc(side.double_bookings)} / ${esc(x.parcels)}</div><div class="k">parcels booked more than once</div>
+        <div class="small muted">${esc(Object.values(side.bookings).reduce((a, b) => a + b, 0))} bookings in all · ${esc(side.lost_after_saved)} replies lost · ${esc(side.failed_before_saving)} errors (500)</div></div>`;
+      $("cmpLabOut").innerHTML = `<div class="tiles two" style="margin-top:12px">${col("Simple retry", x.simple_retry)}${col("NDR Rescue outbox", x.ours)}</div>
+        <table><tr><th>Parcel (pretend)</th><th>Simple retry</th><th>NDR Rescue</th></tr>${Object.keys(x.ours.bookings).map((a) => `<tr><td class="awb">${esc(a)}</td>
+          <td><span class="pill ${x.simple_retry.bookings[a] === 1 ? "good" : "bad"}">${esc(x.simple_retry.bookings[a])}</span></td>
+          <td><span class="pill ${x.ours.bookings[a] === 1 ? "good" : "bad"}">${esc(x.ours.bookings[a])}</span></td></tr>`).join("")}</table>
+        <p class="small muted">Each "yes" arrived ${esc(x.copies)} times. Run ${esc(x.seed)}: press again for a new set of failures.</p>`;
+    } catch (err) { $("cmpLabOut").innerHTML = `<p class="note no">${esc(err.message)}</p>`; }
+  };
   $("labGo").onclick = async () => { try { await post("/lab"); } catch (e) { toast(e.message, true); } showLab(); };
   if (r.state === "running") setTimeout(() => { if ($("labGo")) showLab(); }, 4000);
 }

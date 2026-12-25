@@ -6,6 +6,7 @@ chats, 'demo' = the failure lab. Metrics are shown per label, never mixed,
 and nothing is made up.
 """
 import json
+import random
 import re
 import statistics
 from datetime import datetime, timedelta, timezone
@@ -15,7 +16,7 @@ from pydantic import BaseModel
 
 import threading
 
-from app import agent, attempts, auth, brands, compare, config, intake, lab, outbox, privacy, timeline
+from app import agent, attempts, auth, brands, compare, config, intake, lab, lab_compare, outbox, privacy, timeline
 from app.tms import TMSUnavailable
 from app.templates import date_words, say, slot_words
 
@@ -454,6 +455,13 @@ def start_lab(request: Request):
     threading.Thread(target=lab.run, args=(request.app.state.store, config.TMS_BASE_URL, config.TMS_API_KEY),
                      daemon=True).start()
     return {"ok": True}
+
+
+@router.post("/lab/compare", dependencies=login_needed)
+def lab_compare_run():
+    """The same failures against a simple retry and our outbox, on a pretend TMS in memory."""
+    seed = random.randrange(1_000_000)
+    return {"seed": seed, **lab_compare.run(seed=seed)}
 
 
 @router.get("/lab", dependencies=login_needed)
