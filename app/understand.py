@@ -97,7 +97,8 @@ tomorrow tmrw tmr kal parso parson evening morning afternoon shaam sham subah do
 कल परसों शाम सुबह दोपहर நாளை மாலை காலை மதியம் naalai nalai maalai kaalai madhiyam
 mon tue wed thu fri sat monday tuesday wednesday thursday friday saturday dec december jan january
 """.split())
-CLEAR_YES_PHRASES = [r"\bno problem\b", r"\bof course\b", r"\bgo ahead\b", r"\bkoi baat nahi\b"]
+NO_ISSUE = r"\bno (problem|issues?|worries)\b|\bkoi (baat|dikkat|problem|issue|tension) nahi\b|कोई (बात|दिक्कत|परेशानी) नहीं"
+CLEAR_YES_PHRASES = [NO_ISSUE, r"\bof course\b", r"\bgo ahead\b"]
 
 
 def clear_yes(text, also=()):
@@ -127,8 +128,8 @@ NO = [r"^(no|nope|nah|not)\b", r"\bwrong\b", r"\b(nahi|nahin|nai|na)\b", r"\bgal
 MESSAGING = r"(message|messages|messaging|msg|msgs|sms|text|texts|texting|sending|calls?|calling|whatsapp|bhejna|bhejo)"
 STOP = [r"^(stop|unsubscribe|stop all|end|quit)[.! ]*$",
         rf"\bstop\b.*\b{MESSAGING}\b(?!.*\b(today|tomorrow|kal|aaj)\b)", rf"\b{MESSAGING}\b.*\b(band|mat bhejo|mat karo)\b",
-        r"\bbhejna band\b", r"मैसेज (मत|बंद)|संदेश (मत|बंद)|मत भेजो",
-        r"நிறுத்து|அனுப்ப வேண்டாம்",
+        r"\bbhejna band\b", r"मैसेज (मत|बंद)|संदेश (मत|बंद)",
+        r"நிறுத்து",
         # "remove my number", "take me off your list", "unsubscribe me"
         r"\b(remove|delete|erase)\b.*\b(my|this)\s+(number|no\.?|contact|mobile)\b",
         r"\btake me off\b|\bremove me from\b|^unsubscribe\b",
@@ -137,15 +138,31 @@ STOP = [r"^(stop|unsubscribe|stop all|end|quit)[.! ]*$",
         rf"\b{MESSAGING}\b.*\b(karna |bhejna )?band\b",
         r"(मैसेज|मेसेज|संदेश|एसएमएस)\s*(करना|भेजना)?\s*बंद", r"नंबर\s*(हटा|डिलीट)",
         # Tamil: "அனுப்பாதீங்க" (don't send), "பண்ணாதீங்க" (don't do), "நம்பரை நீக்குங்கள்" (remove my number)
-        r"அனுப்பாதீ|அனுப்பாதே|அனுப்பவேண்டாம்", r"(மெசேஜ்|மெசேஜ|செய்தி)\s*(பண்ணாதீ|போடாதீ|வேண்டாம்)",
+        r"(மெசேஜ்|மெசேஜ|செய்தி)\s*(அனுப்பாதீ|அனுப்பாதே|அனுப்ப வேண்டாம்|அனுப்பவேண்டாம்|பண்ணாதீ|போடாதீ|வேண்டாம்)",
         r"(நம்பர|நம்பரை|எண்ணை)\s*(நீக்கு|ரிமூவ்|டெலீட்)",
-        r"\b(anuppadh?ee?nga|anuppadhe|anuppa vendam|anupadheenga)\b",
+        r"\b(message|msg|sms)\s+(anuppadh?ee?nga|anuppadhe|anuppa vendam|anupadheenga)\b",
+        # "contact mat karo", "संपर्क मत करो", "என்னை தொடர்பு கொள்ள வேண்டாம்"
+        r"\bcontact\s+(mat|na|nahi)\s+(karo|karna|kariye|kijiye|karein)\b", r"\bmat\s+contact\b",
+        r"संपर्क\s*(मत|न|बंद)", r"(मैसेज|संदेश|एसएमएस)\s*(और\s*)?नहीं\s*चाहिए",
+        r"தொடர்பு\s*(கொள்ள\s*வேண்டாம்|கொள்ளாதீ|கொள்ளவேண்டாம்)", r"\bthodar(bu|pu)\s+kolla\s+(vendam|venam)\b",
+        r"\b(stop|no more)\s+(contacting|calling)\b",
         r"\bnumber\b.*\b(remove|delete|neekk?u)\w*\s*(pannunga|pannu|pannidunga)",
         # Everyday words, not only STOP: "don't message me again", "no more messages".
         r"\b(don'?t|dont|do not|never|pls don'?t)\s+(message|text|msg|sms|whatsapp|contact)\s+(me|us)\b",
         r"\bno more\s+(messages|texts|msgs|sms)\b",
         rf"\b{MESSAGING}\b.*\b(mat|na)\s+(karo|karna|kariye|kijiye|bhejo|bhejna|karein)\b",
         r"\b(message|msg)\s+(panna|anuppa|pannadheenga|panna vendam|anuppa vendam)\b.*\b(vendam|venam|pannadheenga)\b|\b(message|msg)\s+(pannadheenga|venam|vendam)\b"]
+# "Don't send" with no word for messages. Alone ("அனுப்பாதீங்க", "मत भेजो") it is an opt-out,
+# as the review asked. But with a word about the PARCEL ("वापस मत भेजो" = don't return it,
+# "कल मत भेजो, परसों भेजो" = not tomorrow, the day after) it is about delivery, not messages.
+DONT_SEND = [r"मत भेजो|मत भेजना|न भेजें|मत भेजिए", r"\b(mat|na)\s+bhej(o|na|iye|ein)\b",
+             r"\b(don'?t|dont|do not)\s+send\b",
+             r"அனுப்பாதீ|அனுப்பாதே|அனுப்ப வேண்டாம்|அனுப்பவேண்டாம்", r"\b(anuppadh?ee?nga|anuppadhe|anuppa vendam|anupadheenga)\b"]
+# Words that show the "don't send" is about the parcel, not about messages.
+ABOUT_PARCEL = [r"\b(back|return|returned|parcel|package|order|it)\b", r"\b(wapas|vapas|parcel|order)\b",
+                r"वापस|पार्सल|ऑर्डर|लौटा", r"திருப்பி|பார்சல்|ஆர்டர்", r"\bthirumbi\b"]
+
+
 ABUSE = [r"\b(idiots?|stupid|useless|nonsense|worst|hell|bloody|damn|fools?|rubbish|pathetic|shut up)\b",
          r"wasting my time", r"\b(pagal|bekaar|bekar|bakwaas|bakwas|ullu|dimaag mat khao)\b",
          r"बेकार|पागल|बकवास|परेशान मत|दिमाग मत", r"பயனற்ற|தொல்லை|முட்டாள்"]
@@ -166,7 +183,8 @@ RETURN_ACT = [r"\breturn (it|the parcel|this)\b", r"\bsend it back\b", r"\bcance
               r"\btake (it|this|that|the parcel|the order|the package)? ?back\b", r"திருப்பி (எடுத்து|எடுத்துட்டு)",
               r"\bthirumbi (eduthu|eduthuttu)", RETURN_KAR,
               r"wapas (le ja|bhej)", r"वापस (ले|भेज)|रद्द|कैंसल|कैन्सल", r"திருப்பி அனுப்பு|ரத்து"]
-KEEP = [r"(do not|don'?t|dont|never) (cancel|return)", r"(do not|don'?t|dont) want to (cancel|return)",
+KEEP = [r"(do not|don'?t|dont|never) (cancel|return)", r"(do not|don'?t|dont|never) (send|ship) (it |the parcel |the order )?back",
+        r"திருப்பி அனுப்ப(ாதீ|ாதே| வேண்டாம்|வேண்டாம்)", r"\bthirumbi anuppa(dh?ee?nga| vendam)\b", r"(do not|don'?t|dont) want to (cancel|return)",
         r"cancel mat|wapas mat|return mat",
         r"रद्द मत|वापस मत", r"ரத்து செய்ய வேண்டாம்"]
 PREPAID = [r"\b(online|upi|gpay|g pay|google ?pay|phone ?pe|paytm|payment link|pay link|pay now|card)",
@@ -277,9 +295,9 @@ DAY_WORDS = [
     (0, [r"\btoday\b", r"\btonight\b", r"\baaj\b", r"आज", r"இன்று|இன்னைக்கு|இன்னிக்கு", r"\b(inniki|innaikku|indru)\b"]),
 ]
 # "not tomorrow", "I can't tomorrow": English negations, anywhere in the part of the sentence.
-NEG_ANY = r"\b(not|cannot|can'?t|won'?t|unable|busy|out of town)\b"
+NEG_ANY = r"\b(not|cannot|can'?t|won'?t|unable|busy|out of town|don'?t|do not)\b"
 # Hindi and Tamil put "not" AFTER the day: "kal nahi", "நாளை இல்லை". ("nahi, kal" is "no, tomorrow".)
-NEG_AFTER = r"\b(nahi|nahin|nai|illa|illai|venam|vendam|mudiyathu)\b|नहीं|न हो|இல்லை|வேண்டாம்|முடியாது"
+NEG_AFTER = r"\b(nahi|nahin|nai|illa|illai|venam|vendam|mudiyathu|mat)\b|नहीं|न हो|मत|இல்லை|வேண்டாம்|முடியாது|அனுப்பாதீ|அனுப்பாதே"
 # "Not home tomorrow, come after that": the day after the one they can't do.
 AFTER_THAT = r"after that|\buske ba+d\b|\bus ke ba+d\b|उसके बाद|அதுக்கு அப்புறம்|அதன் பிறகு|அதுக்கப்புறம்|\ba[dt]h?ukku ap+r[ao]m\b"
 CLAUSE = r"[,.;।!?]|\bbut\b|\blekin\b|\bmagar\b|लेकिन|ஆனால்"
@@ -511,6 +529,9 @@ def read(original, now):
     found = {}
     if has(text, *STOP) and not has(text, r"wasting|idiot|time\b"):
         found["stop"] = True
+    elif has(text, *DONT_SEND) and not has(text, *ABOUT_PARCEL) and not _days_in(text, now) \
+            and not read_slot(text):
+        found["stop"] = True                         # bare "मत भेजो": an opt-out
     if has(text, *HELP):
         found["handoff"] = "asked_for_person"
     for reason, patterns in HANDOFF.items():
@@ -564,7 +585,7 @@ def read(original, now):
         found["pincode_only"] = pin
     if has(text, *YES):
         found["yes"] = True
-    if has(text, *NO) and not found.get("return"):
+    if has(text, *NO) and not found.get("return") and not has(text, NO_ISSUE):
         found["no"] = True
     if found.get("return"):
         found.pop("yes", None)       # "return kar do" holds "kar do", but it asks for a return, not a yes
