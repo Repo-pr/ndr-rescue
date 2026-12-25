@@ -92,7 +92,7 @@ that thats its it is s book
 haan han haa ha haanji ji jee theek thik hai sahi bilkul kar do karo dijiye kijiye bhai bhaiya dhanyavaad
 dhanyawad shukriya acha accha achha
 हाँ हां हा जी ठीक है सही बिल्कुल कर दो दीजिए करो कीजिए धन्यवाद शुक्रिया अच्छा भाई कृपया
-ஆம் ஆமாம் ஆமா சரி சரிதான் நன்றி aama aamaa aamam sari seri da
+ஆம் ஆமாம் ஆமா சரி சரிதான் சரிங்க ஓகே நன்றி aama aamaa aamam sari seri da saringa
 tomorrow tmrw tmr kal parso parson evening morning afternoon shaam sham subah dopahar
 कल परसों शाम सुबह दोपहर நாளை மாலை காலை மதியம் naalai nalai maalai kaalai madhiyam
 mon tue wed thu fri sat monday tuesday wednesday thursday friday saturday dec december jan january
@@ -101,7 +101,7 @@ NO_ISSUE = r"\bno (problem|issues?|worries)\b|\bkoi (baat|dikkat|problem|issue|t
 CLEAR_YES_PHRASES = [NO_ISSUE, r"\bof course\b", r"\bgo ahead\b"]
 
 
-YES_WORDS = {"yes", "yeah", "yea", "yep", "yup", "ya", "yah", "yas", "ys", "ok", "okay", "okk", "k", "kk", "sure",
+YES_WORDS = {"ஓகே", "சரிங்க", "yes", "yeah", "yea", "yep", "yup", "ya", "yah", "yas", "ys", "ok", "okay", "okk", "k", "kk", "sure",
              "correct", "confirm", "confirmed", "done", "fine", "haan", "han", "haa", "haanji", "ji", "jee", "theek",
              "thik", "sahi", "हाँ", "हां", "जी", "ठीक", "सही", "ஆம்", "ஆமாம்", "ஆமா", "சரி", "aama", "aamaa", "aamam",
              "sari", "seri"}
@@ -128,6 +128,7 @@ def clear_yes(text, also=()):
 
 
 YES = [r"^(yes|yeah|yep|yup|ya|ok|okay|okk|kk?|sure|correct|right|confirm|confirmed|done|fine|perfect)\b", r"👍|✅",
+       r"^(ஓகே|சரிங்க|saringa)", 
        r"^(ye+s+|yea+h?|yah|yas+|ys)\b",                       # "yess", "yesss", "yea"
        r"\b(yes|correct|confirm)\b", r"that'?s right", r"\bhaa?n\b", r"\bha\b", r"\bji\b",
        r"\b(theek|thik) hai\b", r"\bsahi( hai)?\b", r"\bbilkul\b", r"\bkar do\b",
@@ -240,7 +241,10 @@ MONEY = [r"\b(discount|refund|cashback|free delivery|money back|compensation)\b"
 # "return kar do", "wapas bhej do", "रिटर्न कर दो", "return pannunga": asking for the return itself.
 RETURN_KAR = (r"\breturn (kar|karo|kardo|karna|karwa|karva|kijiye|pannu|pannunga|pannidunga|panniduga|pannidu)\b"
               r"|\bwapas bhej|रिटर्न (कर|करो|करवा)|वापस भेज|ரிட்டர்ன் (பண்ணு|செய்)")
-RETURN = [r"never ordered|not ordered|didn'?t order|did not order|not my (order|parcel)|don'?t want|do not want|no longer want",
+RETURN = [r"never ordered|not ordered|didn'?t order|did not order|not my (order|parcel)",
+          # "I don't want it / this / the parcel" or "I don't want." But not "I don't want any more delays".
+          r"\b(don'?t|do not|no longer) want (it|this|that|the (parcel|order|product|package|item)|this (parcel|order|item))\b",
+          r"\b(don'?t|do not|no longer) want\s*(it\s*)?(anymore|any more)?\s*[.!]*\s*$",
           r"\bcancel\b", r"\breturn (it|the parcel|this)\b", r"\bsend it back\b",
           r"\btake (it|this|that|the parcel|the order|the package)? ?back\b", r"\bwapas le ja+o?\b",
           RETURN_KAR,
@@ -252,7 +256,8 @@ RETURN_ACT = [r"\breturn (it|the parcel|this)\b", r"\bsend it back\b", r"\bcance
               r"\btake (it|this|that|the parcel|the order|the package)? ?back\b", r"திருப்பி (எடுத்து|எடுத்துட்டு)",
               r"\bthirumbi (eduthu|eduthuttu)", RETURN_KAR,
               r"wapas (le ja|bhej)", r"वापस (ले|भेज)|रद्द|कैंसल|कैन्सल", r"திருப்பி அனுப்பு|ரத்து"]
-KEEP = [r"(do not|don'?t|dont|never) (cancel|return)", r"\b(don'?t|do not)\s+want\s+to\s+(pay|use|do)\b",
+KEEP = [r"(do not|don'?t|dont|never) (cancel|return)",
+        r"\b(if|agar)\b.*\b(again|late|phir|fir|dobara)\b.*\b(return|cancel|wapas)",     # a warning, not a request r"\b(don'?t|do not)\s+want\s+to\s+(pay|use|do)\b",
         # "I didn't cancel anything", "why would I return it", "किसने कहा नहीं चाहिए? मुझे चाहिए"
         r"\b(didn'?t|did not|never|haven'?t|have not)\s+(cancel|return|refuse)\w*",
         r"\b(never|didn'?t|did not)\s+(say|said)\s+(that\s+)?(i\s+)?(don'?t|do not)\s+want",
@@ -275,7 +280,8 @@ PREPAID_NO = [r"\b(don'?t|do not|not|never|no|can'?t|cannot)\s+(want( to)?\s+)?(
               r"\b(online|upi|gpay|card)\s+(payment\s+|pay\s+)?(nahi|nahin|mat|venaam|vendam|venam|illa|illai|not)\b",
               r"\b(safe|secure|fraud)\b.*\?", r"\bno (upi|online)\b",
               r"(ऑनलाइन|यूपीआई)\s*(भुगतान\s*|पेमेंट\s*)?(नहीं|मत)", r"(ஆன்லைன்|யுபிஐ|யூபிஐ)\s*(பேமெண்ட்\s*)?(வேண்டாம்|இல்லை)"]
-HELP = [r"^(help|human|agent|person)[.! ]*$", r"talk to (a )?(person|human|someone|agent)"]
+HELP = [r"^(help|human|agent|person)[.! ]*$", r"talk to (a )?(person|human|someone|agent)",
+        r"\b(talk|speak) to (your |the )?(manager|supervisor|senior|boss)\b", r"\bmanager se baat\b"]
 # Things only a person should handle (each gives the reason we hand over).
 HANDOFF = {
     # Only a real wrong number. "I didn't order this" is a return (Ritu: don't fight, confirm RTO).
@@ -577,7 +583,7 @@ def _slot_refused(text, m):
 # ---------------------------------------------------------------- address
 PIN_WORDS = r"(pincode|pin code|pin|zip|पिनकोड|पिन|பின்கோடு|பின்)"
 NEAR_BEFORE = r"^(near|landmark|opp\.?|opposite|behind|next to|beside)\s+"
-NEAR_AFTER = r"\s+(ke paas|ke pass|के पास|அருகில்)$"
+NEAR_AFTER = r"\s+(ke paas|ke pass|ke saamne|ke samne|के पास|के सामने|அருகில்|எதிரில்|எதிரே)$"
 INTRO = (r"^(my address (has )?changed[.,]?\s*(and )?(the |my )?new (one|address) is|(the )?new (one is|address( is)?:?)|"
          r"address badal gaya( hai)?[.,]?\s*naya (address|pata) hai|पता बदल गया( है)?[।,]?\s*नया पता है|"
          r"முகவரி மாறிவிட்டது[.,]?\s*புதிய முகவரி|"
@@ -733,7 +739,9 @@ def read(original, now):
     courier_only = has(text, COURIER) and has(text, *DONT_SEND) and not has(text, r"\b(message|messages|msg|msgs|sms|text|texts|whatsapp|calls?)\b", r"मैसेज|संदेश|மெசேஜ்|செய்தி")
     stop_hit = has(text, *STOP) and not has(text, r"wasting|idiot|time\b") and not has(text, NOT_ABOUT_MESSAGES) \
         and not courier_only and not calls_only
-    starts_with_stop = re.match(r"\s*stop\s*([.!,:;\-–—]|$)|\s*stop (this|it|now)[.! ]*$", text)
+    starts_with_stop = re.match(r"\s*stop\s*([.!,:;\-–—]|$)|\s*stop (this|it|now)[.! ]*$", text) or any(
+        re.fullmatch(r"\s*((please|pls|plz|ok|okay|so|just|now|bas)\s+)?stop(\s+(it|now|please|this|pls))?\s*", part)
+        for part in re.split(r"[.!?\n]+", text)[1:])          # "enough!! stop.", "I said no. Stop"
     wants = still_wants(text, now) and not starts_with_stop
     if (stop_hit or starts_with_stop) and not wants:  # "STOP" alone acts; "stop at the gate and call me" does not
         found["stop"] = True

@@ -177,6 +177,12 @@ def _decide(store, tms, conv, found, now, text=""):
         back = [say("ask_when", lang)] if conv["state"] == "open" and not conv["plan"] else _back_question(conv)
         return [say("sorry_dispute", lang)] + back, "customer disputes the attempt: said sorry, flagged it, asked again"
 
+    if conv["state"] == "processing" and ("day" in found or "slot" in found or found.get("not_home")):
+        # A booking is being sent: a new day now can't be applied safely, so a person handles it
+        # (and the customer is told the first booking may still go through).
+        conv["state"] = "human"
+        return [say("after_booking_change", lang)], "a booking is being sent: wants a change, a person must do it"
+
     if conv["state"] == "done":                              # after a booking (or a return)
         if found.get("not_home") or "day" in found or "slot" in found:
             # Only a person changes a booked slot. Never answer "all fine" here.
@@ -465,7 +471,7 @@ def _plain_landmark(plan, found, text):
                                 "handoff", "abuse", "money", "prepaid", "return", "off_topic")):
         return None
     words = re.sub(r"^(near|landmark|opp\.?|opposite)\s+", "", text.strip(" .!।"), flags=re.I).strip()
-    words = re.sub(r"\s+(ke paas|ke pass|के पास|அருகில்)$", "", words, flags=re.I).strip()
+    words = re.sub(r"\s+(ke paas|ke pass|ke saamne|ke samne|के पास|के सामने|அருகில்|எதிரில்|எதிரே)$", "", words, flags=re.I).strip()
     if not words or len(words) > 60 or len(words.split()) > 6 or re.search(PLACE_NOT, words.lower()) \
             or not re.search(r"[^\W\d_]", words):
         return None
