@@ -33,6 +33,8 @@ see and take over any chat.
 - **Attempt times:** 36.6% fall between 10 PM and 7 AM. Those nine hours are 37.5% of a day, so this is
   what random times would give: the times are spread evenly over the day. Real rounds never look like
   that, so they can't be trusted yet. We flag only attempts the customer disputes, and ask Karan.
+- **Second failures:** 1,015 of 2,000 are on attempt 2, so we contact those first. The pack never says
+  how many tries a parcel gets: to ask Karan.
 - **Samples:** 300 chats but only about 130 different ones, so we also test our own messier chats.
 
 ## 4. What the TMS really does (we tested it)

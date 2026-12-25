@@ -103,13 +103,14 @@ def _awb_in(payload):
     return None
 
 
-# The fewest tries left first (attempt 2 and up is the last chance), then the most rupees at risk.
+# Parcels that already failed twice first, then the most rupees at risk, then the oldest.
 CONTACT_ORDER = "COALESCE(attempt_no, 1) DESC, COALESCE(cod_amount, 0) DESC, first_seen"
 
 
 def contact_next(store, tms, limit=20):
-    """Start conversations for NDRs we have not contacted: the fewest tries left first, then the most
-    rupees at risk. A parcel gets three tries, so a second failure is the last chance to save it."""
+    """Start conversations for NDRs we have not contacted: parcels that already failed twice first, then
+    the most rupees at risk. We assume a second failure is closer to a return (to ask Karan: how many
+    tries does a parcel get before it goes back?)."""
     from app import pause
     if pause.applies(store, "chat"):
         return 0                                         # the desk paused the agent: no new chats
@@ -133,7 +134,7 @@ def contact_next(store, tms, limit=20):
         store.change("UPDATE ndrs SET conversation_id=? WHERE tenant=? AND ndr_id=?",
                      (conv_id, tms.tenant, row["ndr_id"]))
         timeline.add(store, tms.tenant, row["awb"], "contacted", conversation=conv_id,
-                     why=("last try left, then the most rupees at risk" if (row["attempt_no"] or 1) >= 2
+                     why=("already failed twice, then the most rupees at risk" if (row["attempt_no"] or 1) >= 2
                           else "the most rupees at risk among first failures not yet contacted"))
         started += 1
     return started

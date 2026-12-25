@@ -94,7 +94,7 @@ def logout(response: Response):
 @router.get("/ndrs", dependencies=login_needed)
 def ndrs(request: Request, status: str = "open", reason: str = "", state: str = "", brand: str = "",
          label: str = "", q: str = "", flagged: int = 0, limit: int = 200):
-    """The live list: the fewest tries left first, then the most rupees at risk (as the agent contacts them)."""
+    """The live list: failed twice first, then the most rupees at risk (as the agent contacts them)."""
     where, args = ["1=1"], []
     if status in ("open", "closed"):
         where.append("n.status=?"), args.append(status)
@@ -191,9 +191,10 @@ def activity(request: Request, label: str = "live", limit: int = 15):
     rows = request.app.state.store.rows(
         "SELECT e.at, e.awb, e.kind, e.detail, (SELECT n.conversation_id FROM ndrs n WHERE n.tenant = e.tenant"
         " AND n.awb = e.awb AND n.conversation_id IS NOT NULL LIMIT 1) AS conversation_id FROM events e"
-        " WHERE e.kind NOT IN ('write_saved', 'details_shown') AND EXISTS (SELECT 1 FROM ndrs n WHERE"
+        " WHERE e.kind NOT IN ('write_saved', 'details_shown') AND (EXISTS (SELECT 1 FROM ndrs n WHERE"
         f" n.tenant = e.tenant AND n.awb = e.awb AND n.source IN ({','.join('?' * len(sources))}))"
-        " ORDER BY e.id DESC LIMIT ?", (*sources, max(1, min(limit, 50))))
+        " OR (e.tenant = 'desk' AND ? = 'live'))"                 # the pause switch shows in the live feed
+        " ORDER BY e.id DESC LIMIT ?", (*sources, label, max(1, min(limit, 50))))
     feed = []
     for r in rows:
         detail = json.loads(r.pop("detail") or "{}")

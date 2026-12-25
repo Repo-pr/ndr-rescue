@@ -227,6 +227,18 @@ T = {
         "en": "The rider will be told: {wishes}.", "hinglish": "Rider ko bataya jayega: {wishes}.",
         "hi": "राइडर को बताया जाएगा: {wishes}।", "ta": "டெலிவரி செய்பவரிடம் சொல்லப்படும்: {wishes}.",
     },
+    "already_sending": {
+        "en": "It is already being sent, so I can't stop it here. I am passing this to our team to change it.",
+        "hinglish": "Yeh pehle se bheja ja raha hai, isliye main ise yahan rok nahi sakta. Main ise badalne ke liye hamari team ko de raha hoon.",
+        "hi": "यह पहले से भेजा जा रहा है, इसलिए इसे यहाँ रोका नहीं जा सकता। इसे बदलने के लिए हम इसे अपनी टीम को दे रहे हैं।",
+        "ta": "இது ஏற்கனவே அனுப்பப்படுகிறது, அதனால் இங்கே நிறுத்த முடியாது. மாற்றுவதற்காக எங்கள் குழுவிடம் அனுப்புகிறோம்.",
+    },
+    "after_return_change": {
+        "en": "Your parcel is set to go back to the seller. Only our team can change that now, so I am passing this to them.",
+        "hinglish": "Aapka parcel seller ko wapas bhejne ke liye set hai. Ab ise sirf hamari team badal sakti hai, isliye hum ise unhe de rahe hain.",
+        "hi": "आपका पार्सल विक्रेता को वापस भेजने के लिए तय है। अब इसे केवल हमारी टीम बदल सकती है, इसलिए हम इसे उन्हें दे रहे हैं।",
+        "ta": "உங்கள் பார்சல் விற்பனையாளரிடம் திரும்ப அனுப்ப அமைக்கப்பட்டுள்ளது. இப்போது எங்கள் குழு மட்டுமே மாற்ற முடியும், அதனால் அவர்களிடம் அனுப்புகிறோம்.",
+    },
     "paused": {
         "en": "Thank you. A person from our team will reply to you here shortly.",
         "hinglish": "Dhanyavaad. Hamari team ka ek vyakti jaldi hi yahan jawab dega.",
@@ -406,6 +418,12 @@ class Said(str):
     def __radd__(self, other):
         return Said(str(other) + str(self), getattr(other, "en", str(other)) + self.en)
 
+    def replace(self, old, new, *count):
+        return Said(str.replace(self, old, new, *count), self.en.replace(old, new, *count))
+
+    def strip(self, *chars):
+        return Said(str.strip(self, *chars), self.en.strip(*chars))
+
 
 def english(text):
     """The English twin of a message, or None when we don't know it (an old message, a person's text)."""
@@ -478,18 +496,18 @@ def wish_words(code, lang):
 # English. A tap only fills the box; nothing is sent until the person presses Send, and the promise
 # check still runs. None of them promises a refund, a discount or free delivery.
 READY = {
-    "ready_hello": {"en": "Hello, I am from the delivery team. I am looking at your parcel now.",
-                    "hinglish": "Namaste, main delivery team se hoon. Main abhi aapka parcel dekh raha hoon.",
-                    "hi": "नमस्ते, मैं डिलीवरी टीम से हूँ। मैं अभी आपका पार्सल देख रहा हूँ।",
-                    "ta": "வணக்கம், நான் டெலிவரி குழுவிலிருந்து பேசுகிறேன். உங்கள் பார்சலை இப்போது பார்க்கிறேன்."},
+    "ready_hello": {"en": "Hello, we are from the delivery team. We are looking at your parcel now.",
+                    "hinglish": "Namaste, hum delivery team se hain. Hum abhi aapka parcel dekh rahe hain.",
+                    "hi": "नमस्ते, हम डिलीवरी टीम से हैं। हम अभी आपका पार्सल देख रहे हैं।",
+                    "ta": "வணக்கம், நாங்கள் டெலிவரி குழுவிலிருந்து பேசுகிறோம். உங்கள் பார்சலை இப்போது பார்க்கிறோம்."},
     "ready_sorry": {"en": "Sorry for the trouble. We will sort this out.",
                     "hinglish": "Takleef ke liye maafi chahte hain. Hum ise theek karenge.",
                     "hi": "परेशानी के लिए माफ़ी चाहते हैं। हम इसे ठीक करेंगे।",
                     "ta": "சிரமத்திற்கு மன்னிக்கவும். இதைச் சரி செய்கிறோம்."},
-    "ready_checking": {"en": "Let me check with the courier and come back to you here.",
-                       "hinglish": "Main courier se pata karke yahin batata hoon.",
-                       "hi": "मैं कूरियर से पता करके यहीं बताता हूँ।",
-                       "ta": "கூரியரிடம் விசாரித்து இங்கேயே சொல்கிறேன்."},
+    "ready_checking": {"en": "We will check with the courier and come back to you here.",
+                       "hinglish": "Hum courier se pata karke yahin batate hain.",
+                       "hi": "हम कूरियर से पता करके यहीं बताते हैं।",
+                       "ta": "கூரியரிடம் விசாரித்து இங்கேயே சொல்கிறோம்."},
     "ready_which_day": {"en": "Which day and time suits you: morning, afternoon or evening?",
                         "hinglish": "Aapko kaunsa din aur samay theek rahega: subah, dopahar ya shaam?",
                         "hi": "आपको कौन सा दिन और समय ठीक रहेगा: सुबह, दोपहर या शाम?",
@@ -498,14 +516,10 @@ READY = {
                       "hinglish": "Kripya poora pata bhejiye: makaan number aur gali, koi landmark, aur pincode.",
                       "hi": "कृपया पूरा पता भेजिए: मकान नंबर और गली, कोई लैंडमार्क, और पिनकोड।",
                       "ta": "முழு முகவரியை அனுப்புங்கள்: வீட்டு எண் மற்றும் தெரு, அடையாளம், பின்கோடு."},
-    "ready_booked": {"en": "Done. Your delivery is booked as you asked.",
-                     "hinglish": "Ho gaya. Aapki delivery aapke kehne ke hisaab se book ho gayi hai.",
-                     "hi": "हो गया। आपकी डिलीवरी आपके कहे अनुसार बुक हो गई है।",
-                     "ta": "முடிந்தது. நீங்கள் கேட்டபடி உங்கள் டெலிவரி பதிவாகிவிட்டது."},
-    "ready_link": {"en": "I will send the payment link here shortly.",
-                   "hinglish": "Main payment link thodi der mein yahin bhejta hoon.",
-                   "hi": "मैं पेमेंट लिंक थोड़ी देर में यहीं भेजता हूँ।",
-                   "ta": "பணம் செலுத்தும் இணைப்பை விரைவில் இங்கே அனுப்புகிறேன்."},
+    "ready_link": {"en": "We will send the payment link here shortly.",
+                   "hinglish": "Hum payment link thodi der mein yahin bhejte hain.",
+                   "hi": "हम पेमेंट लिंक थोड़ी देर में यहीं भेजते हैं।",
+                   "ta": "பணம் செலுத்தும் இணைப்பை விரைவில் இங்கே அனுப்புகிறோம்."},
     "ready_thanks": {"en": "Thank you. Have a good day.",
                      "hinglish": "Dhanyavaad. Aapka din achha rahe.",
                      "hi": "धन्यवाद। आपका दिन शुभ हो।",

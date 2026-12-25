@@ -74,3 +74,14 @@ def test_judge_cannot_press_it(judge):
     browser, store, tms, fake = judge
     assert browser.call("POST", "/api/console/pause", {"paused": True})[0] == 403
     assert browser.call("GET", "/api/console/pause")[0] == 200
+
+
+def test_the_switch_shows_in_the_live_activity_feed(ops):
+    browser, store, tms, fake = ops
+    assert browser.call("POST", "/api/console/login", {"password": "right-password"})[0] == 200
+    browser.call("POST", "/api/console/pause", {"paused": True})
+    browser.call("POST", "/api/console/pause", {"paused": False})
+    status, feed = browser.call("GET", "/api/console/activity?label=live")
+    kinds = [e["kind"] for e in feed]
+    assert kinds[:2] == ["agent_resumed", "agent_paused"]
+    assert "agent_paused" not in [e["kind"] for e in browser.call("GET", "/api/console/activity?label=tester")[1]]

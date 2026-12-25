@@ -108,26 +108,30 @@ someone who can't read it, "take over" isn't real.
   "Mon 28 Dec, evening, rider: don't ring the bell" or "asks if this is a scam", or "Not understood".
   It is labelled as what the agent understood, never as a translation. It never holds an address or a
   phone number: an address shows as "gave address details".
-- When a person holds a non-English chat, eight ready replies in the customer's language appear, each
+- When a person holds a non-English chat, seven ready replies in the customer's language appear, each
   with its English meaning. A tap only fills the box; nothing is sent until the person presses Send,
-  and the check for refund, discount and free-delivery promises still runs. None of the eight promises
-  anything.
+  and the check for refund, discount and free-delivery promises still runs. None of them promises
+  anything or says that something is booked, and they speak as "we", so anyone on the desk can send
+  them.
+- A menu number or part of an address shows what it meant ("chose 2: fix the address", "gave part of
+  the address"), so "Not understood" only appears when nothing was understood.
 - The English lines are masked like everything else, and the judge view always masks them.
 
 **Code:** `Said` and `say` in `app/templates.py` (every reply carries `.en`), `understood_en` and
 `add_message` in `app/agent.py`, `READY` in `app/templates.py`, the console in
 `app/static/console.html`, tests in `tests/test_desk_english.py`.
 
-## Last try first
+## Failed twice first
 
-**Why:** a parcel gets three tries, and 1,015 of the 2,000 pilot failures are already on attempt 2 or
-later. Ordering by rupees alone would message a ₹1,600 first failure before a ₹1,500 parcel with one
-try left.
+**Why:** 1,015 of the 2,000 pilot failures are second failures. We assume a second failure is closer
+to being sent back to the seller than a first one. Nothing in the client's pack says how many tries a
+parcel gets, so this is an assumption: **to ask Karan: how many tries does a parcel get before it goes
+back?** Ordering by rupees alone would message a ₹1,600 first failure before a ₹1,500 second one.
 
-**What it does:** the agent contacts NDRs in this order: the most tries used first, then the most
-rupees at risk, then the oldest. The console's live list uses the same order and marks attempt 2 and
-up with "Last try left". The timeline says which rule picked each contact. A missing attempt number
-counts as the first try.
+**What it does:** the agent contacts NDRs in this order: the most failures first, then the most rupees
+at risk, then the oldest. The console's live list uses the same order and marks attempt 2 and up with
+"Failed twice". The timeline says which rule picked each contact. A missing attempt number counts as
+the first failure.
 
 **Code:** `CONTACT_ORDER` in `app/intake.py`, the list query in `app/routes/console.py`, tests in
 `tests/test_last_chance.py`.
@@ -140,7 +144,8 @@ counts as the first try.
 and no reminders, and no chat can write to the TMS, not even after a YES. A customer who writes gets
 one line ("a person from our team will reply here shortly") and the chat goes to "Needs a person".
 STOP still works at once, and writes that were already saved still finish, because the customer
-confirmed them. A yellow banner says since when it is paused. The setting is kept in the database, so
+confirmed them. A yellow banner says since when it is paused, and the switch shows in the live
+activity feed ("The desk paused the agent"). The setting is kept in the database, so
 it survives a restart. The judge login can see it but not press it.
 
 **The one danger, handled:** the tester's chats are never paused. If they were, the hidden evaluation

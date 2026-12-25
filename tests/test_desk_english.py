@@ -88,7 +88,7 @@ def test_console_shows_english_and_ready_replies_and_masks_them(ops):
     agent.handle(store, tms, c, "फ्लैट 12, रोज़ अपार्टमेंट, सिटी मॉल के पास, 560038")
     assert browser.call("POST", f"/api/console/conversations/{c}/takeover")[0] == 200
     status, d = browser.call("GET", f"/api/console/conversations/{c}")
-    assert status == 200 and len(d["ready"]) == 8 and d["ready"][0]["en"].startswith("Hello")
+    assert status == 200 and len(d["ready"]) == 7 and d["ready"][0]["en"].startswith("Hello")
     assert any(m.get("understood") for m in d["messages"] if m["sender"] == "customer")
     joined = " ".join((m.get("text_en") or "") + " " + (m.get("text") or "") for m in d["messages"])
     assert "560038" not in joined                                          # masked until "Show"
@@ -109,3 +109,28 @@ def test_judge_sees_masked_english_too(judge):
     agent.handle(store, tms, c, "फ्लैट 12, रोज़ अपार्टमेंट, सिटी मॉल के पास, 560038")
     status, d = browser.call("GET", f"/api/console/conversations/{c}")
     assert status == 200 and "560038" not in str(d["messages"])
+
+
+
+def test_menu_numbers_and_address_parts_say_what_was_understood(store, tms, fake):
+    c, _ = begin(store, tms, fake, lang="hi")
+    send(store, tms, c, "zzzz qqqq")
+    send(store, tms, c, "2")
+    send(store, tms, c, "flat 5")
+    got = [r["understood"] for r in store.rows("SELECT understood FROM messages WHERE sender='customer' ORDER BY id")]
+    assert got == ["Not understood", "chose 2: fix the address", "gave part of the address"]
+
+
+def test_hindi_address_read_back_keeps_its_english_frame(store, tms, fake):
+    c, _ = begin(store, tms, fake, reason="ADDRESS_ISSUE", lang="hi")
+    send(store, tms, c, "मकान 45, गांधी रोड, शिव मंदिर के पास, 560038")
+    en = store.rows("SELECT text_en FROM messages WHERE sender='agent' ORDER BY id DESC LIMIT 1")[0]["text_en"]
+    assert en and en.startswith("To confirm") and "गांधी रोड" in en
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_ready_replies_never_say_booked_and_speak_as_we(lang):
+    from app.templates import ready_replies
+    for r in ready_replies(lang):
+        assert "booked" not in r["en"].lower()
+        assert not re.search(r"रहा हूँ|बताता हूँ|भेजता हूँ|raha hoon|batata hoon|bhejta hoon|^I ", r["text"] + " " + r["en"])

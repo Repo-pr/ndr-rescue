@@ -144,3 +144,19 @@ def test_didnt_call_me_is_a_dispute_then_a_day_books(store, tms, fake, text):
     send(store, tms, c, "yes")
     assert fake.bookings("AWB0001") == 1
     assert store.rows("SELECT 1 FROM attempt_flags WHERE why='disputed'")
+
+
+def test_actually_no_while_saving_goes_to_a_person_and_says_so(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "tomorrow evening")
+    cv = conv(store, c); cv["state"] = "processing"; agent.save(store, cv)
+    reply = send(store, tms, c, "actually no")
+    assert conv(store, c)["state"] == "human" and "already being sent" in reply[-1]
+
+
+def test_after_a_return_a_new_day_never_mentions_a_booked_delivery(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "return it")
+    send(store, tms, c, "yes")
+    reply = send(store, tms, c, "Sunday")
+    assert "back to the seller" in reply[-1] and "booked" not in reply[-1].lower()

@@ -82,6 +82,26 @@ QUESTION_EN = {"scam": "asks if this is a scam", "bot": "asks if this is a bot",
                "someone_else": "says someone else will receive it"}
 
 
+MENU_EN = {"1": "chose 1: another day", "2": "chose 2: fix the address", "3": "chose 3: return the parcel",
+           "4": "chose 4: a person"}
+
+
+def understood_from_note(note):
+    """What the decision understood when the rules alone did not."""
+    note = note or ""
+    if m := re.match(r"menu ([1-4])", note):
+        return MENU_EN[m.group(1)]
+    if "asked for a person after the booking" in note:
+        return MENU_EN["4"]
+    if note.startswith("address complete"):
+        return "gave the address"
+    if note.startswith("address"):
+        return "gave part of the address"
+    if m := re.match(r"rules found nothing; AI model labelled it (\w+)", note):
+        return "the AI model read it as: " + m.group(1).replace("_", " ")
+    return None
+
+
 def understood_en(found, now=None):
     """What the rules understood from a customer message, in plain English for the desk.
     Never the customer's words and never an address: "gave a new address", not the address."""
@@ -180,11 +200,16 @@ def handle(store, tms, conv_id, text, now=None):
             return []                                        # silence forever after STOP
         now = now or dates.now_ist()     # via the module, so tests can fix the time
         found = read(text[:READ_LIMIT], now)
-        add_message(store, conv_id, "customer", text, understood=understood_en(found, now))
+        understood = understood_en(found, now)
+        add_message(store, conv_id, "customer", text, understood=understood)
         conv["brand_cfg"] = brands.get(store, conv["brand"])
         # Follow the customer's language, if the brand allows it.
         conv["lang"] = brands.language_for(conv["brand_cfg"], language(text[:READ_LIMIT]) or conv["lang"])
         replies, note = _decide(store, tms, conv, found, now, text[:READ_LIMIT])
+        if understood == "Not understood" and (better := understood_from_note(note)):
+            # The rules alone found nothing, but the decision did (a menu number, part of an address).
+            store.change("UPDATE messages SET understood=? WHERE id=(SELECT MAX(id) FROM messages"
+                         " WHERE conversation_id=? AND sender='customer')", (better, conv_id))
         save(store, conv)
         for r in replies:
             add_message(store, conv_id, "agent", r, note)
@@ -262,6 +287,12 @@ def _decide(store, tms, conv, found, now, text=""):
             nxt["slot"] = found["slot"]
         conv["plan"] = {**p, "next": nxt}
         return [say("noted_after_saving", lang)], "a change is being sent: kept the day for after it is saved"
+    if conv["state"] == "processing" and (found.get("no") or found.get("unsure")) \
+            and not ("day" in found or "slot" in found):
+        # "actually no" while the write is being sent: it can't be stopped now, so say so and get a person.
+        conv["state"] = "human"
+        conv["plan"] = {**(conv["plan"] or {}), "pending_tell": True}
+        return [say("already_sending", lang)], "took it back while the write was being sent: a person must change it"
     if conv["state"] == "processing" and not found.get("stop") and not found.get("handoff") \
             and not ("day" in found or "slot" in found or found.get("not_home")):
         # One line for every other message while the write is being sent (a repeated yes, "ok", "?").
@@ -277,7 +308,8 @@ def _decide(store, tms, conv, found, now, text=""):
         if found.get("not_home") or "day" in found or "slot" in found or found.get("wishes"):
             # Only a person changes a booked slot. Never answer "all fine" here.
             conv["state"] = "human"
-            return [say("after_booking_change", lang)], "after the booking: wants a change, a person must do it"
+            key = "after_return_change" if _last_sent(store, conv, "done_rto") else "after_booking_change"
+            return [say(key, lang)], "after the booking: wants a change, a person must do it"
         if found.get("thanks") and not found.get("question"):
             return [say("youre_welcome", lang)], "thanked after the booking"
         if found.get("return") and not found.get("question"):

@@ -23,6 +23,8 @@ def set(store, paused, by):
     value = {"paused": bool(paused), "by": by, "at": datetime.now(timezone.utc).isoformat()}
     store.change("INSERT INTO settings(key, value) VALUES('pause', ?)"
                  " ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(value),))
+    from app import timeline                         # for the activity feed: who paused, and when
+    timeline.add(store, "desk", "-", "agent_paused" if paused else "agent_resumed", by=by)
     return value
 
 

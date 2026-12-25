@@ -17,7 +17,7 @@ def test_contact_order_is_last_try_first(store, tms, fake):
     assert mine == ["AWB0003", "AWB0001", "AWB0002", "AWB0004"]
     import json
     why = {r["awb"]: json.loads(r["detail"])["why"] for r in store.rows("SELECT awb, detail FROM events WHERE kind='contacted'")}
-    assert "last try" in why["AWB0001"] and "first failures" in why["AWB0002"]
+    assert "failed twice" in why["AWB0001"] and "first failures" in why["AWB0002"]
 
 
 def test_same_tries_ties_go_by_rupees_then_first_seen(store, tms, fake):

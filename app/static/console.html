@@ -379,7 +379,7 @@ function feedWords(e) {   // one event in the feed, as a short sentence
   const act = ACTION[e.action] || e.action || "change";
   return ({ndr_found: "Failed delivery found", contacted: "First message sent", ndr_closed: "NDR closed in the TMS",
     write_sent: e.result === "done" ? `${act} saved in the TMS` : `${act}: ${e.result || "sent"}`, correction: "Slot corrected by a person",
-    takeover: "A person took over", handback: "Handed back to the agent", attempt_disputed: "Customer disputes the attempt",
+    takeover: "A person took over", handback: "Handed back to the agent", agent_paused: "The desk paused the agent", agent_resumed: "The desk switched the agent back on", attempt_disputed: "Customer disputes the attempt",
     attempt_flagged: "Flagged for checking"})[e.kind] || e.kind.replaceAll("_", " ");
 }
 async function loadFeed() {
@@ -387,7 +387,7 @@ async function loadFeed() {
     const feed = await api("/activity?label=" + label);
     $("feedTitle").textContent = feed.length ? `Latest activity · ${feedWords(feed[0])}, ${when(feed[0].at)}` : "Latest activity";
     $("feed").innerHTML = feed.map((e) => `<li><span class="t">${esc(when(e.at))}</span>
-      ${e.conversation_id ? `<button class="link" data-feed="${esc(e.conversation_id)}">${esc(e.awb)}</button>` : `<span class="awb">${esc(e.awb)}</span>`}
+      ${e.conversation_id ? `<button class="link" data-feed="${esc(e.conversation_id)}">${esc(e.awb)}</button>` : `<span class="awb">${esc(e.awb === "-" ? "Desk" : e.awb)}</span>`}
       <span>${esc(feedWords(e))}</span></li>`).join("") || `<li class="muted">Nothing yet.</li>`;
     document.querySelectorAll("[data-feed]").forEach((b) => b.onclick = () => openConv(b.dataset.feed));
   } catch (err) { /* the feed is extra; the list still works without it */ }
@@ -403,7 +403,7 @@ function rowHtml(r, state) {
     <span><span class="awb">${esc(r.awb)}</span> ${pill(state ?? r.state)}</span>
     <span class="amt">${rupees(r.cod_amount)}</span>
     <span class="sub">${esc(REASON[r.reason] || r.reason || "")}${r.brand ? " · " + esc(r.brand) : ""}${r.city ? " · " + esc(r.city) : ""}</span>
-    <span class="sub">${esc(LANG[r.lang] || "Language not set")}${(r.attempt_no || 1) >= 2 ? ` <span class="pill bad" title="A parcel gets three tries. After this one it goes back to the seller.">Last try left</span>` : ""}${(r.flags || []).length ? ` <span class="pill warn" title="${esc(r.flags.map((f) => CHECK[f] || f).join("; "))}">Needs checking</span>` : ""}</span></button>`;
+    <span class="sub">${esc(LANG[r.lang] || "Language not set")}${(r.attempt_no || 1) >= 2 ? ` <span class="pill bad" title="Failed twice already, so it is contacted first.">Failed twice</span>` : ""}${(r.flags || []).length ? ` <span class="pill warn" title="${esc(r.flags.map((f) => CHECK[f] || f).join("; "))}">Needs checking</span>` : ""}</span></button>`;
 }
 
 async function loadList() {
@@ -430,7 +430,7 @@ function bindRows() {
   document.querySelectorAll(".row").forEach((el) => el.onclick = () => el.dataset.conv ? openConv(el.dataset.conv) : notContacted());
 }
 function notContacted() {
-  openDetail(`<div class="empty"><b>Not contacted yet</b>The agent messages parcels on their last try first, then the most rupees at risk.</div>`);
+  openDetail(`<div class="empty"><b>Not contacted yet</b>The agent messages parcels that already failed twice first, then the most rupees at risk.</div>`);
 }
 
 let checkOnly = false;
