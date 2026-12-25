@@ -64,7 +64,7 @@
   <header class="hero">
     <div class="eyebrow">For Dellivery's delivery desk</div>
     <h1>Rescue failed cash-on-delivery parcels before they go back.</h1>
-    <p class="lead">When a delivery fails, NDR Rescue messages the customer within minutes, in English,
+    <p class="lead">When a delivery fails, NDR Rescue messages the customer in English,
       Hinglish, Hindi or Tamil. It fixes the slot, the address or the payment, asks the customer to confirm,
       and writes the result into the TMS exactly once.</p>
     <div class="actions">
@@ -88,8 +88,8 @@
     <h2 id="how">How it works</h2>
     <p class="sub">Four steps, and a person can take over any chat at any time.</p>
     <div class="grid">
-      <div class="card step"><b>1</b><h3>Spot the failure</h3><p>It reads new failed deliveries from the TMS every minute, and from its webhook, so none is missed.</p></div>
-      <div class="card step"><b>2</b><h3>Reach the customer</h3><p>It writes in the customer's language and follows them if they switch.</p></div>
+      <div class="card step"><b>1</b><h3>Spot the failure</h3><p>The TMS webhook tells it about a failed delivery straight away, and it reads the full list every 5 minutes, so none is missed.</p></div>
+      <div class="card step"><b>2</b><h3>Reach the customer</h3><p>It messages up to 20 new customers a minute, most rupees at risk first, in their language, and follows them if they switch.</p></div>
       <div class="card step"><b>3</b><h3>Understand and confirm</h3><p>Rules read the reply first. An AI model is asked only when the rules can't, and sees masked text only. Nothing is written until the customer says yes.</p></div>
       <div class="card step"><b>4</b><h3>Write it once</h3><p>Each change is saved with its own key before it is sent, and retried with the same key, so a slot is never booked twice.</p></div>
     </div>
@@ -111,6 +111,12 @@
         <small>An estimate: measured message and AI counts, with a 40% rescue rate assumed.
         <a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/cost.md">How it is worked out</a></small></p></div>
     </div>
+  </section>
+
+  <section aria-labelledby="demo">
+    <h2 id="demo">On this demo server</h2>
+    <p class="sub">The parcels here come from the TMS sandbox, whose customers can't reply, so this server records them
+      but messages nobody by itself. To see the customer side, log in to the console and press "Try a demo chat".</p>
   </section>
 
   <footer>

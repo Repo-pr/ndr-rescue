@@ -155,3 +155,12 @@ def test_home_page_is_public_and_links_to_the_console_and_repo(api):
         html = resp.read().decode()
     assert resp.status == 200 and 'href="/console"' in html and "github.com/Repo-pr/ndr-rescue" in html
     assert not re.search(r"\b[6-9]\d{9}\b", html)          # no phone numbers
+
+
+def test_home_page_claims_match_the_settings():
+    """Every number the home page states about how the app runs comes from its settings."""
+    from pathlib import Path
+    html = (Path(__file__).resolve().parent.parent / "app/static/home.html").read_text(encoding="utf-8")
+    assert f"every {config.POLL_EVERY_MIN} minutes" in html
+    assert f"up to {config.CONTACT_PER_RUN} new customers a minute" in html    # the default; the demo server uses 0
+    assert "every minute" not in html and "within minutes" not in html
