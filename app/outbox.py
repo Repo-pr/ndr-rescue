@@ -92,6 +92,12 @@ def _choose(rows, action, body):
     if not same:
         return None
     latest = same[-1]                                   # rows come oldest first
+    if action == "reattempt":
+        # The same day and slot is the same decision, whatever the rider's note says. Never send
+        # a changed body under the old key (the TMS would replay the old reply).
+        old = json.loads(latest["payload"])
+        if (old.get("date"), old.get("slot")) == (json.loads(body).get("date"), json.loads(body).get("slot")):
+            body = latest["payload"]
     if latest["payload"] == body:
         if latest["status"] == "pending":
             return latest                               # same decision: same key again

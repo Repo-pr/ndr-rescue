@@ -153,6 +153,7 @@ class FakeTMS:
                 return 422, {"error": {"code": "BAD_DATE"}}
             ship.update(status="REATTEMPT_SCHEDULED", ndr="closed",
                         next_attempt={"date": body["date"], "slot": body["slot"]})
+            ship["last_note"] = body.get("note")                 # what the rider will read
             ship["timeline"].append({"event": "REATTEMPT_SCHEDULED"})
         elif action == "address":
             pin = str(body.get("pincode", ""))

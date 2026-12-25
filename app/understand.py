@@ -233,6 +233,45 @@ NEGATIVE = (r"\b(don'?t|dont|do not|no|not|never|stop|quit|nahi|nahin|mat|band|v
             r"नहीं|मत|बंद|परेशान|நிறுத்து|வேண்டாம்")
 
 
+# Wishes for the rider, from fixed patterns only. The rider gets a fixed English line per wish,
+# never the customer's own words (they could hold a phone number, an address or an insult).
+WISHES = {
+    "call_before": [r"\bcall (me |us )?(before|prior to) (coming|you come|arriving|delivery|delivering|reaching)\b",
+                    r"\b(aane|aane se) (se )?pehle (call|phone)\b", r"\bpehle (call|phone) (karna|kar lena|karo|kar dena|kijiye)\b",
+                    r"आने से पहले (कॉल|फोन|फ़ोन)", r"வர(ும்|ுவதற்கு) முன் (கால்|போன்|அழை)"],
+    "call_on_arrival": [r"\bcall (me |us )?(when you (reach|arrive|come|get here)|on arrival|after reaching|once you reach)\b",
+                        r"\bpahunch ?(kar|ke|kar ke)? (call|phone)\b", r"पहुँच(कर| के| कर) (कॉल|फोन|फ़ोन)",
+                        r"வந்த(தும்|வுடன்) (கால்|போன்|அழை)"],
+    "guard": [r"\b(leave|give|hand) (it |the parcel )?(with|to) (the )?(security|guard|watchman|security guard)\b",
+              r"\b(guard|watchman|security) (ko|ke paas) (de|dena|de dena|chhod)", r"(गार्ड|चौकीदार|सिक्योरिटी) (को|के पास) (दे|देना|दे देना)",
+              r"(வாட்ச்மேன்|செக்யூரிட்டி)\S* (கிட்ட|இடம்) (கொடு|கொடுத்து)"],
+    "neighbour": [r"\b(leave|give|hand) (it |the parcel )?(with|to) (my |the )?(neighbou?r|brother|sister|mother|father|wife|husband|son|daughter)\b",
+                  r"\b(padosi|padosan|bhai|mummy|papa|wife|husband) (ko|ke paas) (de|dena|de dena)",
+                  r"(पड़ोसी|पड़ोसन|भाई|माँ|मम्मी|पापा) (को|के पास) (दे|देना|दे देना)", r"(பக்கத்து வீட்டு|அம்மா|அப்பா)\S* (கிட்ட|இடம்) (கொடு|கொடுத்து)"],
+    "no_bell": [r"\b(don'?t|do not|please don'?t|pls don'?t) ring (the )?(door ?bell|bell)\b", r"\b(bell|ghanti) (mat|na) (bajana|bajao|bajaiye)\b",
+                r"(घंटी|बेल) (मत|न) बजा", r"பெல் (அடிக்காதீ|அடிக்க வேண்டாம்)"],
+    "lift": [r"\b(lift|elevator) (is )?(not working|broken|band|kharab|out of order|isn'?t working)\b",
+             r"\b(lift|elevator) (kharab|band|nahi chal)", r"लिफ्ट (खराब|बंद|नहीं चल)", r"லிஃப்ட் (வேலை செய்ய(ல|வில்லை)|இல்ல)"],
+}
+GATE = r"\bgate\s*(?:no\.?|number|num|#)?\s*(\d{1,2})(?!\d)|\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:number\s*|no\.?\s*)?gate\b|गेट\s*(?:नंबर\s*)?(\d{1,2})(?!\d)|கேட்\s*(\d{1,2})(?!\d)"
+WISH_NEGATED = r"(don'?t|dont|do not|never|not|no)\s+(\w+\s+){0,2}$"
+
+
+def read_wishes(text):
+    found = []
+    for code, patterns in WISHES.items():
+        for p in patterns:
+            m = re.search(p, text)
+            if m and (code == "no_bell" or not re.search(WISH_NEGATED, text[:m.start()])) \
+                    and not re.match(r"\s*(mat|na|nahi|मत|न|வேண்டாம்)\b", text[m.end():]):
+                found.append(code)
+                break
+    m = re.search(GATE, text)
+    if m:
+        found.append("gate:" + next(g for g in m.groups() if g))
+    return found
+
+
 ABUSE = [r"\b(idiots?|stupid|useless|nonsense|worst|hell|bloody|damn|fools?|rubbish|pathetic|shut up)\b",
          r"wasting my time", r"\b(pagal|bekaar|bekar|bakwaas|bakwas|ullu|dimaag mat khao)\b",
          r"बेकार|पागल|बकवास|परेशान मत|दिमाग मत", r"பயனற்ற|தொல்லை|முட்டாள்"]
@@ -763,7 +802,14 @@ def read(original, now):
         found["stop"] = True                         # bare "मत भेजो": an opt-out
     if has(text, *HELP):
         found["handoff"] = "asked_for_person"
+    wishes = read_wishes(text)
+    if wishes:
+        found["wishes"] = wishes
     for reason, patterns in HANDOFF.items():
+        if reason == "call_me" and any(w in ("call_before", "call_on_arrival") for w in wishes):
+            continue                                 # "call me before coming" is a wish for the rider
+        if reason == "damaged" and "lift" in wishes and not has(text, r"\b(parcel|box|item|product|package|order)\b"):
+            continue                                 # "the lift is broken" is a wish for the rider, not damage
         if has(text, *patterns):
             if reason == "tampered_or_missing" and "?" in text and has(text, r"\b(open|sealed)\s+or\b|\bor\s+(open|sealed)\b"):
                 continue                             # "is the parcel open or sealed?": a question

@@ -223,6 +223,10 @@ T = {
         "hi": "परेशानी के लिए माफ़ कीजिए। मैं यहीं रुकता हूँ। हमारी टीम के किसी व्यक्ति से बात करनी हो तो HELP लिखिए।",
         "ta": "சிரமத்திற்கு மன்னிக்கவும். இங்கே நிறுத்துகிறேன். எங்கள் குழுவில் ஒருவரிடம் பேச விரும்பினால் HELP என்று பதில் அனுப்புங்கள்.",
     },
+    "rider_told": {
+        "en": "The rider will be told: {wishes}.", "hinglish": "Rider ko bataya jayega: {wishes}.",
+        "hi": "राइडर को बताया जाएगा: {wishes}।", "ta": "டெலிவரி செய்பவரிடம் சொல்லப்படும்: {wishes}.",
+    },
     "noted_after_saving": {
         "en": "Noted. Your change is being saved now; I'll confirm the delivery time as soon as it is done.",
         "hinglish": "Theek hai. Aapka badlav abhi save ho raha hai; hote hi main delivery ka samay confirm karunga.",
@@ -385,3 +389,35 @@ def date_words(day_text, lang):
 
 def slot_words(slot, lang):
     return SLOT_NAMES.get(lang, SLOT_NAMES["en"]).get(slot, slot)
+
+
+# The rider's fixed English lines, one per wish, and how each wish is read back to the customer.
+RIDER_LINES = {
+    "call_before": "Please call the customer before coming.",
+    "call_on_arrival": "Please call the customer on arrival.",
+    "guard": "Customer says the parcel can be left with the security guard.",
+    "neighbour": "Customer says the parcel can be left with a neighbour or family member.",
+    "no_bell": "Please don't ring the bell.",
+    "lift": "Customer says the lift is not working.",
+    "gate": "Please come to gate {n}.",
+    "disputed": "Customer says nobody came last time. Please call on arrival.",
+}
+WISH_WORDS = {
+    "call_before": {"en": "call before coming", "hinglish": "aane se pehle call karein", "hi": "आने से पहले कॉल करें", "ta": "வருவதற்கு முன் அழைப்பார்"},
+    "call_on_arrival": {"en": "call on arrival", "hinglish": "pahunch kar call karein", "hi": "पहुँचकर कॉल करें", "ta": "வந்ததும் அழைப்பார்"},
+    "guard": {"en": "it can be left with the security guard", "hinglish": "guard ko de sakte hain", "hi": "गार्ड को दे सकते हैं", "ta": "செக்யூரிட்டியிடம் கொடுக்கலாம்"},
+    "neighbour": {"en": "it can be left with a neighbour or family member", "hinglish": "padosi ya ghar ke kisi sadasya ko de sakte hain", "hi": "पड़ोसी या परिवार के किसी सदस्य को दे सकते हैं", "ta": "பக்கத்து வீட்டினர் அல்லது குடும்பத்தினரிடம் கொடுக்கலாம்"},
+    "no_bell": {"en": "don't ring the bell", "hinglish": "bell na bajayein", "hi": "घंटी न बजाएँ", "ta": "பெல் அடிக்க வேண்டாம்"},
+    "lift": {"en": "the lift is not working", "hinglish": "lift kharab hai", "hi": "लिफ्ट खराब है", "ta": "லிஃப்ட் வேலை செய்யவில்லை"},
+    "gate": {"en": "come to gate {n}", "hinglish": "gate {n} par aayein", "hi": "गेट {n} पर आएँ", "ta": "கேட் {n}க்கு வருவார்"},
+}
+
+
+def rider_line(code):
+    kind, _, n = code.partition(":")
+    return RIDER_LINES[kind].format(n=n)
+
+
+def wish_words(code, lang):
+    kind, _, n = code.partition(":")
+    return WISH_WORDS[kind][lang].format(n=n)

@@ -42,3 +42,25 @@ shape doesn't change.
 When the agent asks something other than "Reply YES" (the numbered menu, or "Should we stop messaging
 you?"), it marks the plan with `asked`. The next message answers that question first: a yes to the stop
 question opts out and never confirms a booking waiting underneath it.
+
+## A note for the rider
+
+**Why:** customers say more than a day and a time: "call before coming", "leave it with the guard",
+"the lift is broken". Before, the TMS note always said "NDR Rescue: customer confirmed", so the wish
+was lost and the next attempt could fail the same way.
+
+**What it does:** seven wishes are found by fixed patterns in all four languages: call before coming,
+call on arrival, leave with the security guard, leave with a neighbour or family member, don't ring
+the bell, the lift is not working, and a gate number (1 to 99). Each one is read back with the plan
+("The rider will be told: call before coming"), so the customer's YES covers it. The TMS gets a
+fixed English line per wish, never the customer's own words, because those could hold a phone number,
+an address or an insult. If the customer said nobody came last time, the note adds "Customer says
+nobody came last time. Please call on arrival."
+
+**Safe write-back:** the same day and slot is the same decision whatever the note says, so a second
+YES never books twice and never sends a changed body under the old key. A wish after the booking goes
+to a person, like any other change. "call me before coming" is a wish; "call me" alone still goes to
+a person.
+
+**Code:** `read_wishes` in `app/understand.py`, `_with_wishes` and the note in `_execute` in
+`app/agent.py`, `RIDER_LINES` in `app/templates.py`, tests in `tests/test_rider_note.py`.

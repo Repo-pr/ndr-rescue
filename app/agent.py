@@ -17,7 +17,7 @@ import secrets
 
 from app import ai, attempts, brands, dates, outbox, timeline
 from app.dates import check_reattempt, nearest_valid
-from app.templates import T, date_words, say, slot_words
+from app.templates import T, date_words, rider_line, say, slot_words, wish_words
 from app.understand import STREET, city_for, clear_yes, date_for, has_yes_word, language, read
 
 log = logging.getLogger("ndr.agent")
@@ -202,7 +202,7 @@ def _decide(store, tms, conv, found, now, text=""):
         return [say("after_booking_change", lang)], "a booking is being sent: wants a change, a person must do it"
 
     if conv["state"] == "done":                              # after a booking (or a return)
-        if found.get("not_home") or "day" in found or "slot" in found:
+        if found.get("not_home") or "day" in found or "slot" in found or found.get("wishes"):
             # Only a person changes a booked slot. Never answer "all fine" here.
             conv["state"] = "human"
             return [say("after_booking_change", lang)], "after the booking: wants a change, a person must do it"
@@ -260,9 +260,9 @@ def _decide(store, tms, conv, found, now, text=""):
     if _is_address(conv, found, plan):
         replies, note = _address(tms, conv, found, plan)
         return prefix + replies, note
-    if "day" in found or "slot" in found:
+    if "day" in found or "slot" in found or (found.get("wishes") and plan.get("action") in (None, "reattempt")):
         replies, note = _reattempt(conv, found, plan, now)
-        return prefix + replies, note
+        return prefix + _with_wishes(conv, found, plan, replies), note
     if (found.get("prepaid") or found.get("return")) and \
             ("prepaid" if found.get("prepaid") else "rto") not in allowed:
         return _handoff(conv, f"brand {conv['brand']} does not allow {'online payment' if found.get('prepaid') else 'return'} by chat")
@@ -389,6 +389,8 @@ def _changes(found, plan, now):
     action = plan.get("action")
     if "day" in found and not (action == "reattempt" and date_for(found["day"], now) == plan.get("date")):
         return True
+    if found.get("wishes") and not set(found["wishes"]) <= set(plan.get("wishes", [])):
+        return True                                  # a new wish for the rider: read the plan back again
     if "slot" in found and not (action == "reattempt" and found["slot"] == plan.get("slot")):
         return True
     if "address" in found or "pincode_only" in found:
@@ -449,6 +451,22 @@ def _handoff(conv, note):
 
 
 # ---------------------------------------------------------------- re-attempt
+def _with_wishes(conv, found, before, replies):
+    """Keep the rider's wishes on the re-attempt plan, and read them back with it."""
+    p = conv["plan"]
+    if not p or p.get("action") != "reattempt":
+        return replies
+    old = before.get("wishes", []) if before.get("action") == "reattempt" else []
+    wishes = list(dict.fromkeys(old + found.get("wishes", [])))[:4]
+    if wishes:
+        p["wishes"] = wishes
+        if conv["state"] == "confirm" and replies:
+            lang = conv["lang"]
+            replies = replies[:-1] + [replies[-1] + " " + say("rider_told", lang,
+                                                              wishes=", ".join(wish_words(w, lang) for w in wishes))]
+    return replies
+
+
 def _reattempt(conv, found, plan, now):
     """Build the re-attempt plan, move it to the nearest allowed time if
     needed, and ask for YES."""
@@ -592,7 +610,11 @@ def _execute(store, tms, conv, plan, now):
     """The customer said YES to the plan: write it through the outbox."""
     lang, action = conv["lang"], plan.get("action")
     if action == "reattempt":
-        payload = {"date": plan["date"], "slot": plan["slot"], "note": "NDR Rescue: customer confirmed"}
+        lines = [rider_line(w) for w in plan.get("wishes", [])]
+        if store.rows("SELECT 1 FROM attempt_flags WHERE tenant=? AND awb=? AND why='disputed'", (conv["tenant"], conv["awb"])):
+            lines.append(rider_line("disputed"))
+        payload = {"date": plan["date"], "slot": plan["slot"],
+                   "note": " ".join(["NDR Rescue: customer confirmed."] + list(dict.fromkeys(lines)))[:300]}
     elif action == "address":
         payload = {k: plan[k] for k in ("line1", "landmark", "city", "pincode")}
     elif action == "prepaid":
