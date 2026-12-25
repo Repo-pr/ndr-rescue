@@ -77,6 +77,15 @@
   .checkpanel .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px; padding:0 16px 14px; }
   .checkpanel table { width:100%; border-collapse:collapse; font-size:13px; }
   .checkpanel td { padding:3px 0; border-bottom:1px solid var(--line); } .checkpanel td:last-child { text-align:right; font-weight:600; }
+  .progress { display:flex; list-style:none; margin:0 0 14px; padding:0; gap:4px; position:relative; z-index:0; }
+  .progress li { flex:1; font-size:12px; color:var(--muted); text-align:center; position:relative; padding-top:28px; }
+  .progress li span { position:absolute; top:0; left:50%; transform:translateX(-50%); width:22px; height:22px; border-radius:50%;
+                   border:2px solid var(--line); background:#fff; font-size:12px; line-height:18px; color:#fff; }
+  .progress li::before { content:""; position:absolute; top:10px; right:50%; width:100%; height:2px; background:var(--line); z-index:-1; }
+  .progress li:first-child::before { display:none; }
+  .progress li.done { color:var(--ink); } .progress li.done span { background:var(--good); border-color:var(--good); }
+  .progress li.done::before { background:var(--good); }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
   .cmp { width:100%; border-collapse:collapse; margin-top:8px; font-size:13px; }
   .cmp th { text-align:left; color:var(--muted); font-weight:500; padding:4px 6px; }
   .cmp td { padding:6px; border-top:1px solid var(--line); vertical-align:top; }
@@ -413,6 +422,7 @@ async function openConv(id, quiet) {
         : human ? `<button class="btn primary" id="handback">Hand back to the agent</button>`
         : `<button class="btn" id="takeover" ${c.state === "opted_out" ? "disabled" : ""}>Take over</button>`}</div></div>
     ${c.chat_token ? `<p class="small"><a href="/c/${esc(c.chat_token)}" target="_blank" rel="noreferrer">Open the customer's view ↗</a></p>` : `<p class="small muted">Tester chat: it came through the test endpoints, so it has no customer page.</p>`}
+    <ol class="progress" aria-label="Progress">${(d.progress || []).map((p) => `<li class="${p.done ? "done" : ""}"><span aria-hidden="true">${p.done ? "✓" : ""}</span>${esc(p.step)}${p.done ? "" : '<span class="sr"> (not yet)</span>'}</li>`).join("")}</ol>
     ${(d.checks || []).length ? `<div class="box check" style="margin-bottom:12px"><b>Needs checking</b><ul class="summary">${d.checks.map((t) => `<li>${esc(t)}</li>`).join("")}</ul><div class="small muted">This is for a person to look at. It does not stop the rescue, and the courier's clock may be wrong.</div></div>` : ""}
     <div class="box"><b>Summary for a person</b><ul class="summary">${d.summary.map((l) => `<li>${esc(niceWhy(l))}</li>`).join("")}</ul></div>
     <div class="sec"><h3>Chat</h3>

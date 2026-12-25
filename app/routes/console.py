@@ -211,6 +211,7 @@ def conversation(conv_id: str, request: Request):
     return {"conversation": public, "messages": messages, "writes": writes, "masked": masked,
             "timeline": events,
             "summary": summary({**conv, "plan": public["plan"]}, messages, writes),
+            "progress": progress(messages, writes),
             "checks": [attempts.WHY_WORDS[w] for w in attempts.for_shipment(store, conv["tenant"], conv["awb"])]}
 
 
@@ -224,6 +225,16 @@ ACTION_WORDS = {"reattempt": "re-attempt", "address": "new address", "prepaid": 
                 "opt_out": "opt-out"}
 WRITE_WORDS = {"done": "saved in the TMS", "pending": "waiting to send", "rejected": "refused by the TMS",
                "superseded": "replaced by a later change", "needs_human": "a person must decide"}
+
+
+def progress(messages, writes):
+    """The five steps of a rescue, and which are done."""
+    senders = {m["sender"] for m in messages}
+    return [{"step": "Failed delivery", "done": True},
+            {"step": "Contacted", "done": bool(senders & {"agent", "person"})},
+            {"step": "Customer replied", "done": "customer" in senders},
+            {"step": "Agreed", "done": any(w["action"] != "opt_out" for w in writes)},   # a write starts only on their yes
+            {"step": "Saved in the TMS", "done": any(w["status"] == "done" and w["action"] != "opt_out" for w in writes)}]
 
 
 def summary(conv, messages, writes):
