@@ -166,7 +166,10 @@ wrote and when, what the agent understood, what we read back (in English), their
 sent to the TMS and with which key, who changed it after (a person's correction and their reason),
 and what the TMS holds right now. The last line is picked by a rule: "The booking matches what the
 customer confirmed", "The TMS holds a different slot from what the customer confirmed", "The TMS holds
-what a person corrected it to", or, if the TMS does not answer, "Can't tell yet". Times are in India
+what a person corrected it to", "Delivered. The booking we sent was ...", "The TMS shows no booking now
+... we can't tell from here whether the attempt happened", or, if the TMS does not answer, "Can't tell
+yet". A write that is saved but not yet confirmed says so, and a later STOP or address change gets a
+line of its own. Times are in India
 time. It is masked like the rest of the chat, and always masked for the judge.
 
 **Code:** `app/what_happened.py`, the route in `app/routes/console.py`, the card in
@@ -186,8 +189,10 @@ plain words. Nothing in the running app needs a new sandbox key.
   showing "0 booked twice" for zero tests. If it made fewer than asked, it says "tested 3 of 6". A
   parcel whose history can't be read back is counted neither way, never as a red 0.
 - **Try chats:** 20 an hour per visitor (judges in one office can share one address) and 400 a day.
-  AI model calls now have their own cap for the whole server, 500 in any 24 hours
-  (`AI_CALLS_PER_DAY`). Past it the rules answer alone, so a busy demo can never cost more.
+  AI model calls have two daily caps: 200 in any 24 hours for the public try and demo chats
+  (`AI_CALLS_PER_DAY_PUBLIC`), and 500 for everything else, the tester's chats included
+  (`AI_CALLS_PER_DAY`). Strangers on the home page can't use up the tester's share. Past a cap the
+  rules answer alone, so a busy demo can never cost more.
 - **Scorecard:** on the Sample, Demo and Tester tabs it says plainly that the numbers show the layout,
   not a result. On Live it stays hidden until someone has been messaged, and a note explains why this
   demo server messages nobody by itself.

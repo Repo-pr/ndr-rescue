@@ -333,8 +333,12 @@ PREPAID_NO = [r"\b(don'?t|do not|not|never|no|can'?t|cannot)\s+(want( to)?\s+)?(
               r"\b(safe|secure|fraud)\b.*\?", r"\bno (upi|online)\b",
               r"(ऑनलाइन|यूपीआई)\s*(भुगतान\s*|पेमेंट\s*)?(नहीं|मत)", r"(ஆன்லைன்|யுபிஐ|யூபிஐ)\s*(பேமெண்ட்\s*)?(வேண்டாம்|இல்லை)"]
 HELP = [r"^(help|human|agent|person)[.! ]*$", r"talk to (a )?(person|human|someone|agent)",
-        r"\b(kisi )?(person|insaan|insan|vyakti|aadmi) se baat\b", r"(किसी )?(व्यक्ति|इंसान|आदमी) से बात",
-        r"(ஒருவரிடம்|மனிதரிடம்|ஆளிடம்)\s*(பேச|பேசு)",
+        # The call demo's key 9 sends one of these exact phrases (the whole message).
+        r"^(kisi person se baat|किसी व्यक्ति से बात|ஒருவரிடம் பேச|talk to a person)[.!]*$",
+        # Typed: only with an ask beside it, so "delivery wale aadmi se baat ho gayi" is not a request.
+        r"\b(kisi|person|insaan|insan|vyakti|aadmi) se baat (karni hai|karna hai|karwao|karwaiye|karao|karaiye)\b",
+        r"(किसी|व्यक्ति|इंसान|आदमी) से बात (करनी है|करना है|कराइए|करवाइए|कराओ|करवाओ)",
+        r"(ஒருவரிடம்|மனிதரிடம்|ஆளிடம்)\s*பேச (வேண்டும்|வேணும்)",
         r"\b(talk|speak) to (your |the )?(manager|supervisor|senior|boss)\b", r"\bmanager se baat\b"]
 # Things only a person should handle (each gives the reason we hand over).
 HANDOFF = {
@@ -815,7 +819,7 @@ def read(original, now):
     elif has(text, *DONT_SEND) and not has(text, *ABOUT_PARCEL) and not _days_in(text, now) \
             and not read_slot(text) and not courier_only and not still_wants(text, now):
         found["stop"] = True                         # bare "मत भेजो": an opt-out
-    if has(text, *HELP):
+    if has(text, *HELP) and not has(text, r"\b(nahi|nahin|mat|don'?t|do not)\b|नहीं|मत|வேண்டாம்"):
         found["handoff"] = "asked_for_person"
     unwish = []
     wishes = read_wishes(text, unwish)

@@ -36,6 +36,16 @@ above it.
 | `auth.py` | Console login: the desk password or the judge password, then a signed cookie. Five wrong tries lock you out for 10 minutes. | The cookie holds the expiry, the role and a signature, so a judge cookie can't be edited into a desk one. |
 | `main.py` | Builds the web app and plugs in all routes. Start it with `uvicorn app.main:app`. | One worker only, because the locks live in this one process. |
 | `main_paths.py` | Where the HTML pages are. | Kept apart so routes can import it without a loop. |
+| `privacy.py` | Hides phone numbers and addresses on the console: the last 4 digits of a phone, the first letter of each word, the first 3 digits of a pincode. | Seeing the full text needs a reason, and the reason is written on the timeline. The judge view is always masked. |
+| `attempts.py` | The attempt check: flags an attempt for a person when the customer says nobody came or they never refused. Counts the flags by city and reason for the console. | A flag never stops or changes a rescue. Night stamps are not flags, because the pilot's attempt times are spread evenly over the day (36.6% at night, against 37.5% for random times). |
+| `compare.py` | "Compare with the TMS": reads the live shipment and puts it beside the last change the TMS accepted from us, marking any difference. | Read only. If the TMS doesn't answer, it says so instead of guessing. |
+| `what_happened.py` | The "What happened?" card for a disputed booking: every message that set the plan, the read-back, the exact YES, what we sent and with which key, who changed it after, and what the TMS holds now. | The last line is chosen by a rule, never by an AI, and it knows a delivered parcel has no next attempt. |
+| `scorecard.py` | The pilot scorecard: cost per rescued shipment (messages, AI calls, desk minutes) and the brief's goals. | Goals we can't measure yet (returns, re-attempt success) say so, instead of showing a made-up number. |
+| `pause.py` | One switch that pauses the agent: no new chats, no reminders, no writes from chats. STOP still works. | The tester's chats are never paused, so a forgotten pause can't make the hidden evaluation score zero. |
+| `lab_compare.py` | The failure lab side by side: a simple retry against our outbox, with the same failures, on a pretend TMS that lives only in memory. | The simple retry double-books on purpose, so it must never touch a real parcel, even a test one. |
+| `sample_desk.py` | Eight made-up customers played through the real agent at start-up, on a made-up TMS, so the console is never empty. | Read-only and never counted as live. |
+| `try_chat.py` | The home page's "try it" chat: anyone can be the customer, with no login, on the made-up TMS. Also the panel beside it that shows what the courier system got. | No real parcel changes. 20 chats an hour per visitor; old ones are deleted after a day. |
+| `selfcheck.py` | Checks run by hand on the server: a restart in the middle of a write (exactly one booking after), and one masked message to Gemini. | Prints no key, password, phone number or address. |
 
 ## app/routes/ (the web addresses)
 
@@ -52,7 +62,7 @@ above it.
 - `console.html`: the ops console. Plain HTML, CSS and JavaScript, no framework.
 - `chat.html`: the WhatsApp-style customer page, with quick-reply buttons and a typing state.
 
-## tests/ (1,506 tests)
+## tests/ (1,522 tests)
 
 - `fake_tms.py` behaves like the real TMS: replays by key, books twice on a new key, loses replies after
   saving, forgets a key after a 422, and can be made slow or down.

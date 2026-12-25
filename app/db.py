@@ -143,7 +143,8 @@ class Store:
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.executescript(SCHEMA)
         for table, column in (("conversations", "chat_token TEXT"), ("brands", "remind_after_min INTEGER"),
-                              ("messages", "text_en TEXT"), ("messages", "understood TEXT")):
+                              ("messages", "text_en TEXT"), ("messages", "understood TEXT"),
+                              ("ai_calls", "channel TEXT")):
             try:                                      # an older database lacks the new column
                 self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
             except sqlite3.OperationalError:

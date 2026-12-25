@@ -33,5 +33,6 @@ GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 # At most this many AI model calls in any 24 hours, for the whole server. Past it the rules answer alone,
 # so a busy public demo can never run up a bill. 400 NDRs a day call it for about 1 message in 20.
 AI_CALLS_PER_DAY = int(os.environ.get("AI_CALLS_PER_DAY", "500"))
+AI_CALLS_PER_DAY_PUBLIC = int(os.environ.get("AI_CALLS_PER_DAY_PUBLIC", "200"))   # try and demo chats, apart
 # Where customers open their chat: https://<PUBLIC_URL>/c/<token>
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "")

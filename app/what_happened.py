@@ -27,16 +27,16 @@ def _slot(v):
 
 def card(store, tms, conv, masked=True):
     rows = store.rows("SELECT action, payload, status, idem_key, created_at, updated_at FROM outbox"
-                      " WHERE tenant=? AND awb=? AND action='reattempt' ORDER BY id", (conv["tenant"], conv["awb"]))
-    booked = [r for r in rows if r["status"] in ("done", "superseded")]
-    if not booked:
-        return {"booked": False, "steps": [], "verdict": "No booking yet: nothing has been sent to the TMS."}
-    first = booked[0]
+                      " WHERE tenant=? AND awb=? ORDER BY id", (conv["tenant"], conv["awb"]))
+    re_rows = [r for r in rows if r["action"] == "reattempt" and r["status"] != "rejected"]
+    if not re_rows:
+        return {"booked": False, "steps": [], "verdict": "No booking yet: no re-attempt has been saved or sent."}
+    first = re_rows[0]
     msgs = store.rows("SELECT id, sender, text, text_en, understood, created_at FROM messages WHERE conversation_id=?"
                       " AND created_at <= ? ORDER BY id", (conv["id"], first["created_at"]))
     customer = [m for m in msgs if m["sender"] == "customer"]
     yes = customer[-1] if customer else None
-    asked = customer[-2] if len(customer) >= 2 else None
+    asked = customer[:-1][-6:]                      # every message that set the plan, up to 6 (H2)
     read_back = next((m for m in reversed(msgs) if m["sender"] == "agent" and yes and m["id"] < yes["id"]), None)
     sent = json.loads(first["payload"])
 
@@ -47,17 +47,20 @@ def card(store, tms, conv, masked=True):
     def step(what, text, at=None):
         steps.append({"what": what, "text": hide(text or ""), "at": _when(at)})
 
-    if asked:
-        step("Customer asked", asked["text"], asked["created_at"])
-        step("How it was read", asked["understood"] or "Not recorded (an older message)")
+    for m in asked:
+        step("Customer wrote", f"{m['text']}  (understood: {m['understood'] or 'not recorded'})", m["created_at"])
     if read_back:
         step("What we read back", read_back["text_en"] or read_back["text"], read_back["created_at"])
     if yes:
         step("Customer's YES", yes["text"], yes["created_at"])
-    step("What we sent to the TMS", f"Re-attempt on {_slot(sent)}, sent once with key …{first['idem_key'][-4:]}",
-         first["created_at"])
+    if first["status"] == "pending":                # H3: saved and being sent, not confirmed
+        step("What we sent to the TMS", f"Re-attempt on {_slot(sent)}: saved, still being sent. The TMS hasn't "
+             f"confirmed it yet. One key (…{first['idem_key'][-4:]}), so it can only count once.", first["created_at"])
+    else:                                           # H4: we know the key, not how many tries it took
+        step("What we sent to the TMS", f"Re-attempt on {_slot(sent)}, sent with one key (…{first['idem_key'][-4:]}), "
+             "so it can only count once. The timeline below shows every try.", first["created_at"])
 
-    corrections = [r for r in rows if r is not first and r["status"] in ("done", "pending", "needs_human")]
+    corrections = [r for r in re_rows if r is not first and r["status"] in ("done", "pending", "needs_human")]
     if corrections:
         events = store.rows("SELECT detail FROM events WHERE tenant=? AND awb=? AND kind='correction' ORDER BY id",
                             (conv["tenant"], conv["awb"]))
@@ -66,22 +69,32 @@ def card(store, tms, conv, masked=True):
         step("Changed after", f"Corrected by a person to {_slot(last)}"
              + (f". Reason given: {reasons[-1]}" if reasons and reasons[-1] else ""), corrections[-1]["created_at"])
     else:
-        step("Changed after", "Nobody changed it after the customer's YES.")
+        step("Changed after", "Nobody on our side changed it after the customer's YES.")
+    for r in rows:                                  # H6: a later STOP or address change
+        if r["created_at"] > first["created_at"] and r["action"] in ("opt_out", "address") and r["status"] != "rejected":
+            step("Later", "The customer asked us to stop messaging them." if r["action"] == "opt_out"
+                 else "The address was changed after the booking.", r["created_at"])
 
     reply = tms.shipment(conv["awb"], deadline=tms.clock() + 15)
     if not reply.ok or not isinstance(reply.body, dict):
         step("What the TMS holds now", "Couldn't read the TMS just now. Try again in a minute.")
         return {"booked": True, "steps": steps, "verdict": "Can't tell yet: the TMS did not answer."}
-    holds = reply.body.get("next_attempt")
-    step("What the TMS holds now", _slot(holds))
-
-    want = {"date": sent["date"], "slot": sent["slot"]}
-    if corrections:
-        last = json.loads(corrections[-1]["payload"])
-        fixed = {"date": last["date"], "slot": last["slot"]}
-        verdict = ("The TMS holds what a person corrected it to." if holds == fixed
-                   else "The TMS holds a different slot from the person's correction.")
+    holds, status = reply.body.get("next_attempt"), str(reply.body.get("status") or "unknown")
+    want = json.loads(corrections[-1]["payload"]) if corrections else sent
+    want = {"date": want["date"], "slot": want["slot"]}
+    by = "what a person corrected it to" if corrections else "what the customer confirmed"
+    if holds:
+        step("What the TMS holds now", f"{_slot(holds)} (status {status})")
+        same = ("The TMS holds what a person corrected it to." if corrections
+                else "The booking matches what the customer confirmed.")
+        verdict = same if holds == want else f"The TMS holds a different slot from {by}. It was changed outside NDR Rescue."
+    elif status.upper() == "DELIVERED":             # H1: after delivery there is no next attempt
+        step("What the TMS holds now", "Delivered.")
+        verdict = f"Delivered. The booking we sent was {_slot(want)}, {by}."
     else:
-        verdict = ("The booking matches what the customer confirmed." if holds == want
-                   else "The TMS holds a different slot from what the customer confirmed.")
+        step("What the TMS holds now", f"No booking now (status {status}).")
+        verdict = (f"The TMS shows no booking now (status {status}). We can't tell from here whether the attempt "
+                   f"on {_slot(want)} happened.")
+    if first["status"] == "pending" and not holds:
+        verdict = "Saved and still being sent: the TMS hasn't confirmed the booking yet."
     return {"booked": True, "steps": steps, "verdict": verdict}

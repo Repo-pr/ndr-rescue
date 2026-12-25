@@ -166,3 +166,21 @@ def test_after_a_return_a_new_day_never_mentions_a_booked_delivery(store, tms, f
                                   "kisi insaan se baat karni hai"])
 def test_key_9_in_every_language_asks_for_a_person(text):
     assert understand.read(text, FIXED_NOW).get("handoff")
+
+
+@pytest.mark.parametrize("text,slot", [
+    ("delivery wale aadmi se baat ho gayi, kal subah bhejo", "morning"),
+    ("mere aadmi se baat hui thi courier ki, kal shaam ko aana", "evening"),
+    ("मेरी डिलीवरी वाले आदमी से बात हुई, कल सुबह भेजो", "morning"),
+    ("डिलीवरी वाले व्यक्ति से बात नहीं हुई, कल शाम आइए", "evening"),
+    ("kisi aadmi se baat nahi karni, bas kal dopahar bhej do", "afternoon"),
+])
+def test_talking_about_a_talk_is_not_asking_for_a_person(text, slot):
+    found = understand.read(text, FIXED_NOW)
+    assert not found.get("handoff") and found.get("slot") == slot, found
+
+
+@pytest.mark.parametrize("text", ["kisi insaan se baat karni hai", "kisi vyakti se baat karwao", "किसी व्यक्ति से बात करनी है",
+                                  "ஒருவரிடம் பேச வேண்டும்", "Talk to a person"])
+def test_asking_for_a_person_still_works(text):
+    assert understand.read(text, FIXED_NOW).get("handoff"), text

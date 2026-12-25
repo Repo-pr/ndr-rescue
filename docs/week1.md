@@ -13,13 +13,13 @@ number is on a console tile today; "query" means it is one SQL query on the serv
 
 | # | What | How it is counted | Where | Goal or use |
 | --- | --- | --- | --- | --- |
-| 1 | Time to first message | Our first message minus the attempt time stamped by the courier | query: `conversations.created_at` minus `ndrs.attempted_at` | Brief: under 30 minutes |
+| 1 | Time to first message | From when we first saw the failure to our first message (not from the courier's attempt stamp: those times are spread evenly over the day, so they can't be trusted yet) | Console: Pilot scorecard, "Messaged within 30 minutes" | Brief: under 30 minutes |
 | 2 | Reply rate | Chats where the customer wrote at least once, out of chats contacted | query: `messages` with sender `customer` | Shows if the opening message works, per language |
 | 3 | Rescue rate | Parcels with a new slot, a fixed address or online payment saved in the TMS, out of contacted | Console: Rescued tile | The cost per rescue depends on it |
 | 4 | Re-attempt success | Rescued parcels that are then delivered | TMS shipment status a few days later (a nightly read; not built yet) | Brief: above 70% |
 | 5 | Median time to resolve | From our first message to the outcome saved in the TMS | Console: Median time to resolve tile | Brief: under 2 hours |
 | 6 | Hand-off share | Chats that went to a person, out of contacted, and why (damage, money, "call me", not understood) | Console: Needs a person tile; the agent's reason on each chat | Replaces the "1 in 10" in `docs/cost.md` |
-| 7 | Desk minutes per hand-off | From "A person took over" to "Handed back to the agent" | query: `events` of kind `takeover` and `handback` | Replaces the "3 minutes" in `docs/cost.md` |
+| 7 | Desk minutes per hand-off | From "A person took over" to their last message, up to 5 minutes more, or to "Handed back to the agent" | Console: Pilot scorecard, "Desk minutes" | Replaces the "3 minutes" in `docs/cost.md` |
 | 8 | Longest wait for a person | How long the oldest chat in "Needs a person" has waited | Console: Needs a person tile | Tells the desk lead how many people to put on chat |
 | 9 | Opt-out rate | Customers who said STOP, out of contacted | query: `opt_outs` | If high, the opening message is too pushy |
 | 10 | Not understood | Customer messages the rules could not read, and how many the AI then labelled | query: `ai_calls`, and notes "not understood" in `messages` | Each one is a rule to add |

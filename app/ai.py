@@ -58,13 +58,22 @@ def mask(text, name=None):
     return text[:300]
 
 
+PUBLIC = ("try", "demo")                       # chats anyone can start: their own, smaller AI cap
+
+
 def label(store, conv, text, post=None):
     """One label from LABELS, or None if the model was not asked or failed."""
     if not config.GEMINI_API_KEY or may_hold_address(text):
         return None
+    # Two daily caps. The public try and demo chats get their own smaller share, so strangers on the home
+    # page can never use up what the tester's chats (and real customers) need. Past a cap, rules alone.
     since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
-    if store.rows("SELECT COUNT(*) n FROM ai_calls WHERE at > ?", (since,))[0]["n"] >= config.AI_CALLS_PER_DAY:
-        return None                           # past the daily cap the rules answer alone: nothing can cost more
+    public = conv.get("channel") in PUBLIC
+    cap = config.AI_CALLS_PER_DAY_PUBLIC if public else config.AI_CALLS_PER_DAY
+    used = store.rows("SELECT COUNT(*) n FROM ai_calls WHERE at > ? AND COALESCE(channel, '') "
+                      + ("IN" if public else "NOT IN") + " (%s)" % ",".join("?" * len(PUBLIC)), (since, *PUBLIC))[0]["n"]
+    if used >= cap:
+        return None
     started = time.monotonic()
     result, tokens = None, (None, None)
     try:
@@ -74,9 +83,10 @@ def label(store, conv, text, post=None):
     except Exception as e:                    # slow, down, quota, bad answer: rules carry on
         log.info("AI label skipped: %s", type(e).__name__)
         result = "timeout" if isinstance(e, TimeoutError) else "error"
-    store.run("INSERT INTO ai_calls(at, conversation_id, label, input_tokens, output_tokens, ms) VALUES(?,?,?,?,?,?)",
+    store.run("INSERT INTO ai_calls(at, conversation_id, label, input_tokens, output_tokens, ms, channel)"
+              " VALUES(?,?,?,?,?,?,?)",
               (datetime.now(timezone.utc).isoformat(), conv.get("id"), result, tokens[0], tokens[1],
-               int((time.monotonic() - started) * 1000)))
+               int((time.monotonic() - started) * 1000), conv.get("channel")))
     return result if result in LABELS else None
 
 

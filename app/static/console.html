@@ -554,7 +554,7 @@ async function openConv(id, quiet) {
     $("wh").innerHTML = `<div class="muted small">Reading the chat and the TMS…</div>`;
     try {
       const w = await api(`/conversations/${id}/what-happened`);
-      const good = /matches|corrected it to/.test(w.verdict);
+      const good = /^(The booking matches|The TMS holds what a person|Delivered\.)/.test(w.verdict);
       $("wh").innerHTML = `<div class="box whcard" id="whCard"><b>What happened to ${esc(c.awb)}</b>
         <ol class="whsteps">${w.steps.map((s) => `<li><span class="small muted">${esc(s.what)}${s.at ? " · " + esc(s.at) : ""}</span><br>${esc(s.text)}</li>`).join("")}</ol>
         <p class="note ${good ? "ok" : w.booked ? "no" : ""}"><b>${esc(w.verdict)}</b></p>

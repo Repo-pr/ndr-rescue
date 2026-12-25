@@ -31,8 +31,9 @@ Without the desk time it is ₹1.60, ₹1.00 and ₹0.57.
 
 ## Left out, on purpose
 
-- **The saving.** Each RTO avoided saves the brand ₹150 to ₹200 in two-way freight (client brief), so one
-  rescue pays for the system about 150 times over.
+- **The saving.** Each RTO avoided saves the brand ₹150 to ₹200 in two-way freight (client brief). So if
+  the re-attempt delivers, it saves 36 to 48 times what the rescue cost (₹150 to ₹200 ÷ ₹4.13, desk time
+  included). A rescue that books a new attempt saves nothing until that attempt delivers.
 
 ## What would change this
 

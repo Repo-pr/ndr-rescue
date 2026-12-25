@@ -251,3 +251,18 @@ def test_ai_calls_have_a_daily_cap(store, monkeypatch):
         ai.label(store, {"id": "c"}, "something odd", post=lambda p: sent.append(p) or ("unclear", (1, 1)))
     assert len(sent) == 3                          # past the cap the rules answer alone
     assert store.rows("SELECT COUNT(*) n FROM ai_calls")[0]["n"] == 3
+
+
+def test_public_chats_have_their_own_ai_cap(store, monkeypatch):
+    from app import ai, config
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "k")
+    monkeypatch.setattr(config, "AI_CALLS_PER_DAY", 3)
+    monkeypatch.setattr(config, "AI_CALLS_PER_DAY_PUBLIC", 2)
+    sent = []
+    post = lambda p: sent.append(p) or ("unclear", (1, 1))
+    for _ in range(5):
+        ai.label(store, {"id": "t", "channel": "try"}, "something odd", post=post)
+    assert len(sent) == 2                          # strangers stop at their own cap
+    for _ in range(5):
+        ai.label(store, {"id": "e", "channel": "eval"}, "something odd", post=post)
+    assert len(sent) == 5                          # the tester's chats still get their full 3
