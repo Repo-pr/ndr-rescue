@@ -147,6 +147,7 @@
   .ready { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:6px; margin-top:12px; }
   .ready .small { grid-column:1 / -1; }
   .readybtn { text-align:left; border:1px solid #cbd5e1; background:#fff; border-radius:8px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; color:inherit; }
+  .lost { list-style:none; padding:0; margin:6px 0 0; font-size:13px; display:grid; gap:4px; }
   .whcard { margin-top:12px; } .whsteps { margin:8px 0; padding-left:20px; } .whsteps li { margin:6px 0; }
   .readybtn small { display:block; color:#64748b; font-size:12px; margin-top:2px; }
   .note.ok { color:var(--good); } .note.no { color:var(--bad); }
@@ -243,6 +244,14 @@
         <div><h3>The brief's goals</h3><ul class="goals" id="goals"></ul></div>
       </div>
     </section>
+
+    <details class="panel checkpanel" id="worksPanel" hidden>
+      <summary id="worksTitle">Where it works and where it doesn't</summary>
+      <p class="small muted" style="padding:0 16px">Rescued out of contacted, by language and by reason. Counts, not percentages, because the numbers are small.
+        Below: the last messages the agent did not understand, masked. Each one is a rule to add.</p>
+      <div class="checkcols" id="worksCols" style="padding:0 16px"></div>
+      <div style="padding:0 16px 16px"><b class="small">Not understood (newest first)</b><ul class="lost" id="lostList"></ul></div>
+    </details>
 
     <details class="panel checkpanel" id="checkPanel" hidden>
       <summary id="checkTitle">Attempt check</summary>
@@ -346,7 +355,7 @@ async function loadMetrics() {
     $("tiles").innerHTML = tiles.map(([k, v, why], i) => `<div class="tile" tabindex="0" aria-describedby="tip${i}">
       <div class="v">${esc(v)}</div><div class="k">${esc(k)} <span aria-hidden="true">ⓘ</span></div>
       <div class="tip" role="tooltip" id="tip${i}">${esc(why)}</div></div>`).join("");
-    loadChecks(); loadFeed(); loadScore();
+    loadChecks(); loadWorks(); loadFeed(); loadScore();
     $("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN", {hour: "numeric", minute: "2-digit"});
   } catch (err) { $("tiles").innerHTML = `<div class="tile"><span class="muted">Couldn't load the numbers. ${esc(err.message)}</span></div>`; }
 }
@@ -375,6 +384,20 @@ async function loadScore() {
       ${g.median_minutes == null ? "" : `<span class="muted"> · median ${g.median_minutes < 1 ? "under 1" : g.median_minutes} min</span>`}
       <br><span class="small muted">${esc(g.note)}</span></li>`).join("");
   } catch (err) { $("scorePanel").hidden = true; }
+}
+
+async function loadWorks() {
+  try {
+    const w = await api("/where-it-works?label=" + label);
+    $("worksPanel").hidden = false;
+    const n = w.not_understood.length;
+    $("worksTitle").textContent = `Where it works and where it doesn't · ${n ? n + " message" + (n === 1 ? "" : "s") + " not understood" : "every message understood"}`;
+    const table = (title, rows) => `<div><b class="small">${esc(title)}</b><table>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.text)} rescued</td></tr>`).join("") || `<tr><td class="muted">None yet</td><td></td></tr>`}</table></div>`;
+    $("worksCols").innerHTML = table("By language", w.by_language) + table("By reason", w.by_reason);
+    $("lostList").innerHTML = w.not_understood.map((m) => `<li><span class="small muted">${esc(when(m.at))} · </span>
+      <button class="link" data-lost="${esc(m.conversation_id)}">${esc(m.awb)}</button> “${esc(m.text)}”</li>`).join("") || `<li class="muted">None.</li>`;
+    document.querySelectorAll("[data-lost]").forEach((b) => b.onclick = () => openConv(b.dataset.lost));
+  } catch (err) { /* the panel is extra; the list still works without it */ }
 }
 
 async function loadChecks() {

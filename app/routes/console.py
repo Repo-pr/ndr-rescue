@@ -18,7 +18,7 @@ import threading
 
 from app.templates import ready_replies
 from app import pause, try_chat, what_happened
-from app import agent, attempts, auth, brands, compare, config, intake, lab, lab_compare, outbox, privacy, scorecard, timeline
+from app import ai, agent, attempts, auth, brands, compare, config, intake, lab, lab_compare, outbox, privacy, scorecard, timeline
 from app.tms import TMSUnavailable
 from app.templates import date_words, say, slot_words
 
@@ -175,6 +175,47 @@ def metrics(request: Request):
                            " AND source IN ('poll','webhook')")[0]
     out["live"]["open_ndrs"], out["live"]["rupees_at_risk"] = open_ndrs["n"], open_ndrs["rs"]
     return out
+
+
+@router.get("/where-it-works", dependencies=login_needed)
+def where_it_works(request: Request, label: str = "live"):
+    """Where the agent works and where it doesn't: rescued out of contacted by language and by reason,
+    as plain counts ("3 of 4", never a % on small numbers), and the last 20 customer messages the agent
+    did not understand, masked, each linked to its chat. Each one is a rule to add."""
+    store = request.app.state.store
+    sources = [s for s, lab in LABEL.items() if lab == label] or ["-"]
+    marks = ",".join("?" * len(sources))
+    convs = store.rows(f"SELECT c.id, c.tenant, c.awb, c.lang, c.reason, c.plan FROM conversations c JOIN ndrs n"
+                       f" ON n.conversation_id = c.id WHERE n.source IN ({marks})", tuple(sources))
+    rescued = {(r["tenant"], r["awb"]) for r in store.rows(
+        "SELECT DISTINCT tenant, awb FROM outbox WHERE status='done' AND action IN ('reattempt','address','prepaid')")}
+
+    def table(key, words):
+        groups = {}
+        for c in convs:
+            g = groups.setdefault(words.get(c[key], c[key] or "Not set"), [0, 0])
+            g[0] += 1
+            g[1] += (c["tenant"], c["awb"]) in rescued
+        return [{"name": n, "contacted": a, "rescued": b, "text": f"{b} of {a}"}
+                for n, (a, b) in sorted(groups.items(), key=lambda kv: -kv[1][0])]
+
+    ids = {c["id"]: c for c in convs}
+    lost = store.rows(f"SELECT m.conversation_id, m.text, m.created_at FROM messages m JOIN conversations c"
+                      f" ON c.id = m.conversation_id JOIN ndrs n ON n.conversation_id = c.id WHERE m.sender='customer'"
+                      f" AND m.understood='Not understood' AND n.source IN ({marks}) ORDER BY m.id DESC LIMIT 20",
+                      tuple(sources))
+    not_understood = []
+    for m in lost:
+        c = ids.get(m["conversation_id"])
+        plan = json.loads(c["plan"]) if c and c["plan"] else None
+        parts = privacy.address_parts(plan)
+        text = privacy.mask_text(m["text"], parts)
+        if ai.may_hold_address(text):       # a message the agent couldn't read may hide an address: mask it all
+            text = privacy.mask_words(text)
+        not_understood.append({"conversation_id": m["conversation_id"], "awb": c["awb"] if c else "",
+                               "text": text, "at": m["created_at"]})
+    return {"by_language": table("lang", LANG_WORDS), "by_reason": table("reason", REASON_WORDS),
+            "not_understood": not_understood}
 
 
 @router.get("/scorecard", dependencies=login_needed)

@@ -22,7 +22,7 @@ number is on a console tile today; "query" means it is one SQL query on the serv
 | 7 | Desk minutes per hand-off | From "A person took over" to their last message, up to 5 minutes more, or to "Handed back to the agent" | Console: Pilot scorecard, "Desk minutes" | Replaces the "3 minutes" in `docs/cost.md` |
 | 8 | Longest wait for a person | How long the oldest chat in "Needs a person" has waited | Console: Needs a person tile | Tells the desk lead how many people to put on chat |
 | 9 | Opt-out rate | Customers who said STOP, out of contacted | query: `opt_outs` | If high, the opening message is too pushy |
-| 10 | Not understood | Customer messages the rules could not read, and how many the AI then labelled | query: `ai_calls`, and notes "not understood" in `messages` | Each one is a rule to add |
+| 10 | Not understood | Customer messages the agent could not read | Console: "Where it works and where it doesn't" lists the last 20; query: `ai_calls` for how many the AI labelled | Each one is a rule to add |
 | 11 | Writes refused or held | Writes the TMS said no to, or that wait for a person | Console: each shipment's "Changes sent to the TMS"; query: `outbox` status | Should be close to zero |
 | 12 | Double bookings | Parcels with more than one booking from us | query: TMS shipment timelines; the failure lab | Must be zero |
 | 13 | Attempts needing checking | Attempts the customer disputes, by city and reason (not night stamps: pilot times are spread evenly over the day) | Console: Attempt check panel | For the courier team: a pattern by city is worth a look |

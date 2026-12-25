@@ -198,3 +198,18 @@ plain words. Nothing in the running app needs a new sandbox key.
   demo server messages nobody by itself.
 - **Chat page:** the line under the name says "A person will reply here" or "Messages stopped" when
   that is true. Key 9 in a call sends "talk to a person" in the customer's own language.
+
+## Where it works and where it doesn't
+
+**Why:** week 1 of a pilot is about finding where the agent fails, and a list of messages it couldn't
+read is the to-do list for new rules.
+
+**What it does:** a console panel shows rescued out of contacted, by language and by reason, as plain
+counts ("1 of 2 rescued"), never a percentage on small numbers. Under it, the last 20 customer messages
+the agent did not understand, newest first, each linked to its chat. A menu number or part of an
+address is not listed, because the agent did understand it. Phone numbers, pincodes and known address
+parts are masked, and a message that looks like it holds an address is masked whole. Sample, demo,
+tester and live chats are kept apart by the tabs.
+
+**Code:** `where_it_works` in `app/routes/console.py`, the panel in `app/static/console.html`, tests in
+`tests/test_where_it_works.py`.
