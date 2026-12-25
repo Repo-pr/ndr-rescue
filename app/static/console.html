@@ -343,8 +343,10 @@ async function loadScore() {
     $("perRescue").textContent = c.per_rescue_rupees == null ? "No rescues yet" : "₹" + c.per_rescue_rupees.toFixed(2);
     $("costParts").innerHTML = c.parts.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.count)}</td><td class="muted">${esc(p.unit)}</td><td>₹${p.rupees.toFixed(2)}</td></tr>`).join("")
       + `<tr class="total"><td>Total</td><td></td><td></td><td>₹${c.total_rupees.toFixed(2)}</td></tr>`;
-    $("costNote").textContent = `Total ÷ ${s.rescued} rescued` + (c.desk_still_open ? `. ${c.desk_still_open} takeover still open, counted until now.` : ".")
-      + " Prices are in docs/cost.md.";
+    $("perRescue").textContent += c.per_rescue_rupees == null ? "" : `  (limit ₹${c.limit_rupees})`;
+    $("costNote").textContent = (c.over_limit ? c.over_limit + " " : "") + `Total ÷ ${s.rescued} rescued.`
+      + (c.desk_still_open ? ` ${c.desk_still_open} takeover still open.` : "")
+      + " Desk minutes are time a person worked on a chat, up to 5 minutes after their last message. Prices are in docs/cost.md.";
     $("goals").innerHTML = s.goals.map(g => `<li><b>${esc(g.name)}</b> <span class="muted">(${esc(g.target)})</span><br>
       <span class="${g.met === false ? "warn" : ""}">${g.value == null ? "–" : esc(g.value)}</span>
       ${g.median_minutes == null ? "" : `<span class="muted"> · median ${g.median_minutes < 1 ? "under 1" : g.median_minutes} min</span>`}
