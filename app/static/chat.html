@@ -33,6 +33,10 @@
   button:disabled { opacity:.5; }
   :focus-visible { outline:3px solid #25d366; outline-offset:2px; }
   .note { text-align:center; color:#444; font-size:12px; padding:20px; }
+  .note.done { align-self:center; background:#e7f6ec; color:#14532d; border-radius:999px; padding:6px 14px; margin:6px 0; font-size:13px; }
+  .note.bad { font-size:15px; color:#1f2937; line-height:1.6; }
+  .note.bad a { color:#075e54; font-weight:600; }
+  #f[hidden] { display:none !important; }
   /* Browser call demo: the same chat, read aloud, answered with a keypad. */
   body.call header { background:#1e293b; }
   .callnote { background:#fef3c7; color:#713f12; text-align:center; font-size:13px; padding:6px 10px; }
@@ -92,10 +96,10 @@ let spoken = -1, calling = false;
 // Quick replies in the customer's language. Each one is just the text a
 // customer would type, so the agent reads it exactly like a typed message.
 const WORDS = {
-  en:       {prepaid: "Pay online", return: "Return it", morning: "Morning", afternoon: "Afternoon", evening: "Evening", yes: "Yes", no: "No", typing: "typing…", placeholder: "Type a message"},
-  hinglish: {prepaid: "Online pay karunga", return: "Return kar do", morning: "Subah", afternoon: "Dopahar", evening: "Shaam", yes: "Haan", no: "Nahi", typing: "typing…", placeholder: "Message likhiye"},
-  hi:       {prepaid: "ऑनलाइन भुगतान करूँगा", return: "वापस भेज दो", morning: "सुबह", afternoon: "दोपहर", evening: "शाम", yes: "हाँ", no: "नहीं", typing: "लिख रहे हैं…", placeholder: "संदेश लिखिए"},
-  ta:       {prepaid: "ஆன்லைனில் செலுத்துகிறேன்", return: "திருப்பி அனுப்புங்கள்", morning: "காலை", afternoon: "மதியம்", evening: "மாலை", yes: "ஆம்", no: "இல்லை", typing: "தட்டச்சு செய்கிறது…", placeholder: "செய்தியை எழுதுங்கள்"},
+  en:       {prepaid: "Pay online", return: "Return it", morning: "Morning", afternoon: "Afternoon", evening: "Evening", yes: "Yes", no: "No", typing: "typing…", placeholder: "Type a message", done: "All set. Nothing more is needed from you."},
+  hinglish: {prepaid: "Online pay karunga", return: "Return kar do", morning: "Subah", afternoon: "Dopahar", evening: "Shaam", yes: "Haan", no: "Nahi", typing: "typing…", placeholder: "Message likhiye", done: "Sab ho gaya. Aapko aur kuch nahi karna hai."},
+  hi:       {prepaid: "ऑनलाइन भुगतान करूँगा", return: "वापस भेज दो", morning: "सुबह", afternoon: "दोपहर", evening: "शाम", yes: "हाँ", no: "नहीं", typing: "लिख रहे हैं…", placeholder: "संदेश लिखिए", done: "सब हो गया। आपको और कुछ नहीं करना है।"},
+  ta:       {prepaid: "ஆன்லைனில் செலுத்துகிறேன்", return: "திருப்பி அனுப்புங்கள்", morning: "காலை", afternoon: "மதியம்", evening: "மாலை", yes: "ஆம்", no: "இல்லை", typing: "தட்டச்சு செய்கிறது…", placeholder: "செய்தியை எழுதுங்கள்", done: "எல்லாம் முடிந்தது. நீங்கள் வேறு எதுவும் செய்ய வேண்டியதில்லை."},
 };
 const GROUPS = {slot: ["morning", "afternoon", "evening"], yes: ["yes"], no: ["no"], prepaid: ["prepaid"], return: ["return"]};
 
@@ -164,7 +168,8 @@ function draw(data) {
   shown = data.messages.length;
   msgs.innerHTML = data.messages.map((m) =>
     `<div class="m ${m.from}">${esc(m.text)}<span class="t">${new Date(m.at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</span></div>`).join("")
-    + (sending ? `<div class="typing" aria-label="${esc(words().typing)}"><i></i><i></i><i></i></div>` : "");
+    + (sending ? `<div class="typing" aria-label="${esc(words().typing)}"><i></i><i></i><i></i></div>` : "")
+    + (!sending && data.state === "done" && !callMode ? `<div class="note done" role="status">✓ ${esc(words().done)}</div>` : "");
   msgs.scrollTop = msgs.scrollHeight;
   if (callMode && !calling) {     // browsers only speak after a tap, so the call starts with one
     msgs.insertAdjacentHTML("beforeend", `<button id="startCall" type="button">📞 ${esc(callWords().start)}</button>`);
@@ -269,7 +274,12 @@ function statusLine(state) {   // under the name: who answers now
 }
 async function load() {
   const r = await fetch(`/api/chat/${encodeURIComponent(token)}`);
-  if (r.status === 404) { msgs.innerHTML = `<div class="note">This chat link is not valid.</div>`; return false; }
+  if (r.status === 404) {
+    // A wrong or old link: no message box, one clear way forward.
+    msgs.innerHTML = `<div class="note bad">This chat link is not valid or has ended.<br><a href="/">Start a new chat from the home page</a></div>`;
+    $("f").hidden = true; $("quick").hidden = true; $("status").textContent = "";
+    return false;
+  }
   if (r.ok) draw(await r.json());
   return true;
 }
