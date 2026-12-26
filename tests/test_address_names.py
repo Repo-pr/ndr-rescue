@@ -74,3 +74,13 @@ def test_every_word_the_customer_typed_is_kept(text):
         if re.match(FILLER, w):
             continue
         assert w in got, (w, a)
+
+
+@pytest.mark.parametrize("text", ["Flat 7, Lake Road, near Metro Mall, 560038, thanks",
+                                  "Flat 7, Lake Road, near Metro Mall, 560038 jaldi bhejo",
+                                  "Flat 7, Lake Road, near Metro Mall, 560038, thank you"])
+def test_thanks_and_hurry_after_the_pincode_are_not_saved(text):
+    a = understand.read_address(text)
+    assert a["pincode"] == "560038"
+    got = saved_words(a)
+    assert "thank" not in got and "jaldi" not in got and "thanks" not in got

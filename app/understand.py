@@ -694,7 +694,7 @@ def read_address(original):
             r"dopahar|monday|tuesday|wednesday|thursday|friday|saturday)")
     text = re.sub(rf"^\s*(?:{when}[\s,]+)*{when}\s*(?:(?:at|pe|par|on|ko)\s+|,\s*|(?=\d))", "", text, flags=re.I)
     text = re.sub(r"^\s*ko\s+", "", text, flags=re.I)                 # "ko Flat 7, ..."
-    text = re.sub(r"[\s,]*\b(?:please|pls|(?:par|pe|pr) (?:bhejo|bhej do|bhejna|deliver karo|aa jao|aana)|"
+    text = re.sub(r"[\s,]*\b(?:thanks|thank you|thx|dhanyavaad|shukriya|jaldi(?: se)?(?: bhejo| bhej do| karo)?|please|pls|(?:par|pe|pr) (?:bhejo|bhej do|bhejna|deliver karo|aa jao|aana)|"
                   r"bhej do|bhejo|deliver karo|aa jao)\s*[.!]*\s*$", "", text, flags=re.I)
     # "..., not the old one" at the end is not part of the address either.
     text = re.sub(r"[\s,]*\b(?:not the old (?:one|address)|not old (?:one|address)|purana nahi|पुराना नहीं)\b\s*$",

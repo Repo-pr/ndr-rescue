@@ -116,7 +116,10 @@ def understood_en(found, now=None):
         bits.append("no")
     if "day" in found:
         day = date_for(found["day"], now) if now else None
-        bits.append(date_words(day, "en") if day else str(found["day"]))
+        words = date_words(day, "en") if day else str(found["day"])
+        if words.startswith("Sun "):
+            words += " (a Sunday, so the nearest day is offered)"
+        bits.append(words)
     if "slot" in found:
         bits.append(found["slot"])
     if found.get("return"):
