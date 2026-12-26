@@ -424,6 +424,7 @@ def _decide(store, tms, conv, found, now, text=""):
                                                                        if k in ("landmark", "pincode", "city")},
                                            "line1": line}, "open"
             return [say("ask_full_line", lang)], "only a house number so far: asked for the building or street"
+        found = {k: v for k, v in found.items() if k not in ("day", "slot")}    # "Morning Star CHS" is a place
         found = {**found, "address_line": line, "_line_built": True}
     changes = _changes(found, plan, now)
 
@@ -788,6 +789,10 @@ def _reattempt(conv, found, plan, now):
 PLACE_NOT = r"[?]|\d{5,}|^(what|which|why|how|kya|kaun|kaise|kahan|where)\b"
 
 
+PLACE_NAMES = (r"\b(chs|society|tower|towers|villa|villas|bagh|heights|residency|enclave|meadows|apartments?|apts?|"
+               r"nagar|colony|road|gali|sector|basti|mohalla|layout|park|vihar|puram|palya|halli)\b|नगर|गली|காலனி|நகர்|தெரு")
+
+
 def _place_piece(conv, plan, found, text):
     """While an address is being collected (or after its read-back), a short message that no other rule
     claims is one more piece of the address line. Never a question, a day or time, yes/no/ok/wait, a phone
@@ -796,7 +801,8 @@ def _place_piece(conv, plan, found, text):
     address_chat = conv["reason"] == "ADDRESS_ISSUE" and plan.get("action") in (None, "address", "address_draft")
     if not (collecting or address_chat):
         return None
-    place_word = re.search(STREET, text.lower()) and not re.search(r"\d{1,2}\s*(baje|am|pm|बजे)\b", text.lower())
+    place_word = (re.search(STREET, text.lower()) or re.search(PLACE_NAMES, text.lower())) \
+        and not re.search(r"\d{1,2}\s*(baje|am|pm|बजे)\b", text.lower())
     if not place_word and any(k in found for k in ("day", "slot")):
         return None                                  # "Sunday Bazaar Road" is a place; "Sunday evening" is not
     if any(k in found for k in ("yes", "no", "stop", "stop_unsure", "address", "address_line",
@@ -807,13 +813,22 @@ def _place_piece(conv, plan, found, text):
     if not words or len(words) > 80 or "?" in words or re.search(r"\d{7,}", words) or re.fullmatch(r"\d", words) \
             or not re.search(r"[^\W_]", words) or menu_number(words):
         return None
-    if re.fullmatch(r"(ok|okay|k|wait|one sec|ek minute|ruko|hmm+|hello|hi|sorry|ji|haan|nahi|no|yes)\b.*", words.lower()):
+    if re.fullmatch(r"(ok|okay|k|wait|one sec|ek minute|ek min|1 min|one min|hold on|just a sec|sec|brb|typing|"
+                    r"ruko|hmm+|hello|hi|sorry|ji|haan|nahi|no|yes|done|thanks|thank you)\b.*", words.lower()) \
+            or re.fullmatch(r"(रुको|एक मिनट|ठीक है|हाँ|नहीं|சரி|ஒரு நிமிஷம்|இருங்க)[.!]*", words):
         return None
     if re.search(r"\b(not|wrong|galat|nahi|nahin|is|was|actually|instead|change|badal\w*)\b|गलत|नहीं|தவறு|இல்லை", words.lower()):
         return None                                  # a correction ("the road is Hill Road, not Lake Road"): ask for the full line
     if re.search(PLACE_NOT, words.lower()) and not re.fullmatch(r"(#|no\.?\s*)?\d{1,5}[a-z]?", words.lower()):
         return None
     return words
+
+
+def _only_house_number(line):
+    """"H.No 88", "flat 301", "C-12", "मकान 7": a house number with no street or building yet."""
+    low = re.sub(r"\b(flat|house|h\.?\s?no\.?|plot|door( no)?|ghar( no)?|makaan|room|no\.?)\b|मकान|கதவு எண்|வீட்டு எண்|[#.,:-]", " ",
+                 (line or "").lower())
+    return bool(line) and bool(re.fullmatch(r"\s*[a-z]?\s*\d+[a-z]?\s*", low))
 
 
 def _plain_landmark(plan, found, text):
@@ -823,6 +838,8 @@ def _plain_landmark(plan, found, text):
     if plan.get("action") != "address_draft" or not (plan.get("line1") and plan.get("pincode")) \
             or plan.get("landmark"):
         return None
+    if _only_house_number(plan.get("line1")) or re.search(PLACE_NAMES, text.lower()):
+        return None                                  # "H.No 88" then "Shyam Nagar": the street, not a landmark
     if any(k in found for k in ("yes", "no", "stop", "day", "slot", "address", "address_line", "pincode_only",
                                 "handoff", "abuse", "money", "prepaid", "return", "off_topic")):
         return None
@@ -866,14 +883,18 @@ def _address(tms, conv, found, plan):
     if found.get("address_line"):
         new["line1"] = found["address_line"]
     raw = str(found.get("_raw") or "").lower()
-    if draft.get("line1") and new.get("line1") and not _full_line(new["line1"]) and not found.get("no") \
-            and not found.get("yes") and not found.get("_line_built") and new["line1"].lower() not in draft["line1"].lower() \
-            and not re.fullmatch(r"\s*\d\s*", new["line1"]) \
-            and not (conv["state"] == "confirm" and re.search(r"\d|\bfloor\b", new["line1"].lower())) \
-            and not re.search(r"\b(wrong|galat|not|nahi|sorry|actually|correct(ion)?|is)\b|गलत|தவறு|नहीं", raw):
-        # "Rose Apartments" then "flat 12": one more piece, kept in the order typed (not a correction).
-        new["line1"] = f"{draft['line1']}, {new['line1']}"
-    if draft.get("line1") and new.get("line1") and not _full_line(new["line1"]):
+    correction = found.get("no") or found.get("yes") or re.search(
+        r"\b(wrong|galat|not|nahi|nahin|sorry|actually|instead|correct(ion)?|is|change)\b|गलत|नहीं|தவறு", raw)
+    if draft.get("line1") and new.get("line1") and not correction and not found.get("_line_built") \
+            and new["line1"].lower() not in draft["line1"].lower() and draft["line1"].lower() not in new["line1"].lower() \
+            and not re.fullmatch(r"\s*\d\s*", new["line1"]):
+        # While collecting, a piece is always ADDED in the order typed ("H.No 88" + "Gali 5"). After the
+        # read-back, a whole new line (house number and street) replaces; a place name is added; a short piece
+        # with a number is a correction and asks for the full line (below).
+        if conv["state"] != "confirm" or not re.search(r"\d|\bfloor\b", new["line1"].lower()):
+            new["line1"] = f"{draft['line1']}, {new['line1']}"
+            found = {**found, "_line_built": True}
+    if draft.get("line1") and new.get("line1") and not _full_line(new["line1"]) and not found.get("_line_built"):
         # "no, Flat 9", "2nd floor": never let a piece replace the whole line. Ask for it again.
         draft["line1"] = None
         for k in ("landmark", "pincode", "city"):

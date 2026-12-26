@@ -57,3 +57,31 @@ def test_these_are_never_address_pieces(store, tms, fake, text):
     from app import agent
     plan = agent.load(store, c)["plan"] or {}
     assert text.lower() not in str(plan.get("line1") or "").lower(), (text, plan)
+
+
+# Round 54: shuffled pieces never replace the line; a place after a bare house number is the street.
+@pytest.mark.parametrize("pieces, must", [
+    (["H.No 88", "Shyam Nagar", "Gali 5", "near hanuman mandir", "110016"], ["h.no 88", "shyam nagar", "gali 5"]),
+    (["110016", "H.No 88", "Shyam Nagar", "Gali 5", "near hanuman mandir"], ["h.no 88", "shyam nagar", "gali 5"]),
+    (["Plot 4", "Evening Primrose Society", "sector 9", "behind school", "400021"], ["plot 4", "evening primrose society", "sector 9"]),
+    (["near metro station", "Sunday Bazaar Road", "Green Meadows", "flat 301", "560038"],
+     ["sunday bazaar road", "green meadows", "flat 301"]),
+    (["Morning Star CHS", "C-12", "SV Road", "opp petrol pump", "400012"], ["morning star chs", "c-12", "sv road"]),
+    (["door no 5", "ek min", "Krishna Villa", "near bus stand", "560038"], ["door no 5", "krishna villa"]),
+])
+def test_shuffled_pieces_are_all_kept(store, tms, fake, pieces, must):
+    c, _ = begin(store, tms, fake, reason="ADDRESS_ISSUE")
+    for p in pieces:
+        send(store, tms, c, p)
+    send(store, tms, c, "yes")
+    line = (saved(fake).get("line1") or "").lower()
+    assert all(m in line for m in must) and "ek min" not in line, (pieces, saved(fake))
+
+
+def test_a_correction_still_replaces(store, tms, fake):
+    c, _ = begin(store, tms, fake, reason="ADDRESS_ISSUE")
+    for p in ["Flat 7, Lake Road", "near Metro Mall", "560038"]:
+        send(store, tms, c, p)
+    send(store, tms, c, "actually it is Flat 9, Hill Road")
+    send(store, tms, c, "yes")
+    assert "lake road" not in (saved(fake).get("line1") or "").lower()

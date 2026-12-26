@@ -343,6 +343,11 @@ an old date left there means nothing. "Out for delivery" is held too, because th
 the address line, kept in the order typed ("flat 12, Rose Apartments"). A house number alone asks for the
 building or street. A place name sent after the read-back is added and read back again, never taken as a yes.
 
+Pieces are always added while collecting, in any order, even when a piece has a number ("H.No 88" + "Shyam
+Nagar" + "Gali 5"). A place name after only a house number is the street, not the landmark. A whole new line
+replaces only after the read-back or when the message says it is a correction ("actually it is Flat 9, Hill
+Road").
+
 **Never a piece:** a question, a day or time, yes / no / ok / wait, a phone number, an insult, STOP, a return, a
 lone digit, or a correction ("the road is Hill Road, not Lake Road" still asks for the full line). Street names
 with a day in them ("Sunday Bazaar Road") are pieces.
