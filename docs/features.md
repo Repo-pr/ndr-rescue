@@ -215,3 +215,15 @@ tester and live chats are kept apart by the tabs.
 
 **Code:** `where_it_works` in `app/routes/console.py`, the panel in `app/static/console.html`, tests in
 `tests/test_where_it_works.py`.
+
+
+## A first screen that explains itself (polish, tester rounds 22 and 26)
+
+- **Home page:** a short example chat sits beside the headline on wide screens (failure, a Hinglish
+  reply with a wish for the rider, the read-back, YES, "saved once"). The proof section adds the
+  outside tester's first-run score on chats it never showed us, linked to `docs/outside-tester.md`.
+- **Console on a phone:** a "See the agent work in two minutes" guide sits above the numbers, with
+  buttons for a demo chat and the Sample desk. On a computer the same guide is in the side panel.
+- **Sample desk:** two more scripted chats on a second failure, so a judge sees "Failed twice", a rider
+  note in Tamil, the numbered menu and an address fix. A server that already has the old eight adds
+  the new two at its next start.

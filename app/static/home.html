@@ -24,7 +24,14 @@
   .btn { display:inline-block; padding:11px 18px; border-radius:10px; font-weight:600; text-decoration:none;
          border:1px solid var(--line); background:var(--card); color:var(--ink); }
   .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  header.hero { padding:48px 0 40px; }
+  header.hero { padding:48px 0 40px; display:grid; gap:40px; align-items:center; }
+  @media (min-width:960px) { header.hero { grid-template-columns:minmax(0, 1.35fr) minmax(0, 1fr); } }
+  .minichat { margin:0; background:#e5ddd5; border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:8px; }
+  .mc { max-width:86%; padding:8px 11px; border-radius:10px; font-size:14px; line-height:1.4; box-shadow:0 1px 1px rgba(0,0,0,.08); }
+  .mc.us { align-self:flex-start; background:#fff; border-top-left-radius:2px; }
+  .mc.you { align-self:flex-end; background:#dcf8c6; border-top-right-radius:2px; }
+  .mc.saved { align-self:center; background:#dcfce7; color:#14532d; font-weight:600; font-size:13px; border-radius:999px; }
+  .minichat figcaption { font-size:12px; color:#475569; text-align:center; }
   .eyebrow { color:var(--accent); font-weight:600; font-size:14px; letter-spacing:.04em; text-transform:uppercase; }
   h1 { font-size:clamp(30px, 5vw, 48px); line-height:1.15; letter-spacing:-.02em; margin:10px 0 16px; max-width:760px; }
   .lead { font-size:18px; color:var(--muted); max-width:680px; margin:0 0 26px; }
@@ -68,7 +75,7 @@
     <a class="btn" href="/console">Open the console</a>
   </nav>
 
-  <header class="hero">
+  <header class="hero"><div class="herotext">
     <div class="eyebrow">For Dellivery's delivery desk</div>
     <h1>Rescue failed cash-on-delivery parcels before they go back.</h1>
     <p class="lead">When a delivery fails, NDR Rescue messages the customer in English,
@@ -78,13 +85,21 @@
       <a class="btn primary" href="#try">Try it as a customer</a>
       <a class="btn" href="/console">Open the console</a>
       <a class="btn" href="https://github.com/Repo-pr/ndr-rescue">See the code</a>
-    </div>
+    </div></div>
+    <figure class="minichat" aria-label="An example chat">
+      <div class="mc us">Namaste Ravi, aaj courier aap tak nahi pahunch paaya. Kab deliver karein?</div>
+      <div class="mc you">kal shaam ko, aane se pehle call karna</div>
+      <div class="mc us">Confirm karne ke liye: Thu 24 Dec, shaam. Rider ko bataya jayega: aane se pehle call karein. Sahi hai toh YES likhiye.</div>
+      <div class="mc you">haan</div>
+      <div class="mc saved">Saved in the TMS once, with one key</div>
+      <figcaption>An example. Try it yourself below.</figcaption>
+    </figure>
   </header>
 
   <section aria-labelledby="try" id="try">
     <h2>Try it as a customer</h2>
     <p class="sub">No login. You play a customer whose parcel failed, and the real agent answers. It runs on a
-      made-up TMS inside this server, so no real parcel changes. Up to 3 chats an hour.</p>
+      made-up TMS inside this server, so no real parcel changes. Up to 20 chats an hour.</p>
     <form class="tryform" id="tryForm">
       <label>Why the delivery failed
         <select id="tryReason">
@@ -129,7 +144,7 @@
 
   <section aria-labelledby="proof">
     <h2 id="proof">Measured proof</h2>
-    <p class="sub">The first three were measured against the real TMS sandbox; the cost is an estimate built on measured counts. Each links to its full result.</p>
+    <p class="sub">The first three were measured against the real TMS sandbox, the fourth by an outside tester; the cost is an estimate built on measured counts. Each links to its full result.</p>
     <div class="proof">
       <div class="row"><span class="num">279 / 279</span><p>sample chats correct on this live site, 25 Dec 2026.
         <small>The other 21 samples, where the customer never replies, need a server-side clock and pass on the sandbox (300/300).
@@ -140,6 +155,9 @@
       <div class="row"><span class="num">34 / 35</span><p>harder chats we wrote ourselves: typos, emoji, mixed scripts, split pincodes. The one miss
         asks for 30 Dec, now past the 3-day window, so the agent rightly offers 29 Dec.
         <small><a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/messy-results.md">Result</a></small></p></div>
+      <div class="row"><span class="num">59 / 60</span><p>new chats an outside tester wrote and never showed us, scored on their first run. 26 Dec 2026.
+        <small>The tester was a separate AI session, not customers. Its first night of hard chats passed 643 of 978; the wrong-day mistakes it found went from 202 to 0.
+        <a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/outside-tester.md">What it tested</a></small></p></div>
       <div class="row"><span class="num">About ₹4</span><p>per rescued parcel, against a limit of ₹10, most of it desk time.
         <small>An estimate: measured message and AI counts, with a 40% rescue rate and the desk share assumed.
         <a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/cost.md">How it is worked out</a></small></p></div>
@@ -150,7 +168,8 @@
     <h2 id="demo">On this demo server</h2>
     <p class="sub">The parcels here come from the TMS sandbox, whose customers can't reply, so this server records them
       but messages nobody by itself. To see the customer side, use "Try it as a customer" above, or log in to the
-      console and press "Try a demo chat", which uses a fresh sandbox parcel.</p>
+      console and press "Try a demo chat", which uses a fresh sandbox parcel (or the made-up TMS when the
+      sandbox can't make one, and it says so).</p>
   </section>
 
   <footer>

@@ -27,6 +27,13 @@ SAMPLES = [
     ("SAMPLE006", "CUSTOMER_REFUSED", "hinglish", "Bewakoof", 549, "Arjun", "Delhi", ["mujhe nahi chahiye, return kar do", "haan"]),
     ("SAMPLE007", "FUTURE_DELIVERY_REQUESTED", "en", "The Souled Store", 999, "Meera", "Pune", ["STOP"]),
     ("SAMPLE008", "CUSTOMER_NOT_REACHABLE", "hi", "Sugar Cosmetics", 699, "Vikram", "Patna", ["परसों दोपहर"]),
+    # Second failures: contacted first, marked "Failed twice". One asks for the rider to call first; one is
+    # not understood, picks 2 from the numbered menu, and fixes the address.
+    ("SAMPLE009", "CUSTOMER_NOT_REACHABLE", "ta", "Nykaa", 1799, "Lakshmi", "Coimbatore",
+     ["நாளை மாலை, வருவதற்கு முன் கால் பண்ணுங்க", "ஆம்"], 2),
+    ("SAMPLE010", "ADDRESS_ISSUE", "hinglish", "Lenskart", 2499, "Faizan", "Hyderabad",
+     ["bhai kya scene hai samjha nahi", "2", "Flat 4B, Lotus Residency, Banjara Hills", "near Apollo hospital",
+      "500034", "haan"], 2),
 ]
 
 
@@ -70,13 +77,16 @@ class MadeUpTMS:
 
 
 def ensure(store):
-    """Make the sample desk once. Safe to call at every start."""
-    if store.rows("SELECT 1 FROM ndrs WHERE source=? LIMIT 1", (SOURCE,)):
+    """Make the sample desk once, and add any sample a newer version brings. Safe to call at every start."""
+    have = {r["awb"] for r in store.rows("SELECT awb FROM ndrs WHERE source=?", (SOURCE,))}
+    missing = [s for s in SAMPLES if s[0] not in have]
+    if not missing:
         return False
     tms = TMS("https://sample.invalid", KEY, transport=MadeUpTMS(), sleep=lambda s: None,
               limiter=RateLimiter(limit=10_000, sleep=lambda s: None))
-    for awb, reason, lang, brand, cod, name, city, said in SAMPLES:
-        ndr = {"ndr_id": "N" + awb, "awb": awb, "brand": brand, "reason_code": reason, "attempt_no": 1,
+    for awb, reason, lang, brand, cod, name, city, said, *more in missing:
+        attempt = more[0] if more else 1
+        ndr = {"ndr_id": "N" + awb, "awb": awb, "brand": brand, "reason_code": reason, "attempt_no": attempt,
                "attempted_at": "2026-12-24T07:30:00Z", "payment_mode": "COD", "cod_amount": cod,
                "customer": {"name": f"{name} (sample)", "preferred_language": lang}, "address": {"city": city}}
         intake.record(store, tms.tenant, ndr, SOURCE)

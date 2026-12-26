@@ -255,3 +255,27 @@ def test_demo_still_works_when_the_sandbox_cannot_make_a_parcel(ops, monkeypatch
     token = d["chat_path"].split("/")[-1]
     status, view = browser.call("GET", f"/api/chat/{token}")
     assert status == 200 and view["try"] is True
+
+
+def test_sample_desk_shows_second_failures_and_new_parts():
+    from app import sample_desk
+    store = Store(":memory:")
+    sample_desk.ensure(store)
+    assert store.rows("SELECT attempt_no FROM ndrs WHERE awb='SAMPLE009'")[0]["attempt_no"] == 2
+    note = store.rows("SELECT payload FROM outbox WHERE awb='SAMPLE009' AND status='done'")[0]["payload"]
+    assert "call the customer before coming" in note
+    assert store.rows("SELECT 1 FROM outbox WHERE awb='SAMPLE010' AND action='address' AND status='done'")
+
+
+def test_sample_desk_adds_new_samples_to_an_old_database():
+    from app import sample_desk
+    store = Store(":memory:")
+    old = sample_desk.SAMPLES
+    try:
+        sample_desk.SAMPLES = old[:8]
+        sample_desk.ensure(store)
+    finally:
+        sample_desk.SAMPLES = old
+    assert sample_desk.ensure(store) is True                     # the two new ones are added
+    assert store.rows("SELECT COUNT(*) n FROM ndrs WHERE source='sample'")[0]["n"] == len(old)
+    assert sample_desk.ensure(store) is False

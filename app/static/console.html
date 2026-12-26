@@ -147,6 +147,8 @@
   .ready { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:6px; margin-top:12px; }
   .ready .small { grid-column:1 / -1; }
   .readybtn { text-align:left; border:1px solid #cbd5e1; background:#fff; border-radius:8px; padding:6px 10px; font:inherit; font-size:13px; cursor:pointer; color:inherit; }
+  .mguide { display:none; }
+  @media (max-width: 899px) { .mguide { display:block; } }
   .lost { list-style:none; padding:0; margin:6px 0 0; font-size:13px; display:grid; gap:4px; }
   .whcard { margin-top:12px; } .whsteps { margin:8px 0; padding-left:20px; } .whsteps li { margin:6px 0; }
   .readybtn small { display:block; color:#64748b; font-size:12px; margin-top:2px; }
@@ -229,6 +231,11 @@
     <div class="box check" id="sampleBanner" hidden style="margin-bottom:14px"><b>Sample desk: made-up customers.</b>
       Each chat was played through the real agent against a made-up TMS inside this server. Nobody real is here, nothing was sent anywhere,
       and none of it is counted as live. The chats are read-only.</div>
+    <div class="box mguide" style="margin-bottom:14px"><b>See the agent work in two minutes</b>
+      <ol class="small" style="margin:6px 0 10px;padding-left:20px"><li>Start a demo chat and pick a reason and a language.</li>
+        <li>Reply as the customer in the chat that opens.</li><li>Come back here to see each reply's reason and what reached the TMS.</li></ol>
+      <button class="btn primary" id="mGuideDemo" type="button">Try a demo chat</button>
+      <button class="btn" id="mGuideSample" type="button">Open the Sample desk</button></div>
     <div class="box" id="liveEmpty" hidden style="margin-bottom:14px"><b>No live NDRs have been messaged on this server.</b>
       This demo server reads the TMS sandbox's failed deliveries but messages nobody by itself, because sandbox customers can't reply.
       To see the desk at work, open the <button class="link" id="toSample">Sample desk</button>, or press the demo chat button at the top and be the customer.</div>
@@ -452,6 +459,8 @@ async function loadList() {
     const rows = await api("/ndrs?" + p);
     $("list").innerHTML = rows.length ? rows.map((r) => rowHtml(r)).join("") : emptyList();
     if ($("toSample")) $("toSample").onclick = () => setLabel("sample");
+$("mGuideDemo").onclick = () => demo();
+$("mGuideSample").onclick = () => setLabel("sample");
     bindRows();
   } catch (err) { $("list").innerHTML = `<div class="empty"><b>Couldn't load shipments</b>${esc(err.message)} <button class="link" id="retry">Try again</button></div>`; $("retry").onclick = loadList; }
 }
