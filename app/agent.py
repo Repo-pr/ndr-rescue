@@ -308,12 +308,25 @@ def _decide(store, tms, conv, found, now, text=""):
         # A photo, voice note or sticker: we can't open it. Say so plainly and ask the open question again.
         return [say("media_cant_open", lang)] + _back_question(conv), "sent a photo or voice note: asked them to type it"
     if found.get("map_link"):
-        # A Google Maps link or coordinates: never opened, kept for the rider's note with the booking.
-        timeline.add(store, conv["tenant"], conv["awb"], "map_link", text=found["map_link"])
+        # A Google Maps link or coordinates: never opened. It goes in the rider's note with the booking, but only
+        # while a booking can still carry it, and only whole (a link is never cut).
+        link = found["map_link"]
         found = {k: v for k, v in found.items() if k != "map_link"}
-        if not any(k in found for k in ("day", "slot", "yes", "no", "address", "address_line", "pincode_only",
-                                        "return", "prepaid", "handoff", "question", "wishes")):
-            return [say("map_got", lang)] + _back_question(conv), "sent a map link: kept it for the rider"
+        text = text.replace(link, " ").strip()
+        rest = any(k in found for k in ("day", "slot", "yes", "no", "address", "address_line", "pincode_only",
+                                        "return", "prepaid", "handoff", "question", "wishes"))
+        if conv["state"] in ("done", "processing"):
+            if not rest:
+                if conv["state"] == "done":
+                    conv["plan"] = {**(conv["plan"] or {}), "asked": "booked_menu"}      # so "4" reaches a person
+                return [say("map_too_late", lang)], "sent a map link after the booking was sent: said it can't be added"
+        else:
+            fit = _map_for_note(link)
+            if fit:
+                timeline.add(store, conv["tenant"], conv["awb"], "map_link", text=fit)
+            if not rest:
+                return [say("map_got" if fit else "map_too_long", lang)] + _back_question(conv), \
+                    ("sent a map link: kept it for the rider" if fit else "sent a map link too long for the rider note")
 
     plan = conv["plan"] or {}
     if plan.get("asked") in ("menu", "booked_menu"):
@@ -904,6 +917,18 @@ _OTHER_DAY = (r"^(another day|other day|some other day|different day|koi aur din
               r"next day|aur din)[.!]*$|^(किसी और दिन|दूसरे दिन|कोई और दिन|வேற நாள்|வேறு நாள்)[.!]*$")
 
 
+MAP_NOTE_MAX = 120                           # room left for the rider's other notes in the 300-character note
+
+
+def _map_for_note(link):
+    """The map link as it can go in the rider note, whole, or its coordinates ("@12.97,77.59" inside a long
+    Google Maps link), or None when neither fits. A link is never cut."""
+    if len(link) <= MAP_NOTE_MAX:
+        return link
+    m = re.search(r"@(-?\d{1,2}\.\d{3,8}),(-?\d{1,3}\.\d{3,8})", link)
+    return f"{m.group(1)},{m.group(2)}" if m else None
+
+
 def _short_answer(conv, plan, found, text, now):
     """A short answer to our own question about the day or time ("25", "24/12", "5 ke baad", "2", "anytime",
     "another day"). Only while we wait for a day or a slot, and only when the rules found nothing else in it.
@@ -1123,10 +1148,11 @@ def _execute(store, tms, conv, plan, now):
             lines.append(rider_line("disputed"))
         maps = store.rows("SELECT detail FROM events WHERE tenant=? AND awb=? AND kind='map_link' ORDER BY id DESC LIMIT 1",
                           (conv["tenant"], conv["awb"]))
-        if maps:
-            lines.append("Map: " + json.loads(maps[0]["detail"]).get("text", "")[:200])
+        head = ["NDR Rescue: customer confirmed."]
+        if maps:                             # the map goes right after the header, whole, so it is never cut
+            head.append("Map: " + json.loads(maps[0]["detail"]).get("text", ""))
         payload = {"date": plan["date"], "slot": plan["slot"],
-                   "note": " ".join(["NDR Rescue: customer confirmed."] + list(dict.fromkeys(lines)))[:300]}
+                   "note": " ".join(head + list(dict.fromkeys(lines)))[:300]}
     elif action == "address":
         payload = {k: plan[k] for k in ("line1", "landmark", "city", "pincode")}
     elif action == "prepaid":

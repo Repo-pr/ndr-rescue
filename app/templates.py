@@ -175,6 +175,18 @@ T = {
         "hi": "मैप लिंक मिल गया। यह आपकी बुकिंग के साथ राइडर को जाएगा।",
         "ta": "வரைபட இணைப்பு கிடைத்தது. உங்கள் முன்பதிவுடன் இது ரைடருக்குச் செல்லும்.",
     },
+    "map_too_late": {
+        "en": "Your delivery is already booked, so I can't add this map link to it now. If something needs changing, reply 4 for a person.",
+        "hinglish": "Aapki delivery pehle hi book ho chuki hai, isliye yeh map link ab usme nahi jod sakta. Kuch badalna ho toh person ke liye 4 likhiye.",
+        "hi": "आपकी डिलीवरी पहले ही बुक हो चुकी है, इसलिए यह मैप लिंक अब उसमें नहीं जोड़ सकता। कुछ बदलना हो तो व्यक्ति के लिए 4 लिखिए।",
+        "ta": "உங்கள் டெலிவரி ஏற்கனவே பதிவாகிவிட்டது, அதனால் இந்த வரைபட இணைப்பை இப்போது சேர்க்க முடியாது. ஏதாவது மாற்ற வேண்டுமானால், ஒருவரிடம் பேச 4 என்று பதிலளியுங்கள்.",
+    },
+    "map_too_long": {
+        "en": "I couldn't pass this map link on, because it is too long. Please type a nearby landmark instead.",
+        "hinglish": "Yeh map link bahut lamba hai, isliye main ise aage nahi bhej saka. Kripya paas ka koi landmark likhiye.",
+        "hi": "यह मैप लिंक बहुत लंबा है, इसलिए मैं इसे आगे नहीं भेज सका। कृपया पास का कोई लैंडमार्क लिखिए।",
+        "ta": "இந்த வரைபட இணைப்பு மிக நீளமாக உள்ளதால் அதை அனுப்ப முடியவில்லை. அருகிலுள்ள அடையாளத்தை எழுதுங்கள்.",
+    },
     "day_after_pay": {
         "en": "I have kept the day you gave, and I will read it back as soon as the payment link is sent.",
         "hinglish": "Aapka bataya din maine rakh liya hai; payment link bhejte hi main use confirm karunga.",

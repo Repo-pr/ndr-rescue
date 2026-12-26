@@ -382,8 +382,14 @@ with a day in them ("Sunday Bazaar Road") are pieces.
 ### Photos, voice notes and map links (feature C)
 - A photo, voice note, video or sticker (WhatsApp shows these as "<Media omitted>", "voice message", a file name like
   IMG-...jpg) gets: "I can't open photos or voice notes here. Please type it in a message." Then the open question.
-- A Google Maps link (maps.app.goo.gl, goo.gl/maps, google.../maps) or coordinates are never opened. The link is kept
-  on the timeline and goes to the rider in the booking note ("Map: ..."). Any other link is not a map link.
+- A caption beside a photo is still read: "<Media omitted> STOP" opts out.
+- A Google Maps link or coordinates are never opened. The host is read with a URL parser and must be one of
+  maps.app.goo.gl, goo.gl (/maps only), google.com, www.google.com, maps.google.com, google.co.in, www.google.co.in,
+  maps.google.co.in; https only, no user name or port, and the link must stand on its own. Coordinates count only
+  inside India. Any other link is ignored, and never read as an address.
+- The link goes to the rider right after the header of the booking note, whole. A link too long for the note is
+  replaced by its coordinates, or, with none, the customer is told it couldn't be passed on. A link sent after the
+  booking gets "Your delivery is already booked, so I can't add this map link to it now", never a promise.
 - The console masks map links as [link] and coordinates as [location], in messages, the timeline and the rider note.
 
 ### Which version is live (feature E)

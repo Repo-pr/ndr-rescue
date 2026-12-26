@@ -10,6 +10,7 @@ read(text, now) returns a dict such as:
     {"yes": True} / {"no": True}                        an answer to "is this right?"
 """
 import re
+from urllib.parse import urlsplit
 import unicodedata
 from datetime import timedelta
 
@@ -829,6 +830,7 @@ INTRO = (r"^(my address (has )?changed[.,]?\s*(and )?(the |my )?new (one|address
          r"முகவரி மாறிவிட்டது[.,]?\s*புதிய முகவரி|"
          r"my (home|house|flat|delivery) address is|my (house|home|flat) is|the delivery address is|"
          r"delivery address is|the address is|i live at|i stay at|i'?m at|we live at|"
+         r"(here is |this is )?my (current )?location( is)?:?|location( is)?:|meri location( hai)?|yeh (meri )?location hai|"
          r"mera ghar ka (address|pata) hai|mera ghar ka (address|pata)|mera ghar hai|mera ghar|ghar ka (address|pata) hai|"
          r"मेरा घर का पता है|मेरे घर का पता है|मेरा घर है|मेरा घर|घर का पता है|घर का पता|"
          r"என் வீட்டு முகவரி|என் வீடு|எங்க வீடு|\ben veettu mugavari\b|\ben veedu\b|\benga veedu\b|"
@@ -993,24 +995,56 @@ def read_pincode_only(text):
 
 
 # ---------------------------------------------------------------- one message
-MAP_LINK = re.compile(r"https?://(?:maps\.app\.goo\.gl|goo\.gl/maps|(?:www\.|maps\.)?google\.[a-z.]{2,6}/maps|maps\.google\.[a-z.]{2,6})"
-                      r"[^\s<>\"']*", re.I)
-COORDS = re.compile(r"(?<![\d.])-?\d{1,2}\.\d{4,8}\s*,\s*-?\d{1,3}\.\d{4,8}(?![\d.])")
-MEDIA = re.compile(r"<\s*media omitted\s*>|\b(image|photo|audio|video|sticker|gif|document) omitted\b|^\s*(voice (note|message)|audio message)\s*$"
-                   r"|^\s*\[(photo|image|picture|voice|voice note|audio|video|sticker|gif)\]\s*$"
-                   r"|^\s*[\w-]+\.(jpe?g|png|webp|heic|opus|ogg|m4a|mp3|aac|amr|mp4|3gp|webm)\s*$", re.I)
+MAP_HOSTS = {"maps.app.goo.gl", "goo.gl", "google.com", "www.google.com", "maps.google.com",
+             "google.co.in", "www.google.co.in", "maps.google.co.in"}
+COORDS = re.compile(r"(?<![\w.₹])(?<!rs )(?<!rs\. )(-?\d{1,2}\.\d{4,8})\s*,\s*(-?\d{2,3}\.\d{4,8})(?![\d.])", re.I)
+MEDIA_PART = re.compile(r"<\s*media omitted\s*>|\b(image|photo|audio|video|sticker|gif|document) omitted\b"
+                        r"|\[\s*(photo|image|picture|voice|voice note|voice message|audio|audio message|video|sticker|gif)\s*\]"
+                        r"|(?<!\S)[\w-]+\.(jpe?g|png|webp|heic|opus|ogg|m4a|mp3|aac|amr|mp4|3gp|webm)(?!\S)", re.I)
+MEDIA_ALONE = re.compile(r"^\s*(voice (note|message)|audio message|photo|image|sticker)\s*$", re.I)
+
+
+def map_link(text):
+    """A Google Maps link that stands on its own, or coordinates inside India. The host is read with a URL
+    parser and must be on a short list; https only, no user name or port. Never opened. Returns it or None."""
+    for token in re.findall(r"(?:(?<=\s)|^)(https?://[^\s<>\"']+)", text or ""):
+        try:
+            u = urlsplit(token.rstrip(".,!)"))
+            port = u.port
+        except ValueError:
+            continue
+        host = (u.hostname or "").lower()
+        if u.scheme != "https" or u.username or u.password or port or host not in MAP_HOSTS:
+            continue
+        if host == "goo.gl" and not u.path.startswith("/maps"):
+            continue
+        if host in ("google.com", "www.google.com", "google.co.in", "www.google.co.in") and not u.path.startswith("/maps"):
+            continue
+        return token.rstrip(".,!)")
+    for m in COORDS.finditer(text or ""):
+        lat, lon = float(m.group(1)), float(m.group(2))
+        if 6 <= lat <= 38 and 68 <= lon <= 98:              # inside India only
+            return f"{m.group(1)},{m.group(2)}"
+    return None
 
 
 def read(original, now):
     """Everything the rules can see in one message. Keys only appear when found."""
-    original = re.sub(r"\S+@\S+\.\w+", " ", original or "")   # an email is never a pincode, a day or an AWB
+    original = original or ""
+    # A photo or voice note placeholder is taken out first; a caption beside it ("STOP") is still read.
+    if MEDIA_ALONE.match(original):
+        return {"media": True}
+    stripped = MEDIA_PART.sub(" ", original)
+    if stripped != original and not re.search(r"[^\W_]", stripped):
+        return {"media": True}                                 # only a photo or voice note: we can't open it
+    original = stripped
     # A Google Maps link or coordinates: kept for the rider, never opened, and never read as an address line.
-    map_hit = MAP_LINK.search(original) or COORDS.search(original)
-    map_link = map_hit.group()[:200] if map_hit else None
-    if map_hit:
-        original = MAP_LINK.sub(" ", COORDS.sub(" ", original))
-    if MEDIA.search(original):
-        return {"media": True}                                 # a photo or voice note: we can't open it
+    link = map_link(original)
+    if link:
+        original = original.replace(link, " ") if link in original else COORDS.sub(" ", original)
+    original = re.sub(r"https?://\S+|\bwww\.\S+", " ", original)   # no other link is ever read as an address
+    original = re.sub(r"[ \t]{2,}", " ", original).strip()
+    original = re.sub(r"\S+@\S+\.\w+", " ", original)   # an email is never a pincode, a day or an AWB
     text = fold(clean(original))
     found = {}
     calls_only = has(text, r"\b(call|calls|calling|phone)\b|कॉल|फोन|फ़ोन|கால்|போன்") and not has(text, MSG_WORD) \
@@ -1146,8 +1180,8 @@ def read(original, now):
     if (found.get("yes") or found.get("return")) and has(text, *UNSURE):
         found.pop("yes", None)       # not a clear yes: the agent asks again and writes nothing
         found["unsure"] = True
-    if map_link:
-        found["map_link"] = map_link
+    if link:
+        found["map_link"] = link
         found.pop("address_line", None)
     return found
 
