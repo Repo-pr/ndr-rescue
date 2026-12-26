@@ -297,6 +297,11 @@ in their language: don't pay more than the cash-on-delivery amount, don't pay to
 don't share an OTP. A person takes the chat, nothing is written to the courier system, and the attempt check
 gets a "money asked" line ("customer reports", never an accusation).
 
+Any talk of an OTP gets the same care (this agent never asks for one), and so do a pay link or QR the customer
+didn't expect, an amount on top ("100 rupay alag se", "pehle 50 de phir parcel") and "send money to his
+number". The advice on OTPs allows a genuine one: share it only with the rider at your door, after you have
+the parcel in hand.
+
 **Still the same:** "I'll pay by gpay" is a switch to paying online, and "can I pay the rider by UPI?" is a
 question.
 

@@ -221,7 +221,7 @@ def clear_yes(text, also=()):
     return all(w in allowed or re.fullmatch(r"ye+s+|o+k+|\d{1,2}(st|nd|rd|th)?", w) for w in words)
 
 
-_RIDER = (r"(courier|delivery\s*(boy|guy|man|person|wala|wale|agent|executive|bhaiya)|rider|driver|delivery|"
+_RIDER = (r"(courier|delivery\s*(boy|guy|man|person|wala|wale|agent|executive|bhaiya)|rider|driver|delivery|agent|executive|"
           r"boy|ladka|bhaiya ne|wo|woh)")
 _ASKED = r"(said|says|asked|asking|asks|ask|wants|wanted|told|tells|demand\w*|bola|boli|bol raha|keh raha|kaha|maang\w*|mang\w*|le raha)"
 _WHAT = (r"\b(otp|extra|tip|paise|paisa|money|cash|gpay|g pay|google pay|phonepe|phone pe|paytm|upi|qr|scanner|"
@@ -501,6 +501,19 @@ HANDOFF = {
         r"(डिलीवरी|कूरियर|राइडर|डिलिवरी).{0,30}(पैसे|ओटीपी|otp|यूपीआई|upi|टिप|क्यूआर).{0,30}(माँग|मांग|कहा|बोला|मांगे|माँगे)",
         r"(கூரியர்|டெலிவரி|ரைடர்).{0,30}(பணம்|ஓடிபி|otp|யுபிஐ|upi|டிப்).{0,30}கேட்",
         r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\b(extra|more|additional)\b.*\b(money|cash|rs|rupees|charge)",
+        # KK1: this agent never asks for an OTP, so any OTP talk gets the same care.
+        r"\b(otp|one[- ]time password|sms code|verification code|code (on|in) my sms)\b|ओटीपी|ஓடிபி",
+        # KK2: a payment link or QR they didn't expect.
+        r"\b(qr|scanner|link)\b.{0,40}\b(pay|payment|paise|money)\b.{0,60}(\?|\breal\b|\bgenuine\b|\bfake\b|\basli\b|\bnakli\b|aapne bheja|you sent|did you send)",
+        r"\b(link|qr)\b.{0,30}\baaya\b.{0,30}\b(pay|payment|paise)\b",
+        # KK3: an amount on top, a tip, "pay first then the parcel".
+        r"\b(\d+|fifty|hundred|sau|pachas|pachaas|do sau)\s*(rs\.?|rupees?|rupay|rupaye|₹)\s*(more|extra|alag se|upar se|zyada|jyada)\b",
+        r"(rs\.?|₹)\s*\d+\s*(more|extra|alag se|upar se|zyada|jyada)\b",
+        r"\bpehle\s+(\d+|paise|pachas|sau)\b.{0,20}\b(de|do|dena)\b",
+        r"\b(he|she|they|agent|executive)\s+(wanted|asked for|wants|demanded|is demanding|was demanding|demanding)\s+(a\s+)?(tip|money|cash|extra|more|otp|\d+)",
+        r"\b(agent|executive)\b.{0,30}\b(demand\w*|asking|asked|wants)\b.{0,30}\b(rupees|money|cash|tip|extra|more)\b",
+        # KK4: "send money to his number".
+        r"(उसने|वो|वह).{0,20}(अपने|अपना)\s*(नंबर|यूपीआई|upi).{0,30}(पैसे|पेमेंट|भेज)", r"தன் (நம்பருக்கு|நம்பர்|யுபிஐ).{0,30}(பணம்|அனுப்ப)",
                             r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\b(rs\.?|rupees?|rupaye|₹)\s*\d*\s*(extra|more|zyada|jyada)\b",
                             r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\d+\s*(rs\.?|rupees?|rupaye)\s*(extra|more|zyada|jyada)\b",
                             r"\b(extra|zyada|jyada)\b.*\bpaise\b.*\b(maange|maang|liye|bola|mange)",

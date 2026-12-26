@@ -37,3 +37,27 @@ def test_paying_online_and_questions_still_work(text, key):
                                   "bhaiya ne bola kal aayenge"])
 def test_other_things_a_rider_said_are_not_reports(text):
     assert understand.read(text, NOW).get("handoff") != "courier_extra_money", text
+
+
+KK = [("hinglish", "kisi ne call karke otp maanga"), ("hi", "कोई ओटीपी माँग रहा है"), ("ta", "ஓடிபி கேட்கிறாங்க"),
+      ("en", "I already gave him the OTP but no parcel came"), ("en", "someone from your company sent a qr code to pay, is it real?"),
+      ("hinglish", "ek link aaya hai pay karne ka, aapne bheja?"), ("en", "agent demanding fifty rupees more"),
+      ("hinglish", "pehle 50 de phir parcel"), ("hinglish", "100 rupay alag se"), ("en", "he wanted a tip"),
+      ("hi", "उसने अपने नंबर पर पैसे भेजने को कहा"), ("ta", "தன் நம்பருக்கு பணம் அனுப்ப சொன்னார்"), ("en", "what is the code on my sms")]
+
+
+@pytest.mark.parametrize("lang, text", KK)
+def test_more_ways_to_report_an_otp_or_money_ask(lang, text):
+    assert understand.read(text, NOW).get("handoff") == "courier_extra_money", text
+
+
+@pytest.mark.parametrize("text", ["Flat 100 more road, near SBI, 560038", "2 more days please", "send the payment link",
+                                  "my agent will collect it tomorrow", "pehle call karna"])
+def test_look_alikes_are_not_reports(text):
+    assert understand.read(text, NOW).get("handoff") != "courier_extra_money", text
+
+
+def test_the_otp_advice_allows_a_real_otp_at_the_door(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    reply = send(store, tms, c, "your rider asked for my OTP")
+    assert "only with the rider at your door, after you have the parcel" in reply[0].en
