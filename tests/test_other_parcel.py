@@ -45,3 +45,41 @@ def test_the_return_read_back_names_the_parcel(store, tms, fake):
     c, _ = begin(store, tms, fake, reason="CUSTOMER_REFUSED")
     reply = send(store, tms, c, "return it")
     assert "AWB0001" in " ".join(map(str, reply)), reply
+
+
+# Round 45: the rule must not turn away real customers.
+@pytest.mark.parametrize("lang, text", [("en", "i already bought another one, return this"),
+                                        ("en", "i bought another one from the shop, dont need it"),
+                                        ("hinglish", "dusra order kar liya, ye wapas le jao"),
+                                        ("hi", "मैंने दूसरा ऑर्डर कर लिया, यह वापस ले जाओ")])
+def test_buying_another_is_a_reason_to_return_this_one(store, tms, fake, lang, text):
+    c, _ = begin(store, tms, fake, lang=lang, reason="CUSTOMER_REFUSED")
+    reply = send(store, tms, c, text)
+    assert "AWB0001" in " ".join(map(str, reply)), (text, reply)
+
+
+@pytest.mark.parametrize("text", ["tomorrow evening, email me at ravi12345@gmail.com", "25dec2026 morning",
+                                  "order id OD12345678, bring it tomorrow evening", "its my wife's, deliver her parcel tomorrow evening",
+                                  "no the other one, evening. tomorrow", "bhai ka parcel hai, kal shaam ko bhej do",
+                                  "send it with my other order, tomorrow evening", "tomorrow evening along with the second parcel"])
+def test_these_are_about_this_parcel(store, tms, fake, text):
+    c, _ = begin(store, tms, fake)
+    reply = send(store, tms, c, text)
+    joined = " ".join(map(str, reply))
+    assert "only about your" not in joined and "pincode" not in joined.lower(), (text, reply)
+
+
+@pytest.mark.parametrize("text", ["Flat TWR0912B, Prestige Towers, near City Mall, 560038",
+                                  "12 MG Road, near Shop SBI00012345, 560038", "Flat B12045, Prestige Towers, near City Mall, 560038"])
+def test_address_codes_are_not_another_parcel(store, tms, fake, text):
+    c, _ = begin(store, tms, fake, reason="ADDRESS_ISSUE")
+    reply = send(store, tms, c, text)
+    assert "new address" in " ".join(map(str, reply)), (text, reply)
+
+
+@pytest.mark.parametrize("text", ["cancel the AWB 0044 one", "pehle wala order wapas le jao, ye wala chahiye",
+                                  "tracking no XB98765432 cancel karo"])
+def test_more_ways_to_name_another_parcel(store, tms, fake, text):
+    c, _ = begin(store, tms, fake)
+    reply = send(store, tms, c, text)
+    assert "only about your" in " ".join(getattr(r, "en", str(r)) for r in reply), (text, reply)

@@ -217,7 +217,16 @@ def clear_yes(text, also=()):
 _PARCEL_WORD = r"(parcels?|orders?|packages?|ones?|items?|shipments?|पार्सल|ऑर्डर|பார்சல\S*|ஆர்டர\S*)"
 OTHER_PARCEL = (rf"\b(other|second|another|dusra|doosra|dusri|doosri|ek aur)\s+(\w+\s+)?{_PARCEL_WORD}"
                 rf"|(दूसरा|दूसरे|दूसरी)\s+(\S+\s+)?{_PARCEL_WORD}|இன்னொரு\s+(\S+\s+)?{_PARCEL_WORD}"
-                rf"|\b(his|her|their|my brother'?s|my sister'?s|bhai ka|behen ka)\s+(parcel|order|package)\b")
+                rf"|\b(pehle|pichla|pichhla|purana)\s+wala\s+(order|parcel)\b|(पहले|पिछला|पुराना)\s+वाला\s+(ऑर्डर|पार्सल)")
+# "his parcel" is someone else's only with "also / bhi" ("his parcel also return karo"); alone it is this one
+# ("its my wife's, deliver her parcel tomorrow evening").
+THEIR_PARCEL_TOO = (r"\b(his|her|their|my brother'?s|my sister'?s|bhai ka|behen ka)\s+(parcel|order|package)\b.*\b(also|too|bhi)\b"
+                    r"|\b(also|too|bhi)\b.*\b(his|her|their|bhai ka|behen ka)\s+(parcel|order|package)\b")
+# "I already bought another one, return this", "dusra order kar liya": a reason to return THIS parcel.
+BOUGHT_ANOTHER = (r"\b(bought|buy|ordered|purchased|got|kharid liya|kharida|le liya|kar liya|kar diya|mangwa liya|mangaya)\b"
+                  r"|ले लिया|कर लिया|मंगवा लिया|खरीद लिया|வாங்கிட்டேன்|வாங்கினேன்|ஆர்டர் பண்ணிட்டேன்")
+# "no the other one, evening": the other slot. "send it with my other order": this parcel.
+OTHER_IS_NOT_A_PARCEL = r"\b(with|along with|saath)\s+(my|the|mere|mera)?\s*(other|second|dusre|doosre)\s+(order|parcel)\b|\bother one\b"
 BOTH_PARCELS = rf"\b(both|dono)\s+{_PARCEL_WORD}|दोनों\s+{_PARCEL_WORD}|ரெண்டு\s+{_PARCEL_WORD}"
 
 
@@ -942,6 +951,7 @@ def read_pincode_only(text):
 # ---------------------------------------------------------------- one message
 def read(original, now):
     """Everything the rules can see in one message. Keys only appear when found."""
+    original = re.sub(r"\S+@\S+\.\w+", " ", original or "")   # an email is never a pincode, a day or an AWB
     text = fold(clean(original))
     found = {}
     calls_only = has(text, r"\b(call|calls|calling|phone)\b|कॉल|फोन|फ़ोन|கால்|போன்") and not has(text, MSG_WORD) \
@@ -1013,7 +1023,9 @@ def read(original, now):
         found.pop("refused", None)
     # "return my second order", "दूसरा पार्सल वापस कर दो", "இன்னொரு பார்சலை": about a parcel this chat is not about.
     # ("dusra din", "another day" have no parcel word, so they still mean another day.)
-    if has(text, OTHER_PARCEL):
+    if (has(text, OTHER_PARCEL) and not has(text, BOUGHT_ANOTHER)
+            and not (has(text, OTHER_IS_NOT_A_PARCEL) and (read_slot(text) or _days_in(text, now) or has(text, r"\bwith\b|\bsaath\b")))) \
+            or has(text, THEIR_PARCEL_TOO):
         found["other_parcel"] = True
     elif has(text, BOTH_PARCELS):
         found["both_parcels"] = True

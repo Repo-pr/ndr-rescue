@@ -264,12 +264,22 @@ def _confirm_rto(conv, lang):
     return said_join(" ", [say("rto_which", lang, brand=_brand_name(conv), awb=conv["awb"]), say("confirm_rto", lang)])
 
 
-# An AWB-shaped word: letters and digits together, 7 or more long, with 4 or more digits ("AWB0007", "DLV8C9E101950").
-AWB_SHAPE = re.compile(r"\b(?=[A-Za-z0-9]*[A-Za-z])(?=(?:[A-Za-z]*\d){4})[A-Za-z0-9]{7,20}\b")
+# Another parcel's number: a word that starts like THIS chat's AWB ("AWB0007", "AWB 0044"), or any code right
+# after "awb / tracking / parcel / shipment". Emails, dates, order ids and address codes ("TWR0912B") are not.
+_AFTER_AWB_WORD = re.compile(r"\b(?:awb|tracking|parcel|shipment|consignment)\s*(?:no\.?|number|num|#|id|is|:)?\s*[:#]?\s*"
+                             r"((?=[A-Za-z0-9]*\d)[A-Za-z0-9]{6,20})\b", re.I)
 
 
 def mentions_other_awb(text, awb):
-    return any(m.group(0).upper() != (awb or "").upper() for m in AWB_SHAPE.finditer(text or ""))
+    text = re.sub(r"\S+@\S+", " ", text or "")                    # never inside an email
+    awb = (awb or "").upper()
+    prefix = re.match(r"[A-Z]*", awb).group(0)
+    found = []
+    if len(prefix) >= 2:
+        found += [re.sub(r"\s", "", m.group(0)).upper()
+                  for m in re.finditer(rf"\b{prefix}\s?[A-Z0-9]*\d{{3,}}[A-Z0-9]*\b", text, re.I)]
+    found += [m.group(1).upper() for m in _AFTER_AWB_WORD.finditer(text) if sum(ch.isdigit() for ch in m.group(1)) >= 4]
+    return any(f != awb for f in found)
 
 
 def _decide(store, tms, conv, found, now, text=""):

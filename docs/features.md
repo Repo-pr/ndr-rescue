@@ -266,6 +266,10 @@ cancel his") or says "other / second / dusra / दूसरा / இன்னொ
 It says the chat is only about this brand's parcel and offers a person ("reply 4"). "Both parcels tomorrow
 evening" plans this one and says it covers only this one. The return read-back names the parcel and its AWB,
 so a YES can't be about something else. "dusra din" (another day) still means another day.
+It turns away no real customer: "I already bought another one, return this" is a reason to return this
+parcel; emails, dates, order ids and address codes ("TWR0912B") are not another parcel's number, because only a
+word that starts like this chat's AWB, or a code right after "awb / tracking / parcel", counts; "her parcel"
+alone is this one; "the other one, evening" is the other slot.
 
 **Where:** `mentions_other_awb()` in `app/agent.py`, `OTHER_PARCEL` in `app/understand.py`;
 tests in `tests/test_other_parcel.py`.
