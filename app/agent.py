@@ -331,6 +331,24 @@ def _decide(store, tms, conv, found, now, text=""):
         conv["plan"] = {**(conv["plan"] or {}), "asked": "stop"}
         return [say("ask_stop", lang)], "messages and a no, not a sure opt-out: asked whether to stop, nothing written"
 
+    plan = conv["plan"] or {}
+    if plan.get("link") and conv["state"] == "open":
+        low = text.lower()
+        if re.search(_PAID, low):
+            # "i paid": we can't check it here, and nobody needs to. Keep the rescue going: ask for the day.
+            found = {k: v for k, v in found.items() if k not in ("handoff", "prepaid")}
+            if not ("day" in found or "slot" in found):
+                return [say("paid_thanks", lang)], "says they paid by the link: thanked, asked for the day"
+        elif re.search(_AGAIN, low) and re.search(r"\b(link|lnk)\b|लिंक|லிங்க்|இணைப்பு", low):
+            return [say("link_again", lang, link=plan["link"])], "asked for the payment link again: sent the same link"
+        elif re.search(_RIDER_PAY, low):
+            return [say("nothing_at_door", lang)] + _back_question(conv), "asked whether to pay the rider too: no"
+    if (short := _short_answer(conv, plan, found, text, now)) is not None:
+        if short.get("_ask_day"):
+            conv["plan"], conv["state"] = {**plan, "action": "reattempt"}, "open"
+            return [say("ask_when", lang)], "wants another day: asked which day and time"
+        found = short
+
     if found.get("handoff") == "courier_extra_money":
         # Someone may be cheating this customer: say plainly what not to do, flag it, pass to a person.
         attempts.flag(store, conv["tenant"], conv["awb"], "money_asked")
@@ -478,6 +496,17 @@ def _decide(store, tms, conv, found, now, text=""):
     if _is_address(conv, found, plan):
         replies, note = _address(tms, conv, found, plan)
         return prefix + replies, note
+    if found.get("prepaid") and ("day" in found or "slot" in found) and "prepaid" in allowed \
+            and not found.get("return") and plan.get("action") in (None, "reattempt") and not plan.get("link"):
+        # Two wishes: pay online AND a day. Plan the payment first, keep the day, read it back once paid.
+        nxt = {}
+        if "day" in found:
+            nxt["date"] = date_for(found["day"], now)
+        if "slot" in found:
+            nxt["slot"] = found["slot"]
+        conv["plan"], conv["state"], conv["unclear"] = {"action": "prepaid", "next": nxt}, "confirm", 0
+        return prefix + [say("confirm_prepaid", lang), say("day_after_pay", lang)], \
+            "pay online and a day together: confirm the payment first, the day is kept for after it"
     if "day" in found or "slot" in found or ((found.get("wishes") or found.get("unwish"))
                                              and plan.get("action") in (None, "reattempt")
                                              and not any(k in found for k in ("return", "prepaid", "address"))):
@@ -851,6 +880,57 @@ def _place_piece(conv, plan, found, text):
     return words
 
 
+_PAID = (r"\b(i\s+(have\s+)?paid|paid\s+(it|now|already|online|by the link)|already paid|payment (is )?(done|complete|completed|ho gaya|kar diya)"
+         r"|pay (kar|kr) (diya|diye|di)|paise (de|bhej) (diye|diya)|^paid|^done payment)\b"
+         r"|भुगतान कर दिया|पेमेंट कर दिया|पे कर दिया|பணம் கட்டிட்டேன்|செலுத்திவிட்டேன்|பணம் செலுத்தினேன்|கட்டிவிட்டேன்")
+_AGAIN = r"\b(again|dobara|dubara|phir se|fir se|resend|once more|one more time)\b|फिर से|दोबारा|மறுபடி|மீண்டும்|திரும்ப"
+_RIDER_PAY = (r"\b(rider|courier|delivery\s*(boy|wala|guy)|bhaiya|agent)\b.{0,30}\b(pay|paise|cash|money|dena|dene|de)\b"
+              r"|\b(pay|paise|cash|money)\b.{0,30}\b(rider|courier|delivery\s*(boy|wala|guy)|at the door|door par)\b"
+              r"|डिलीवरी वाले को.{0,20}(पैसे|भुगतान)|ரைடர்.{0,20}(பணம்|கட்ட)")
+_SHORT_DATE = re.compile(r"(\d{1,2})(?:st|nd|rd|th)?(?:\s*(?:ko|tarikh|tareekh|date|तारीख|को))?|(\d{1,2})\s*/\s*(\d{1,2})(?:\s*/\s*\d{2,4})?")
+_ANY_TIME = r"^(any ?time|any|whenever|any slot|koi bhi|kabhi bhi|jab bhi|कभी भी|कोई भी|எப்போ வேணும்னாலும்|எப்போதும்)[.!]*$"
+_OTHER_DAY = (r"^(another day|other day|some other day|different day|koi aur din|kisi aur din|dusre din|doosre din|dusra din|"
+              r"next day|aur din)[.!]*$|^(किसी और दिन|दूसरे दिन|कोई और दिन|வேற நாள்|வேறு நாள்)[.!]*$")
+
+
+def _short_answer(conv, plan, found, text, now):
+    """A short answer to our own question about the day or time ("25", "24/12", "5 ke baad", "2", "anytime",
+    "another day"). Only while we wait for a day or a slot, and only when the rules found nothing else in it.
+    Returns a new `found`, or None. A day outside the window still gets the usual nearest offer."""
+    if conv["state"] != "open" or conv["reason"] == "ADDRESS_ISSUE" or plan.get("asked") \
+            or plan.get("action") not in (None, "reattempt"):
+        return None
+    if any(k in found for k in ("day", "slot", "stop", "stop_unsure", "yes", "no", "return", "prepaid", "handoff",
+                                "question", "address", "pincode_only", "wishes", "dispute", "off_topic", "abuse")):
+        return None
+    low = text.strip().lower().strip(" .!।?")
+    rest = {k: v for k, v in found.items() if k != "address_line"}
+    if re.search(_OTHER_DAY, low):
+        return {**rest, "_ask_day": True}
+    want_slot = bool(plan.get("action") == "reattempt" and plan.get("date") and not plan.get("slot"))
+    m = _SHORT_DATE.fullmatch(low)
+    if m and not want_slot:
+        d = int(m.group(1) or m.group(2))
+        if m.group(3) and not 1 <= int(m.group(3)) <= 12:
+            return None
+        got = read(f"on {d}", now) if 1 <= d <= 31 else {}
+        return {**rest, "day": got["day"]} if "day" in got else None
+    if want_slot and re.fullmatch(r"[123]", low):
+        return {**rest, "slot": dates.SLOTS[int(low) - 1]}
+    if re.fullmatch(r"(first half|1st half|pehla half|morning half)", low):
+        return {**rest, "slot": "morning"}
+    if re.fullmatch(r"(second half|2nd half|doosra half|dusra half|post lunch|after lunch)", low):
+        return {**rest, "slot": "afternoon"}
+    h = re.fullmatch(r"(?:after|baad|between|from|around|by)?\s*(\d{1,2})(?:\s*(?:ke baad|ke bad|baad|ke aas paas|"
+                     r"se|and|to|-|aur)\s*(\d{1,2})?)?(?:\s*(?:ke baad|ke bad|baad|tak))?", low)
+    if h and (want_slot or plan.get("action") == "reattempt" or not plan) and not m:
+        got = read(f"{h.group(1)} baje", now)
+        return {**rest, "slot": got["slot"]} if "slot" in got else None
+    if re.search(_ANY_TIME, low) and plan.get("date"):
+        return {**rest, "slot": "morning"}               # any time that day: offer the first slot to say YES to
+    return None
+
+
 def _only_house_number(line):
     """"H.No 88", "flat 301", "C-12", "मकान 7": a house number with no street or building yet."""
     low = re.sub(r"\b(flat|house|h\.?\s?no\.?|plot|door( no)?|ghar( no)?|makaan|room|khasra|ward|survey|shop|no\.?)\b|मकान|கதவு எண்|வீட்டு எண்|[#.,:-]", " ",
@@ -1052,7 +1132,14 @@ def _execute(store, tms, conv, plan, now):
     out = outbox.write(store, tms, conv["awb"], action, payload)
     note = f"YES: wrote {action}, outbox said {out.result}" + (f" ({out.code})" if out.code else "")
     if out.result in ("done", "duplicate"):
-        return _done(conv, plan, out), note
+        replies = _done(conv, plan, out)
+        nxt = plan.get("next")
+        if nxt and conv["state"] == "open" and action in ("prepaid", "address"):
+            # "pay online and bring tomorrow evening": the payment is saved; now read back the day they gave.
+            conv["plan"] = {**(conv["plan"] or {}), "action": "reattempt", "date": nxt.get("date"), "slot": nxt.get("slot")}
+            more, more_note = _reattempt(conv, {}, conv["plan"], now)
+            return replies + more, f"{note}; then {more_note}"
+        return replies, note
     if out.result == "pending":
         conv["state"] = "processing"                        # never say "booked" yet
         return [say("processing", lang)], note
@@ -1087,6 +1174,7 @@ def _done(conv, plan, out):
         # empty "Pay here:". Say the link will follow, and a person sends it.
         conv["state"] = "human"
         return [say("prepaid_link_later", lang)]
+    conv["plan"] = {"action": "reattempt", "link": link}     # next we need the day; "send it again" resends this link
     return [say("done_prepaid", lang, link=link)]
 
 
@@ -1114,7 +1202,7 @@ def follow_up(store, clients):
                 replies, note = _done(c, c["plan"], out), f"pending {action} finished: told the customer"
                 if nxt and not held_by_person and c["state"] == "open":
                     # The day they gave while it was being sent: read it back now.
-                    c["plan"] = {"action": "reattempt", "date": nxt.get("date"), "slot": nxt.get("slot")}
+                    c["plan"] = {**(c["plan"] or {}), "action": "reattempt", "date": nxt.get("date"), "slot": nxt.get("slot")}
                     more, more_note = _reattempt(c, {}, c["plan"], dates.now_ist())
                     replies, note = replies + more, f"{note}; then {more_note}"
             else:

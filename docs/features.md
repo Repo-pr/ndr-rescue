@@ -367,3 +367,15 @@ with a day in them ("Sunday Bazaar Road") are pieces.
 - Chatter is never saved: "acha", "theek hai", anything starting with I / my / मैं, or "I don't know". "I don't know the
   pincode" asks again for what is still missing.
 
+### Short answers and paying online (rounds 50, 52, 56)
+- "Pay online and bring tomorrow evening": the payment is confirmed first and the day is kept. Once the link is sent,
+  the day is read back for YES, so neither wish is dropped.
+- When we asked "which day?": "25", "25th", "25 ko", "25/12" and "26 ko subah" are dates.
+- When we asked "what time?": "5 ke baad", "between 4 and 6", "first half", "second half" and 1 / 2 / 3 (but not "2 baje")
+  are times. "Anytime" offers the first slot that day for YES.
+- "Another day", "koi aur din", "किसी और दिन", "வேற நாள்" ask which day.
+- After the link is sent: "send the link again" sends the same link; "should I pay the rider too?" gets "No"; "I paid"
+  says thank you and asks for the day; "is this link real?" says yes, then asks for the day.
+- The chat page rebuilds its quick-reply buttons and the call keypad only when they change, so the 4-second refresh
+  never drops keyboard focus or a tap.
+

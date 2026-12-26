@@ -171,12 +171,17 @@ function draw(data) {
   }
   if (callMode) speakNew();
 }
+let quickKey = "", keypadKey = "";
 function drawQuick() {
   if (callMode) return drawKeypad();
   // Day buttons show the real dates we can deliver on (the server sends them);
   // slot and yes/no buttons use the words above.
   const labels = (last && last.suggest || []).flatMap((g) => g === "day" ? (last.days || []) : (GROUPS[g] || []).map((k) => words()[k]));
   const yes = words().yes;
+  // Rebuild only when the buttons change, so a 4-second refresh never drops keyboard focus or a tap.
+  const key = JSON.stringify([labels, sending]);
+  if (key === quickKey) return;
+  quickKey = key;
   $("quick").hidden = !labels.length;
   $("quick").innerHTML = labels.map((w) => `<button type="button" class="${w === yes ? "yes" : ""}" data-say="${esc(w)}" ${sending ? "disabled" : ""}>${esc(w)}</button>`).join("");
   document.querySelectorAll("#quick button").forEach((b) => b.onclick = () => send(b.dataset.say));
@@ -220,6 +225,9 @@ function drawKeypad() {
   if (!calling) return;
   const labels = (last && last.suggest || []).flatMap((g) => g === "day" ? (last.days || []) : (GROUPS[g] || []).map((k) => words()[k]));
   const keys = labels.slice(0, 8).map((w, i) => [String(i + 1), w, w]);
+  const padKey = JSON.stringify([labels, sending, last.state, last.lang]);
+  if (padKey === keypadKey) return;
+  keypadKey = padKey;
   keys.push(["0", callWords().again, null], ["9", callWords().person, callWords().person]);   // in their language
   pad.innerHTML = (labels.length || ["done", "closed", "opted_out"].includes(last.state) ? "" : `<div class="hint">${esc(callWords().typing)} <a href="/c/${encodeURIComponent(token)}">Chat</a></div>`)
     + keys.map(([k, label, say]) => `<button type="button" data-key="${k}" data-say="${say === null ? "" : esc(say)}" ${sending ? "disabled" : ""}><b>${k}</b>${esc(label)}</button>`).join("");

@@ -650,7 +650,8 @@ NATIVE_DATE = r"(\d{1,2})\s*(" + "|".join(sorted(NATIVE_MONTHS, key=len, reverse
 # Not "1st floor" or "2nd cross", which are parts of an address.
 DAY_NUMBER = (r"\b(\d{1,2})(?:st|nd|rd|th)\b(?!\s*(floor|flr|cross|main|street|st\b|block|stage|phase|sector|lane|road|rd\b|avenue|ave\b))"
               r"|\bon (?:the )?(\d{1,2})\b(?!\s*(%|items?|pcs|rs|rupees|baje|bje|am|pm|o'?clock|[:.]\d))"
-              r"|\b(\d{1,2})\s*(?:tarikh|tareekh|tarik|tareek)\b|(\d{1,2})\s*तारीख|(\d{1,2})\s*(?:ஆம்|ம்)?\s*தேதி")
+              r"|\b(\d{1,2})\s*(?:tarikh|tareekh|tarik|tareek)\b|(\d{1,2})\s*तारीख|(\d{1,2})\s*(?:ஆம்|ம்)?\s*தேதி"
+              r"|^\s*(\d{1,2})\s+(?:ko|को)\s+(?=(?:subah|dopahar|shaam|raat|morning|afternoon|evening|सुबह|दोपहर|शाम)\b)")
 
 
 def _days_in(clause, now):

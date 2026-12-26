@@ -163,6 +163,30 @@ T = {
         "hi": "धन्यवाद, आपका पता अपडेट हो गया। कब डिलीवर करें? अगले 3 दिनों में कोई दिन (रविवार छोड़कर) और सुबह, दोपहर या शाम बताइए।",
         "ta": "நன்றி, உங்கள் முகவரி புதுப்பிக்கப்பட்டது. எப்போது டெலிவரி செய்யலாம்? அடுத்த 3 நாட்களில் ஒரு நாள் (ஞாயிறு தவிர), காலை, மதியம் அல்லது மாலை என்று சொல்லுங்கள்.",
     },
+    "day_after_pay": {
+        "en": "I have kept the day you gave, and I will read it back as soon as the payment link is sent.",
+        "hinglish": "Aapka bataya din maine rakh liya hai; payment link bhejte hi main use confirm karunga.",
+        "hi": "आपका बताया दिन मैंने रख लिया है; भुगतान लिंक भेजते ही मैं उसे पक्का करूँगा।",
+        "ta": "நீங்கள் சொன்ன நாளை வைத்திருக்கிறேன்; கட்டண இணைப்பை அனுப்பியதும் அதை உறுதிப்படுத்துகிறேன்.",
+    },
+    "paid_thanks": {
+        "en": "Thank you. When should we deliver? Pick a day in the next 3 days (not Sunday) and morning, afternoon or evening.",
+        "hinglish": "Dhanyavaad. Kab deliver karein? Agle 3 din mein koi din (Sunday chhodkar) aur subah, dopahar ya shaam bataiye.",
+        "hi": "धन्यवाद। कब डिलीवर करें? अगले 3 दिनों में कोई दिन (रविवार छोड़कर) और सुबह, दोपहर या शाम बताइए।",
+        "ta": "நன்றி. எப்போது டெலிவரி செய்யலாம்? அடுத்த 3 நாட்களில் ஒரு நாள் (ஞாயிறு தவிர), காலை, மதியம் அல்லது மாலை என்று சொல்லுங்கள்.",
+    },
+    "link_again": {
+        "en": "Here is your payment link again: {link}",
+        "hinglish": "Yeh raha aapka payment link dobara: {link}",
+        "hi": "यह रहा आपका भुगतान लिंक फिर से: {link}",
+        "ta": "உங்கள் கட்டண இணைப்பு மீண்டும்: {link}",
+    },
+    "nothing_at_door": {
+        "en": "No. Once you pay by the link, there is nothing to pay at the door.",
+        "hinglish": "Nahi. Link se pay karne ke baad darwaze par kuch nahi dena hai.",
+        "hi": "नहीं। लिंक से भुगतान करने के बाद दरवाज़े पर कुछ नहीं देना है।",
+        "ta": "இல்லை. இணைப்பு வழியாகச் செலுத்திய பிறகு, வாசலில் எதுவும் கொடுக்க வேண்டியதில்லை.",
+    },
     "done_prepaid": {
         "en": "Done. You can pay here: {link} . When should we deliver? Pick a day in the next 3 days (not Sunday) and morning, afternoon or evening.",
         "hinglish": "Ho gaya. Yahan pay kijiye: {link} . Kab deliver karein? Agle 3 din mein koi din (Sunday chhodkar) aur subah, dopahar ya shaam bataiye.",
