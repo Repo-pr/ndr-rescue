@@ -57,7 +57,9 @@ def start_conversation(body: Start, request: Request):
 def send_message(conversation_id: str, body: Message, request: Request):
     store = request.app.state.store
     conv = agent.load(store, conversation_id)
-    if conv is None:
+    if conv is None or conv.get("channel") != "eval":
+        # Only chats started on this address. A real customer's chat id is shown in the console, and this
+        # address needs no login, so any other chat answers exactly as an unknown one.
         raise HTTPException(404, "No such conversation.")
     tms = request.app.state.make_tms(conv["tms_key"])
     texts = agent.handle(store, tms, conversation_id, body.text)

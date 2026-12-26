@@ -21,6 +21,7 @@ class Server:
     """Start the real app with uvicorn on a free port, in a thread."""
 
     def __init__(self, app, behind_proxy=False):
+        self.app = app
         sock = socket.socket()
         sock.bind(("127.0.0.1", 0))
         self.port = sock.getsockname()[1]
@@ -203,3 +204,16 @@ def test_half_an_emoji_is_answered_not_an_error(api, text):
     _, body = server.post("/api/eval/conversations", {"awb": "AWB0001", "tms_api_key": "tms_tester"})
     status, reply = server.post(f"/api/eval/conversations/{body['conversation_id']}/messages", {"text": text})
     assert status == 200 and set(reply) == {"messages"} and reply["messages"]
+
+
+@pytest.mark.parametrize("channel", ["chat", "try", "demo", "sample"])
+def test_eval_messages_only_reach_chats_started_on_the_eval_address(api, channel):
+    """EE2: a real customer's chat id (shown to judges in the console) must not be writable without a login."""
+    server, fake = api
+    _, body = server.post("/api/eval/conversations", {"awb": "AWB0001", "tms_api_key": "tms_tester"})
+    cid = body["conversation_id"]
+    store = server.app.state.store
+    store.change("UPDATE conversations SET channel=? WHERE id=?", (channel, cid))
+    status, _ = server.post(f"/api/eval/conversations/{cid}/messages", {"text": "STOP"})
+    assert status == 404
+    assert store.rows("SELECT state FROM conversations WHERE id=?", (cid,))[0]["state"] != "opted_out"
