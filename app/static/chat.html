@@ -14,7 +14,7 @@
   header .dot { width:36px; height:36px; border-radius:50%; background:#25d366; display:grid; place-items:center; font-weight:700; }
   header small { display:block; opacity:.85; font-size:12px; }
   #msgs { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:6px; }
-  .m { max-width:80%; padding:7px 10px 4px; border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere; box-shadow:0 1px 1px rgba(0,0,0,.1); }
+  .m { max-width:min(80%, 620px); padding:7px 10px 4px; border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere; box-shadow:0 1px 1px rgba(0,0,0,.1); }
   .us { align-self:flex-start; background:#fff; border-top-left-radius:0; }
   .you { align-self:flex-end; background:#dcf8c6; border-top-right-radius:0; }
   .t { display:block; text-align:right; font-size:11px; color:#556; margin-top:2px; }
@@ -92,10 +92,10 @@ let spoken = -1, calling = false;
 // Quick replies in the customer's language. Each one is just the text a
 // customer would type, so the agent reads it exactly like a typed message.
 const WORDS = {
-  en:       {prepaid: "Pay online", return: "Return it", morning: "Morning", afternoon: "Afternoon", evening: "Evening", yes: "Yes", no: "No", typing: "typing…"},
-  hinglish: {prepaid: "Online pay karunga", return: "Return kar do", morning: "Subah", afternoon: "Dopahar", evening: "Shaam", yes: "Haan", no: "Nahi", typing: "typing…"},
-  hi:       {prepaid: "ऑनलाइन भुगतान करूँगा", return: "वापस भेज दो", morning: "सुबह", afternoon: "दोपहर", evening: "शाम", yes: "हाँ", no: "नहीं", typing: "लिख रहे हैं…"},
-  ta:       {prepaid: "ஆன்லைனில் செலுத்துகிறேன்", return: "திருப்பி அனுப்புங்கள்", morning: "காலை", afternoon: "மதியம்", evening: "மாலை", yes: "ஆம்", no: "இல்லை", typing: "தட்டச்சு செய்கிறது…"},
+  en:       {prepaid: "Pay online", return: "Return it", morning: "Morning", afternoon: "Afternoon", evening: "Evening", yes: "Yes", no: "No", typing: "typing…", placeholder: "Type a message"},
+  hinglish: {prepaid: "Online pay karunga", return: "Return kar do", morning: "Subah", afternoon: "Dopahar", evening: "Shaam", yes: "Haan", no: "Nahi", typing: "typing…", placeholder: "Message likhiye"},
+  hi:       {prepaid: "ऑनलाइन भुगतान करूँगा", return: "वापस भेज दो", morning: "सुबह", afternoon: "दोपहर", evening: "शाम", yes: "हाँ", no: "नहीं", typing: "लिख रहे हैं…", placeholder: "संदेश लिखिए"},
+  ta:       {prepaid: "ஆன்லைனில் செலுத்துகிறேன்", return: "திருப்பி அனுப்புங்கள்", morning: "காலை", afternoon: "மதியம்", evening: "மாலை", yes: "ஆம்", no: "இல்லை", typing: "தட்டச்சு செய்கிறது…", placeholder: "செய்தியை எழுதுங்கள்"},
 };
 const GROUPS = {slot: ["morning", "afternoon", "evening"], yes: ["yes"], no: ["no"], prepaid: ["prepaid"], return: ["return"]};
 
@@ -158,6 +158,7 @@ function draw(data) {
     if (data.messages.length !== panelAt) { panelAt = data.messages.length; loadPanel(); }
   }
   $("title").textContent = "Dellivery" + (data.brand ? " · " + data.brand : "");
+  text.placeholder = words().placeholder || "Type a message";
   drawQuick();
   if (data.messages.length === shown && !sending) return;          // nothing new: don't jump the scroll
   shown = data.messages.length;
