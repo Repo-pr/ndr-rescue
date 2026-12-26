@@ -269,3 +269,18 @@ so a YES can't be about something else. "dusra din" (another day) still means an
 
 **Where:** `mentions_other_awb()` in `app/agent.py`, `OTHER_PARCEL` in `app/understand.py`;
 tests in `tests/test_other_parcel.py`.
+
+## STOP means the person, not one parcel (26 Dec, night)
+
+**What it does:** the kick-off call said "if someone says STOP, we never message them again". A STOP now also
+covers the same customer's other parcels: no first message and no reminder is sent for them, and the chat
+waits for a person, who can still write by hand. The console shows "Customer said STOP on another parcel".
+
+**How, without keeping phone numbers:** with the opt-out we save a one-way fingerprint (SHA-256) of the last
+10 digits of the phone, mixed with the courier account. "+91 98...", "098..." and "98 ..." give the same
+fingerprint. It is not a secret: a 10-digit number can be guessed, so it only avoids storing the number
+itself. No phone number is written to the database.
+
+**Left out on purpose:** tester, demo, try and sample chats, which may share one phone.
+
+**Where:** `phone_hash()` and `person_opted_out()` in `app/agent.py`; tests in `tests/test_stop_person.py`.

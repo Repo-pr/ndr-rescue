@@ -144,12 +144,14 @@ class Store:
         self.conn.executescript(SCHEMA)
         for table, column in (("conversations", "chat_token TEXT"), ("brands", "remind_after_min INTEGER"),
                               ("messages", "text_en TEXT"), ("messages", "understood TEXT"),
-                              ("ai_calls", "channel TEXT")):
+                              ("ai_calls", "channel TEXT"), ("opt_outs", "phone_hash TEXT"),
+                              ("conversations", "phone_hash TEXT")):
             try:                                      # an older database lacks the new column
                 self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
             except sqlite3.OperationalError:
                 pass                                  # already there
         self.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS chat_by_token ON conversations(chat_token)")
+        self.conn.execute("CREATE INDEX IF NOT EXISTS opt_out_by_person ON opt_outs(tenant, phone_hash)")
 
     def rows(self, sql, args=()):
         """Run a SELECT and return a list of dicts."""

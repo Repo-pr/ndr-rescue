@@ -7,6 +7,7 @@ The agent never writes to the TMS directly. It calls outbox.write(), which
 saves the write with its key first. Only STOP is written without a YES.
 """
 import json
+import hashlib
 import re
 import logging
 import threading
@@ -151,6 +152,24 @@ def opted_out(store, tenant, awb):
     return bool(store.rows("SELECT 1 FROM opt_outs WHERE tenant=? AND awb=?", (tenant, awb)))
 
 
+# STOP means the person, not one parcel ("we never message them again"). No phone number is kept: only a
+# one-way fingerprint of its last 10 digits, so "+91 98...", "098..." and "98 ..." are the same person.
+PERSON_CHANNELS = ("chat",)          # real outreach only; tester, demo, try and sample chats may share a phone
+
+
+def phone_hash(tenant, phone):
+    digits = re.sub(r"\D", "", str(phone or ""))
+    if len(digits) < 10:
+        return None
+    return hashlib.sha256(f"ndr-rescue-optout|{tenant}|{digits[-10:]}".encode()).hexdigest()[:32]
+
+
+def person_opted_out(store, tenant, person, awb):
+    """True when this person said STOP on another parcel."""
+    return bool(person) and bool(store.rows(
+        "SELECT 1 FROM opt_outs WHERE tenant=? AND phone_hash=? AND awb<>?", (tenant, person, awb)))
+
+
 # ---------------------------------------------------------------- start
 def start(store, tms, ndr, channel="eval"):
     """Open a conversation for one NDR. Returns (conversation_id, replies)."""
@@ -161,14 +180,22 @@ def start(store, tms, ndr, channel="eval"):
     reason = ndr.get("reason_code") if ndr.get("reason_code") in REASONS else "CUSTOMER_NOT_REACHABLE"
     first = (ndr.get("customer", {}).get("name") or "").split(" ")[0] or "there"
     silent = opted_out(store, tms.tenant, ndr["awb"])
+    person = phone_hash(tms.tenant, (ndr.get("customer") or {}).get("phone")) if channel in PERSON_CHANNELS else None
+    other = not silent and person_opted_out(store, tms.tenant, person, ndr["awb"])
     store.run("INSERT INTO conversations(id, tenant, tms_key, awb, ndr_id, brand, reason, first_name,"
-              " city, cod_amount, lang, state, plan, channel, chat_token, created_at, updated_at)"
-              " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              " city, cod_amount, lang, state, plan, channel, chat_token, created_at, updated_at, phone_hash)"
+              " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
               (conv_id, tms.tenant, tms.key, ndr["awb"], ndr.get("ndr_id"), ndr.get("brand"), reason,
                first, (ndr.get("address") or {}).get("city"), ndr.get("cod_amount"), lang,
-               "opted_out" if silent else "open", None, channel,
+               "opted_out" if silent else "human" if other else "open", None, channel,
                # The customer's chat link. Long and random, so nobody can guess another's.
-               secrets.token_urlsafe(24) if channel != "eval" else None, _now(), _now()))
+               secrets.token_urlsafe(24) if channel != "eval" else None, _now(), _now(), person))
+    if other:
+        # Said STOP on another parcel: we send nothing. A person can still write by hand.
+        add_message(store, conv_id, "system", "Customer said STOP on another parcel",
+                    "STOP covers the person: no message sent, left to a person")
+        timeline.add(store, tms.tenant, ndr["awb"], "stop_on_other_parcel")
+        return conv_id, []
     if silent:
         log.info("conversation %s: customer opted out earlier, staying silent", conv_id)
         return conv_id, []
@@ -508,8 +535,8 @@ def _menu_choice(conv, number, allowed):
 def _opt_out(store, tms, conv):
     """STOP. Saved on our side first, so a crash or a server update between here and the
     TMS can never lose it; the outbox row saved before sending finishes the TMS side."""
-    store.run("INSERT OR IGNORE INTO opt_outs(tenant, awb, created_at) VALUES(?,?,?)",
-              (conv["tenant"], conv["awb"], _now()))
+    store.run("INSERT OR IGNORE INTO opt_outs(tenant, awb, created_at, phone_hash) VALUES(?,?,?,?)",
+              (conv["tenant"], conv["awb"], _now(), conv.get("phone_hash")))
     conv["state"], conv["plan"] = "opted_out", None
     save(store, conv)
     outbox.write(store, tms, conv["awb"], "opt_out", {})
@@ -937,6 +964,13 @@ def nudge(store, now=None, remind_after=None, handoff_after=120, only=None):
         quiet = utc_now - last_agent
         with _lock(c["id"]):
             conv = load(store, c["id"])
+            if person_opted_out(store, conv["tenant"], conv.get("phone_hash"), conv["awb"]):
+                # STOP on another parcel after this chat began: no reminder, a person takes it.
+                conv["state"] = "human"
+                save(store, conv)
+                add_message(store, conv["id"], "system", "Customer said STOP on another parcel",
+                            "STOP covers the person: no reminder sent, left to a person")
+                continue
             wait = remind_after if remind_after is not None else brands.get(store, c["brand"])["remind_after_min"]
             if c["reminders"] == 0 and quiet >= timedelta(minutes=wait) and 8 <= now.hour < 21:
                 text = say("reminder", conv["lang"], name=conv["first_name"], brand=conv["brand"] or "your")

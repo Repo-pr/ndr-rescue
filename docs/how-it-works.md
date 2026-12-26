@@ -62,7 +62,7 @@ above it.
 - `console.html`: the ops console. Plain HTML, CSS and JavaScript, no framework.
 - `chat.html`: the WhatsApp-style customer page, with quick-reply buttons and a typing state.
 
-## tests/ (1,739 tests)
+## tests/ (1,751 tests)
 
 - `fake_tms.py` behaves like the real TMS: replays by key, books twice on a new key, loses replies after
   saving, forgets a key after a 422, and can be made slow or down.
