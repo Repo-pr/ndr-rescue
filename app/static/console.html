@@ -640,12 +640,14 @@ async function act(call, id, done) {
 // ------------------------------------------------------------ demo chat: the first step for judges
 function welcome() {
   $("detail").innerHTML = `<div class="welcome"><span class="badge">Start here</span><h2>See the agent work in two minutes</h2>
-    <p class="muted">A demo makes a new test parcel in the TMS sandbox. Nothing real is touched, and demo chats are never counted as live.</p>
+    <p class="muted">A demo makes a new test parcel in the TMS sandbox (or, if the sandbox can't make one, runs on a made-up TMS and says so). Nothing real is touched, and demo chats are never counted as live.
+      To see finished chats first, open the <button class="link" id="welcomeSample">Sample desk</button>.</p>
     <div class="steps"><div><b class="n">1</b><span>Press <b>Try a demo chat</b>, and pick a reason and a language.</span></div>
       <div><b class="n">2</b><span>Reply as the customer in the chat that opens, for example "kal shaam ko aana".</span></div>
       <div><b class="n">3</b><span>Watch the chat, the reason for each reply, and the change sent to the TMS appear here.</span></div></div>
     <button class="btn primary" id="welcomeDemo">Try a demo chat</button></div>`;
   $("welcomeDemo").onclick = demo;
+  $("welcomeSample").onclick = () => setLabel("sample");
 }
 function demo() {
   clearInterval(pollTimer); current = null;
