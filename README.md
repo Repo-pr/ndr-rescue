@@ -17,10 +17,10 @@ fixed, and writes the result into Dellivery's TMS exactly once. Built for India 
 | What | Result | Where |
 | --- | --- | --- |
 | Sample chats on the live site, 25 Dec 2026 (code of 4796ae6) | 279/279 | [live result](docs/live-sample-results.md) |
-| The 21 no-reply samples (need the server's clock, so run on the sandbox) | 300/300 with them (last real-sandbox run: commit 022c458; the sandbox has refused new test keys since about 4:50 AM IST on 26 Dec, so later commits were checked only on a stand-in courier, where the second AI session found 300/300 at four times of day on 0579f14) | [all 300](docs/sample-results.md) |
+| The 21 no-reply samples (need the server's clock, so run on the sandbox) | 300/300 with them, on the real sandbox, 26 Dec 2026 8:25 PM IST (commit 486e272) | [all 300](docs/sample-results.md) |
 | 30 chats at the same moment on one TMS key, live (run twice, 25 Dec) | every write in the TMS exactly once (24 bookings, 6 returns) | [result](docs/live-load-results.md) |
 | Our own 35 harder chats (typos, emoji, mixed scripts) | 34/35 on 26 Dec (35/35 on 25 Dec): MESSY06 asks for "30 dec", now past the 3-day window, so the agent rightly offers 29 Dec instead of the 28 Dec the chat expected | [result](docs/messy-results.md) |
-| 50 new chats with complaints, committed before the first run | first try 49/50, after one fix 50/50; on the live site 50/50 | [first try](docs/new-chats-first-try.md), [now](docs/new-chats-results.md), [live](docs/live-new-chats-results.md) |
+| 50 new chats with complaints, committed before the first run | first try 49/50, after one fix 50/50; on the live site 50/50; on the real sandbox again 26 Dec (486e272) 50/50 | [first try](docs/new-chats-first-try.md), [now](docs/new-chats-results.md), [live](docs/live-new-chats-results.md) |
 | New chats from a second AI session kept apart from the builder (same person, so not independent; made-up courier, rules only) | each set of 60 on its first run: 55/60, then 59/60 on a new set after more fixes | [what it tested](docs/second-tester.md) |
 | Automated tests | 1,716, run three times in a row before each commit, and on GitHub Actions on every push | `tests/` |
 | Reply time on the live site, measured from outside, 25 Dec | median 0.63 s, slowest 1.13 s (the YES that writes to the TMS) | [result](docs/live-reply-times.md) |
