@@ -224,8 +224,10 @@ def clear_yes(text, also=()):
 _RIDER = (r"(courier|delivery\s*(boy|guy|man|person|wala|wale|agent|executive|bhaiya)|rider|driver|delivery|agent|executive|"
           r"boy|ladka|bhaiya ne|wo|woh)")
 _ASKED = r"(said|says|asked|asking|asks|ask|wants|wanted|told|tells|demand\w*|bola|boli|bol raha|keh raha|kaha|maang\w*|mang\w*|le raha)"
-_WHAT = (r"\b(otp|extra|tip|paise|paisa|money|cash|gpay|g pay|google pay|phonepe|phone pe|paytm|upi|qr|scanner|"
+_WHAT = (r"\b(otp|extra|tip|paise|paisa|money|cash(?! on delivery)|gpay|g pay|google pay|phonepe|phone pe|paytm|upi|qr|scanner|"
          r"personal (number|gpay|upi|account)|his number|apne number)\b")
+_OTP_REPORT = (r"(?:\b(asked|asking|asks|ask|wants|wanted|gave|given|give|share|shared|told|maang\w*|mang\w*|diya|de diya|bola|"
+               r"kisi ne|someone|somebody|calling|called)\b|कहा|माँग|मांग|दिया|கேட்|சொன்ன|கொடுத்த)")
 _PARCEL_WORD = r"(parcels?|orders?|packages?|ones?|items?|shipments?|पार्सल|ऑर्डर|பார்சல\S*|ஆர்டர\S*)"
 OTHER_PARCEL = (rf"\b(other|second|another|dusra|doosra|dusri|doosri|ek aur)\s+(\w+\s+)?{_PARCEL_WORD}"
                 rf"|(दूसरा|दूसरे|दूसरी)\s+(\S+\s+)?{_PARCEL_WORD}|இன்னொரு\s+(\S+\s+)?{_PARCEL_WORD}"
@@ -452,7 +454,9 @@ KEEP = [r"(do not|don'?t|dont|never) (cancel|return)",
         r"cancel mat|wapas mat|return mat",
         r"\b(parcel|saman|samaan|order)\s+(de do|dedo|de dijiye|dijiye|do na|chahiye)\b", r"(पार्सल|सामान)\s*(दे दो|दे दीजिए|दीजिए|चाहिए)",
         r"रद्द मत|वापस मत", r"ரத்து செய்ய வேண்டாம்"]
-PREPAID = [r"\b(online|upi|gpay|g pay|google ?pay|phone ?pe|paytm|payment link|pay link|pay now|card)",
+PREPAID = [r"\b(send|bhejo|bhej do|give|share|can you send)\b.{0,25}\b(link|qr)\b.{0,25}\b(pay|payment)\b",
+           r"\blink\b.{0,10}\b(bhejo|bhej do|send)\b", r"\bscan\b.{0,10}\b(a |the )?qr\b.{0,25}\bpay",
+           r"\b(online|upi|gpay|g pay|google ?pay|phone ?pe|paytm|payment link|pay link|pay now|card)",
            r"ऑनलाइन|भुगतान|यूपीआई|गूगल ?पे|जी ?पे|फ़ोन ?पे|फोन ?पे|पेटीएम",
            r"ஆன்லைன்|செலுத்த|கூகுள் ?பே|ஜி ?பே|போன் ?பே|பேடிஎம்|யுபிஐ|யூபிஐ"]
 # Saying NO to paying online, or only asking about it, is not a wish to pay online.
@@ -463,7 +467,8 @@ PREPAID_NO = [r"\b(don'?t|do not|not|never|no|can'?t|cannot)\s+(want( to)?\s+)?(
               r"\b(online|upi|gpay|card)\s+(payment\s+|pay\s+)?(nahi|nahin|mat|venaam|vendam|venam|illa|illai|not)\b",
               r"\b(safe|secure|fraud)\b.*\?", r"\bno (upi|online)\b",
               r"(ऑनलाइन|यूपीआई)\s*(भुगतान\s*|पेमेंट\s*)?(नहीं|मत)", r"(ஆன்லைன்|யுபிஐ|யூபிஐ)\s*(பேமெண்ட்\s*)?(வேண்டாம்|இல்லை)"]
-HELP = [r"^(help|human|agent|person)[.! ]*$", r"talk to (a )?(person|human|someone|agent)",
+HELP_SHORT = r"^\s*(agent|human|person|executive|customer care|manager)\s*(please|pls|plz|chahiye|do|de do|ji)?[.!]*\s*$"
+HELP = [HELP_SHORT, r"^(help|human|agent|person)[.! ]*$", r"talk to (a )?(person|human|someone|agent)",
         # The call demo's key 9 sends one of these exact phrases (the whole message).
         r"^(kisi person se baat|किसी व्यक्ति से बात|ஒருவரிடம் பேச|talk to a person)[.!]*$",
         # Typed: only with an ask beside it, so "delivery wale aadmi se baat ho gayi" is not a request.
@@ -495,23 +500,27 @@ HANDOFF = {
                                r"डिलीवर(ड)? (दिखा|हो गया).*(नहीं|मिला नहीं)", r"டெலிவர் ஆச்சு.*(கிடைக்கல|கிடைக்கவில்லை)"],
     "courier_extra_money": [
         # The rider asked for money, an OTP, a tip or a payment to his own UPI or QR: a report, never a wish to pay online.
-        rf"\b{_RIDER}\b.{{0,50}}\b{_ASKED}\b.{{0,50}}{_WHAT}",
+        rf"\b{_RIDER}\b.{{0,50}}(?<!\bi )(?<!\bwe )\b{_ASKED}\b.{{0,50}}{_WHAT}",
         rf"\b{_RIDER}\b.{{0,50}}{_WHAT}.{{0,40}}\b{_ASKED}",
         r"\b(his|her|uska|uske|unka|apne|apna)\s+(personal\s+|own\s+|khud ke\s+)?(gpay|g pay|google pay|upi|phonepe|phone pe|paytm|qr|scanner)\b",
         r"(डिलीवरी|कूरियर|राइडर|डिलिवरी).{0,30}(पैसे|ओटीपी|otp|यूपीआई|upi|टिप|क्यूआर).{0,30}(माँग|मांग|कहा|बोला|मांगे|माँगे)",
         r"(கூரியர்|டெலிவரி|ரைடர்).{0,30}(பணம்|ஓடிபி|otp|யுபிஐ|upi|டிப்).{0,30}கேட்",
         r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\b(extra|more|additional)\b.*\b(money|cash|rs|rupees|charge)",
         # KK1: this agent never asks for an OTP, so any OTP talk gets the same care.
-        r"\b(otp|one[- ]time password|sms code|verification code|code (on|in) my sms)\b|ओटीपी|ஓடிபி",
+        rf"(\b(otp|one[- ]time password|sms code|verification code)\b|ओटीपी|ஓடிபி).{{0,40}}{_OTP_REPORT}"
+        rf"|{_OTP_REPORT}.{{0,40}}(\b(otp|one[- ]time password|sms code|verification code)\b|ओटीपी|ஓடிபி)",
+        r"\bcode (on|in) my sms\b|\bwhat is the code\b",
         # KK2: a payment link or QR they didn't expect.
-        r"\b(qr|scanner|link)\b.{0,40}\b(pay|payment|paise|money)\b.{0,60}(\?|\breal\b|\bgenuine\b|\bfake\b|\basli\b|\bnakli\b|aapne bheja|you sent|did you send)",
+        r"\b(sent|got|received)\b.{0,20}\b(a |the )?(qr|qr code|scanner|link)\b.{0,40}\b(pay|payment|paise|money)\b.{0,40}(\?|\breal\b|\bgenuine\b|\bfake\b)"
+        r"|\b(someone|somebody|kisi ne|koi)\b.{0,40}\b(qr|scanner|link)\b",
         r"\b(link|qr)\b.{0,30}\baaya\b.{0,30}\b(pay|payment|paise)\b",
         # KK3: an amount on top, a tip, "pay first then the parcel".
         r"\b(\d+|fifty|hundred|sau|pachas|pachaas|do sau)\s*(rs\.?|rupees?|rupay|rupaye|₹)\s*(more|extra|alag se|upar se|zyada|jyada)\b",
         r"(rs\.?|₹)\s*\d+\s*(more|extra|alag se|upar se|zyada|jyada)\b",
         r"\bpehle\s+(\d+|paise|pachas|sau)\b.{0,20}\b(de|do|dena)\b",
-        r"\b(he|she|they|agent|executive)\s+(wanted|asked for|wants|demanded|is demanding|was demanding|demanding)\s+(a\s+)?(tip|money|cash|extra|more|otp|\d+)",
-        r"\b(agent|executive)\b.{0,30}\b(demand\w*|asking|asked|wants)\b.{0,30}\b(rupees|money|cash|tip|extra|more)\b",
+        r"\b(he|she|they|agent|executive)\s+(wanted|asked for|wants|demanded|is demanding|was demanding|demanding)\s+(a\s+)?"
+        r"(tip|money|cash|otp|(extra|more|additional)\s+(money|cash|rupees|paise)|\d+\s*(rs|rupees|rupay|₹)?)\b",
+        r"\b(agent|executive)\b.{0,30}\b(demand\w*|maang\w*)\b.{0,30}\b(rupees|money|cash|tip|extra|more)\b",
         # KK4: "send money to his number".
         r"(उसने|वो|वह).{0,20}(अपने|अपना)\s*(नंबर|यूपीआई|upi).{0,30}(पैसे|पेमेंट|भेज)", r"தன் (நம்பருக்கு|நம்பர்|யுபிஐ).{0,30}(பணம்|அனுப்ப)",
                             r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\b(rs\.?|rupees?|rupaye|₹)\s*\d*\s*(extra|more|zyada|jyada)\b",
@@ -547,6 +556,8 @@ HANDOFF = {
 
 # Questions we answer briefly before going back to the open question.
 ASK = {
+    "link_real": [r"\b(link|qr)\b.{0,25}\b(real|genuine|safe|fake|asli|nakli|sahi|correct)\b", r"लिंक.{0,20}(असली|सही)"],
+    "otp": [r"\botp\b", r"ओटीपी", r"ஓடிபி"],
     "scam": [r"\b(scam|fraud|froud|genuine|fake message|real message|spam)\b", r"\bdhokha\b",
              r"धोखा|फ्रॉड|फ़्रॉड|असली है|नकली", r"மோசடி|ஏமாற்று|போலி"],
     "bot": [r"\b(are|r) (you|u) (a |an )?(bot|robot|human|real person|machine|ai)\b",

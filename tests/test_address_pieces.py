@@ -1,5 +1,6 @@
 """Round 51 NN1: an address typed one piece per message keeps every piece, in the order typed."""
 import pytest
+from app import agent
 from tests.test_round13_14 import begin, send
 
 
@@ -85,3 +86,30 @@ def test_a_correction_still_replaces(store, tms, fake):
     send(store, tms, c, "actually it is Flat 9, Hill Road")
     send(store, tms, c, "yes")
     assert "lake road" not in (saved(fake).get("line1") or "").lower()
+
+
+# Round 55 (SS1 to SS4) and RR4.
+@pytest.mark.parametrize("pieces, must, never", [
+    (["110016", "22/7", "Netaji Nagar", "Block D", "near police station"], ["22/7", "netaji nagar", "block d"], []),
+    (["110016", "khasra 14", "Chhota Bazaar", "ward no 6", "near water tank"], ["khasra 14", "chhota bazaar", "ward no 6"], []),
+    (["Noon Plaza", "shop 4", "near bus depot", "400012"], ["noon plaza", "shop 4"], []),
+    (["Flat 7", "Main Road", "near SBI", "560038"], ["flat 7", "main road"], []),
+    (["Flat 7", "acha", "Lake Road", "near SBI", "560038"], ["flat 7", "lake road"], ["acha"]),
+    (["Flat 7", "I don't know the pincode", "Lake Road", "near SBI", "560038"], ["flat 7", "lake road"], ["know"]),
+    (["Flat 7", "theek hai", "Lake Road", "near SBI", "560038"], ["flat 7", "lake road"], ["theek"]),
+])
+def test_round55_pieces(store, tms, fake, pieces, must, never):
+    c, _ = begin(store, tms, fake, reason="ADDRESS_ISSUE")
+    for p in pieces:
+        send(store, tms, c, p)
+    send(store, tms, c, "yes")
+    line = (saved(fake).get("line1") or "").lower()
+    assert all(m in line for m in must) and not any(n in line for n in never), (pieces, saved(fake))
+
+
+def test_dont_know_the_pincode_asks_again(store, tms, fake):
+    c, _ = begin(store, tms, fake, reason="ADDRESS_ISSUE")
+    send(store, tms, c, "Flat 7 near Metro Mall")
+    reply = send(store, tms, c, "I don't know the pincode")
+    assert "pincode" in getattr(reply[0], "en", str(reply[0])).lower()
+    assert "know" not in (agent.load(store, c)["plan"].get("line1") or "")

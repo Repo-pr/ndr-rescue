@@ -80,7 +80,8 @@ HANDOFF_EN = {"call_me": "wants a call", "bereavement": "a death in the family",
 QUESTION_EN = {"scam": "asks if this is a scam", "bot": "asks if this is a bot", "amount": "asks how much to pay",
                "where": "asks where the parcel is", "contents": "asks what is in the parcel",
                "open_first": "asks to open it first", "upi_courier": "asks to pay the courier by UPI",
-               "someone_else": "says someone else will receive it"}
+               "someone_else": "says someone else will receive it", "otp": "asks about an OTP",
+               "link_real": "asks if the payment link is real"}
 
 
 MENU_EN = {"1": "chose 1: another day", "2": "chose 2: fix the address", "3": "chose 3: return the parcel",
@@ -391,12 +392,21 @@ def _decide(store, tms, conv, found, now, text=""):
             return [say(key, lang)], "after the booking: wants a change, a person must do it"
         if found.get("thanks") and not found.get("question"):
             return [say("youre_welcome", lang)], "thanked after the booking"
+        if (found.get("yes") or found.get("ok")) and not found.get("question") and not found.get("no"):
+            # A repeated yes after "done" (a double tap, or the same yes five times): say where it stands, no person.
+            return [_done_line(store, conv)], "a repeated yes after the booking: said where it stands"
         if found.get("return") and not found.get("question"):
             if _last_sent(store, conv, "done_rto"):
                 return [say("already_done", lang)], "asked again for the return that is already saved"
             conv["state"] = "human"                          # "cancel it" after a booking: only a person can
             return [say("after_booking_change", lang)], "after the booking: wants to cancel, a person must do it"
 
+    if found.get("question") == "link_real" and not any(
+            "http" in (m["text"] or "") for m in store.rows(
+                "SELECT text FROM messages WHERE conversation_id=? AND sender='agent'", (conv["id"],))):
+        # "Is this link real?" but we never sent one in this chat: treat it as the worry it is.
+        found = {**found, "handoff": "courier_extra_money", "question": None}
+        return _decide(store, tms, conv, found, now, text)
     if found.get("question"):
         # Answer first ("is this a scam?", "how much?"), then go back to the open question.
         answer = say(f"answer_{found['question']}", lang, cod=f"₹{conv['cod_amount'] or 0:,}", brand=conv["brand"])
@@ -412,7 +422,18 @@ def _decide(store, tms, conv, found, now, text=""):
     plan = conv["plan"] or {}
     found = {**found, "_raw": text}
     if (landmark := _plain_landmark(plan, found, text)):
-        found = {**found, "address": {"line1": None, "landmark": landmark, "pincode": None, "bad_pincode": None}}
+        found = {**found, "address": {"line1": None, "landmark": landmark, "pincode": None, "bad_pincode": None},
+                 "_bare_landmark": True}
+    elif plan.get("action") in ("address", "address_draft") and conv["state"] == "open" and re.search(
+            r"\b(don'?t know|dont know|no idea|not sure|pata nahi|pata nahin|yaad nahi|forgot)\b|पता नहीं|याद नहीं|தெரியாது|மறந்துட்டேன்",
+            text.lower()) and not found.get("address") and not found.get("pincode_only"):
+        # "I don't know the pincode": nothing to save. Say again what is still needed (a person helps after 3 tries).
+        conv["unclear"] += 1
+        if conv["unclear"] >= MAX_UNCLEAR:
+            return _handoff(conv, "could not give the missing address parts")
+        missing = [k for k in ("line1", "landmark", "pincode") if not plan.get(k)] or ["pincode"]
+        parts = said_join(", ", (say(f"part_{k}", lang) for k in missing))
+        return [say("ask_address", lang, missing=parts)], f"doesn't know a part of the address: asked again for {missing}"
     elif (piece := _place_piece(conv, plan, found, text)):
         # "flat 12" / "Rose Apartments" / "near city mall" / "560038": every piece is kept, in the order typed.
         line = (plan.get("line1") or "").strip()
@@ -790,7 +811,9 @@ PLACE_NOT = r"[?]|\d{5,}|^(what|which|why|how|kya|kaun|kaise|kahan|where)\b"
 
 
 PLACE_NAMES = (r"\b(chs|society|tower|towers|villa|villas|bagh|heights|residency|enclave|meadows|apartments?|apts?|"
-               r"nagar|colony|road|gali|sector|basti|mohalla|layout|park|vihar|puram|palya|halli)\b|नगर|गली|காலனி|நகர்|தெரு")
+               r"nagar|colony|road|gali|sector|basti|mohalla|layout|park|vihar|puram|palya|halli|plaza|mall|marg|street|complex|"
+               r"market|bazaar|bazar|chowk|block|wing|phase|ward|khasra|survey|plot|shop|lane|cross|main)\b"
+               r"|नगर|गली|बाज़ार|बाजार|मार्ग|காலனி|நகர்|தெரு|சாலை")
 
 
 def _place_piece(conv, plan, found, text):
@@ -814,7 +837,11 @@ def _place_piece(conv, plan, found, text):
             or not re.search(r"[^\W_]", words) or menu_number(words):
         return None
     if re.fullmatch(r"(ok|okay|k|wait|one sec|ek minute|ek min|1 min|one min|hold on|just a sec|sec|brb|typing|"
-                    r"ruko|hmm+|hello|hi|sorry|ji|haan|nahi|no|yes|done|thanks|thank you)\b.*", words.lower()) \
+                    r"ruko|hmm+|hello|hi|sorry|ji|haan|haan ji|nahi|no|yes|done|thanks|thank you|acha|accha|achha|"
+                    r"theek hai|thik hai|theek|fine|alright|right)\b.*", words.lower()) \
+            or re.match(r"(i|we|my|main(?!\s+(road|rd|street|bazaar|bazar|market|gate|chowk))|mujhe|mera|meri|hum)\b|मैं|मुझे|मेरा|நான்|எனக்கு", words.lower()) \
+            or re.search(r"\b(don'?t know|dont know|no idea|not sure|pata nahi|pata nahin|yaad nahi|forgot)\b"
+                         r"|पता नहीं|याद नहीं|தெரியாது|மறந்துட்டேன்", words.lower()) \
             or re.fullmatch(r"(रुको|एक मिनट|ठीक है|हाँ|नहीं|சரி|ஒரு நிமிஷம்|இருங்க)[.!]*", words):
         return None
     if re.search(r"\b(not|wrong|galat|nahi|nahin|is|was|actually|instead|change|badal\w*)\b|गलत|नहीं|தவறு|இல்லை", words.lower()):
@@ -826,9 +853,9 @@ def _place_piece(conv, plan, found, text):
 
 def _only_house_number(line):
     """"H.No 88", "flat 301", "C-12", "मकान 7": a house number with no street or building yet."""
-    low = re.sub(r"\b(flat|house|h\.?\s?no\.?|plot|door( no)?|ghar( no)?|makaan|room|no\.?)\b|मकान|கதவு எண்|வீட்டு எண்|[#.,:-]", " ",
+    low = re.sub(r"\b(flat|house|h\.?\s?no\.?|plot|door( no)?|ghar( no)?|makaan|room|khasra|ward|survey|shop|no\.?)\b|मकान|கதவு எண்|வீட்டு எண்|[#.,:-]", " ",
                  (line or "").lower())
-    return bool(line) and bool(re.fullmatch(r"\s*[a-z]?\s*\d+[a-z]?\s*", low))
+    return bool(line) and bool(re.fullmatch(r"\s*[a-z]?\s*\d+[a-z]?(\s*/\s*\d+[a-z]?)?\s*", low))
 
 
 def _plain_landmark(plan, found, text):
@@ -838,7 +865,9 @@ def _plain_landmark(plan, found, text):
     if plan.get("action") != "address_draft" or not (plan.get("line1") and plan.get("pincode")) \
             or plan.get("landmark"):
         return None
-    if _only_house_number(plan.get("line1")) or re.search(PLACE_NAMES, text.lower()):
+    marker = re.search(r"\b(near|nr|opp\.?|opposite|behind|beside|next to|ke paas|ke pass|ke saamne|ke samne|peeche)\b"
+                       r"|के पास|के सामने|அருகில்|எதிரில்|எதிரே", text.lower())
+    if _only_house_number(plan.get("line1")) or (re.search(PLACE_NAMES, text.lower()) and not marker):
         return None                                  # "H.No 88" then "Shyam Nagar": the street, not a landmark
     if any(k in found for k in ("yes", "no", "stop", "day", "slot", "address", "address_line", "pincode_only",
                                 "handoff", "abuse", "money", "prepaid", "return", "off_topic")):
@@ -902,9 +931,17 @@ def _address(tms, conv, found, plan):
                 draft[k] = new[k]
         conv["plan"], conv["state"], conv["unclear"] = {"action": "address_draft", **draft}, "open", 0
         return [say("ask_full_line", lang)], "short correction to the address line: asked for the full line"
+    if plan.get("landmark_bare") and new.get("landmark") and draft.get("landmark") \
+            and new["landmark"].lower() != draft["landmark"].lower() and not found.get("_bare_landmark") \
+            and not correction and draft["landmark"].lower() not in (new.get("line1") or draft.get("line1") or "").lower():
+        # "Block D" was taken as the landmark; "near police station" is the real one. Keep Block D in the line.
+        base = new.get("line1") or draft.get("line1")
+        new["line1"] = f"{base}, {draft['landmark']}" if base else draft["landmark"]
     for k in ("line1", "landmark", "pincode", "city"):
         if new.get(k):
             draft[k] = new[k]
+    if new.get("landmark"):
+        draft["landmark_bare"] = bool(found.get("_bare_landmark"))
     bad = new.get("bad_pincode")
     if found.get("pincode_only"):
         pin = found["pincode_only"]

@@ -358,6 +358,18 @@ T = {
         "hi": "इसके लिए माफ़ कीजिए। मैंने नोट कर लिया है कि कूरियर आप तक नहीं पहुँचा, हमारी टीम इसे जाँचेगी। चलिए, आपका पार्सल फिर भी आप तक पहुँचाते हैं।",
         "ta": "மன்னிக்கவும். கூரியர் உங்களை அடையவில்லை என்று குறித்துக்கொண்டேன், எங்கள் குழு இதைச் சரிபார்க்கும். உங்கள் பார்சலை உங்களிடம் சேர்ப்போம்.",
     },
+    "answer_otp": {
+        "en": "You don't need to give us an OTP in this chat. Share an OTP only with the rider at your door, after you have the parcel in hand.",
+        "hinglish": "Is chat mein humein koi OTP dene ki zarurat nahi hai. OTP sirf darwaze par aaye rider ko dein, parcel haath mein aane ke baad.",
+        "hi": "इस चैट में हमें कोई OTP देने की ज़रूरत नहीं है। OTP सिर्फ़ दरवाज़े पर आए राइडर को दें, पार्सल हाथ में आने के बाद।",
+        "ta": "இந்த உரையாடலில் எங்களுக்கு OTP தேவையில்லை. பார்சல் கையில் கிடைத்த பிறகு, வாசலில் உள்ள ரைடரிடம் மட்டும் OTP-யைச் சொல்லுங்கள்.",
+    },
+    "answer_link_real": {
+        "en": "Yes, the payment link in this chat is from us. Please pay only through that link, never to anyone's personal UPI or QR.",
+        "hinglish": "Haan, is chat ka payment link humara hai. Kripya sirf usi link se pay karein, kisi ke personal UPI ya QR par kabhi nahi.",
+        "hi": "हाँ, इस चैट का भुगतान लिंक हमारा है। कृपया सिर्फ़ उसी लिंक से भुगतान करें, किसी के निजी UPI या QR पर कभी नहीं।",
+        "ta": "ஆம், இந்த உரையாடலில் உள்ள கட்டண இணைப்பு எங்களுடையது. அந்த இணைப்பு வழியாக மட்டுமே செலுத்துங்கள், யாருடைய தனிப்பட்ட UPI அல்லது QR-க்கும் வேண்டாம்.",
+    },
     "answer_scam": {
         "en": "This is a real message from Dellivery about your {brand} parcel. We will never ask for an OTP, PIN or card number.",
         "hinglish": "Yeh Dellivery ka asli message hai, aapke {brand} parcel ke baare mein. Hum kabhi OTP, PIN ya card number nahi maangte.",

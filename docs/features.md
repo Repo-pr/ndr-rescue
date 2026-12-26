@@ -353,3 +353,17 @@ lone digit, or a correction ("the road is Hill Road, not Lake Road" still asks f
 with a day in them ("Sunday Bazaar Road") are pieces.
 
 **Where:** `_place_piece()` and `_address()` in `app/agent.py`; tests in `tests/test_address_pieces.py`.
+
+### Honest questions are answered, not reported (round 53)
+- "Can you send the link to pay?" is a wish to pay online. Only a link or QR that already came is a worry.
+- "Do I need an OTP?" gets the OTP line and the plan is still read back. Only "he asked for / I gave the OTP" goes to a person.
+- "He wants more time" is not a money report: "more" needs money, cash or an amount beside it.
+- "Agent please" goes to a person. "Is this link real?" after we sent one: "Yes, it is from us." With no link sent, a person checks.
+- The same yes sent again after a booking says where it stands, and no person is needed.
+
+### Address pieces, round 55
+- A bare landmark ("Block D") moves into the address line when a "near ..." landmark comes after it.
+- "khasra", "ward", "survey no" and "shop" are house-number words; "Plaza", "Mall", "Marg", "Market", "Main Road" are places.
+- Chatter is never saved: "acha", "theek hai", anything starting with I / my / मैं, or "I don't know". "I don't know the
+  pincode" asks again for what is still missing.
+
