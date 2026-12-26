@@ -408,3 +408,8 @@ with a day in them ("Sunday Bazaar Road") are pieces.
   moves the plan and reads it back; any other number asks again. "yes 24" books. House and flat numbers are ignored.
 - A bare "3" or "12" while a plan waits is not a date (it is outside today to 3 days ahead), so the plan stays.
 
+### The tester's final unseen set (round 62)
+- 56 of 60 on version 5aeb56f, run once. The four misses, fixed by rule afterwards: paying "on / by phone" is paying
+  online; "after 3 days", "in 2 days", "2 din baad", "3 நாள் கழிச்சு" are the day that many days ahead (never
+  "afternoon"); the Tamil "ஒருத்தர் கிட்ட பேசணும்" reaches a person; "band karo ye msgs" is STOP.
+

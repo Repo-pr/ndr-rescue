@@ -278,6 +278,7 @@ STOP = [r"^((please|pls|plz|kindly|ok|okay|bro|bhai)\s+)?(stop|unsubscribe|stop 
         r"\b(message|messages|msg)\s+nahi?n?\s+chahiye\b", r"(உங்க|உங்கள்)?\s*மெசேஜ்\s*வேண்டாம்",
         rf"\bstop\b.*\b{MESSAGING}\b", rf"\b{MESSAGING}\b.*\b(band|mat bhejo|mat karo)\b",
         r"\bbhejna band\b", r"मैसेज (मत|बंद)|संदेश (मत|बंद)",
+        rf"\b(band|bandh)\s+(karo|kar\s+do|kijiye)\b.{{0,15}}\b{MESSAGING}\b",
         r"நிறுத்து",
         # "remove my number", "take me off your list", "unsubscribe me"
         r"\b(remove|delete|erase)\b.*\b(my|this)\s+(number|no\.?|contact|mobile)\b",
@@ -455,7 +456,8 @@ KEEP = [r"(do not|don'?t|dont|never) (cancel|return)",
         r"cancel mat|wapas mat|return mat",
         r"\b(parcel|saman|samaan|order)\s+(de do|dedo|de dijiye|dijiye|do na|chahiye)\b", r"(पार्सल|सामान)\s*(दे दो|दे दीजिए|दीजिए|चाहिए)",
         r"रद्द मत|वापस मत", r"ரத்து செய்ய வேண்டாம்"]
-PREPAID = [r"\b(send|bhejo|bhej do|give|share|can you send)\b.{0,25}\b(link|qr)\b.{0,25}\b(pay|payment)\b",
+PREPAID = [r"\bpay\b.{0,12}\b(on|by|through|from|via|using)\s+(my\s+)?(phone|mobile)\b", r"\b(phone|mobile)\s+(se|pe|par)\s+pay",
+           r"\b(send|bhejo|bhej do|give|share|can you send)\b.{0,25}\b(link|qr)\b.{0,25}\b(pay|payment)\b",
            r"\blink\b.{0,10}\b(bhejo|bhej do|send)\b", r"\bscan\b.{0,10}\b(a |the )?qr\b.{0,25}\bpay",
            r"\b(online|upi|gpay|g pay|google ?pay|phone ?pe|paytm|payment link|pay link|pay now|card)",
            r"ऑनलाइन|भुगतान|यूपीआई|गूगल ?पे|जी ?पे|फ़ोन ?पे|फोन ?पे|पेटीएम",
@@ -469,7 +471,7 @@ PREPAID_NO = [r"\b(don'?t|do not|not|never|no|can'?t|cannot)\s+(want( to)?\s+)?(
               r"\b(safe|secure|fraud)\b.*\?", r"\bno (upi|online)\b",
               r"(ऑनलाइन|यूपीआई)\s*(भुगतान\s*|पेमेंट\s*)?(नहीं|मत)", r"(ஆன்லைன்|யுபிஐ|யூபிஐ)\s*(பேமெண்ட்\s*)?(வேண்டாம்|இல்லை)"]
 HELP_SHORT = r"^\s*(agent|human|person|executive|customer care|manager)\s*(please|pls|plz|chahiye|do|de do|ji)?[.!]*\s*$"
-HELP = [HELP_SHORT, r"^(help|human|agent|person)[.! ]*$", r"talk to (a )?(person|human|someone|agent)",
+HELP = [HELP_SHORT, r"ஒருத்தர்\s*கிட்ட\s*பேச|ஒருவரிடம்\s*பேச|ஆள்\s*கிட்ட\s*பேச|மனுஷன்\s*கிட்ட\s*பேச", r"^(help|human|agent|person)[.! ]*$", r"talk to (a )?(person|human|someone|agent)",
         # The call demo's key 9 sends one of these exact phrases (the whole message).
         r"^(kisi person se baat|किसी व्यक्ति से बात|ஒருவரிடம் பேச|talk to a person)[.!]*$",
         # Typed: only with an ask beside it, so "delivery wale aadmi se baat ho gayi" is not a request.
@@ -658,9 +660,16 @@ DAY_NUMBER = (r"\b(\d{1,2})(?:st|nd|rd|th)\b(?!\s*(floor|flr|cross|main|street|s
               r"(?:(?:ko|को)\s+)?(?=(?:subah|dopahar|shaam|raat|morning|afternoon|evening|eve|सुबह|दोपहर|शाम|காலை|மதியம்|மாலை)\b)")
 
 
+N_DAYS = re.compile(r"\b(?:after|in)\s+([1-9])\s+days?\b|\b([1-9])\s+(?:days?\s+later|din\s+(?:baad|bad|ke\s+baad))\b"
+                    r"|([1-9])\s*(?:दिन\s+बाद|दिन\s+के\s+बाद)|([1-9])\s*நாள்\s*(?:கழிச்சு|கழித்து|பிறகு)")
+
+
 def _days_in(clause, now):
     """(day, position) for every day named in one part of a sentence."""
     found, rest = [], clause
+    for m in N_DAYS.finditer(rest):                       # "after 3 days": the day 3 days ahead, not "afternoon"
+        found.append((int(next(g for g in m.groups() if g)), m.start(), m.end()))
+    rest = N_DAYS.sub(lambda m: " " * len(m.group(0)), rest)
     for day, patterns in DAY_WORDS:
         for p in patterns:
             for m in re.finditer(p, rest):
@@ -801,6 +810,7 @@ def read_slot(text):
     """The slot asked for. "evening, not morning" is evening: a slot right
     after "not" or right before "nahi" is the one they don't want. Slot words
     win over clock times; a clock time alone is read with _clock_slot."""
+    text = N_DAYS.sub(" ", text)                            # "after 3 days" is a day, never "after 3 (pm)"
     wanted = []
     for slot, patterns in SLOTS.items():
         for p in patterns:

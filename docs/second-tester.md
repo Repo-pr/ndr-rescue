@@ -25,9 +25,14 @@ example. Its full notes are outside this repository; this page sums up the numbe
 - **400 random chats per commit** (a slow courier system, lost replies, repeats, changes of mind): from
   commit 791dc8c on, no broken rule, such as booked but never told, or told booked but it isn't.
 
-## Two unseen sets of 60 ordinary chats, each scored on its first run
+## Three unseen sets of 60 ordinary chats, each scored on its first run
 
 - **55 of 60** on the first set (commit 23fd3cf).
+- **56 of 60** on the final unseen set (commit 5aeb56f, 27 Dec 2026, 12:45 AM IST): 60 chats in four languages,
+  written before the last five changes and run once. No wrong booking and nothing written without a yes. This is the
+  fair first-run number for this version; it is not replaced by a later rerun. The tester was a separate AI session
+  working for the same person, not customers. The four misses (paying "on phone", "after 3 days", a Tamil ask for a
+  person, and "band karo ye msgs") were fixed afterwards, by rule.
 - **59 of 60** on a second, new set after more fixes (commit 6601d36): four languages, five reasons and
   stops. The one miss asks the customer again and books nothing wrong.
 
