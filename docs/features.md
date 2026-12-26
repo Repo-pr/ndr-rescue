@@ -229,3 +229,21 @@ tester and live chats are kept apart by the tabs.
 - **Sample desk:** two more scripted chats on a second failure, so a judge sees "Failed twice", a rider
   note in Tamil, the numbered menu and an address fix. A server that already has the old eight adds
   the new two at its next start.
+
+## Replies typed the way phones send them (26 Dec)
+
+**What it does:** before reading a reply, the agent makes its own copy with one spelling for the words people
+shorten on a phone: "tmrw evng" becomes "tomorrow evening", "kl shm" becomes "kal shaam", "msg mt kro" becomes
+"message mat karo". Stretched letters are squeezed ("kallll", "haaaa"). A long day or time word that is one
+letter off (two for words of 8 letters or more), with the same first letter, counts as that word
+("tomorrw", "thrusday"). "day aftr tmrw" is always the day after tomorrow, never tomorrow.
+
+**What it never does:** the address that will be saved is read from the customer's own text, so "Sham Nagar",
+"Aj Colony" and "Eve Homes" are saved exactly as typed. Ordinary words like "moving" or "evenings" are
+never turned into times. The read-back still shows the full date before any YES.
+
+**Also:** "haa", "hn", "hnji", "jee" and "हा" count as yes, but only as the whole reply. "nr metro mall" and
+"metro mall k paas" are landmarks, and a yes word is never saved as a landmark. In "not at home today, I
+will be home tomorrow", the "not" belongs to today only.
+
+**Where:** `fold()` in `app/understand.py`; tests in `tests/test_sms_typing.py`.

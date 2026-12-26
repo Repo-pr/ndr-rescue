@@ -39,6 +39,79 @@ def clean(text):
     return join_pincode(text)
 
 
+# ---------------------------------------------------------------- phone spellings (round 36)
+# Folded for READING only: read() folds its own copy; an address is read from the customer's own text,
+# so "Sham Nagar" or "Aj Colony" is saved as typed.
+SPELLINGS = {
+    "tomorrow": "tomorow tommorow tommorrow tomoro tmrw tmr tmro 2moro 2mrw 2morrow 2morow tmw tomm",
+    "morning": "mrng morng mornin mng", "afternoon": "aftrnoon aftenoon aftnoon afternon noon",
+    "evening": "evng evning evenin eveing", "after": "aftr aft",
+    "kal": "kl", "parso": "prso parsu parsoo parson", "aaj": "aj", "shaam": "sham shm shyam", "subah": "subha sbh suba savere sawere",
+    "dopahar": "dopeher dopehar dupahar dophar", "baje": "bje", "nahi": "nhi nhin", "mat": "mt", "wapas": "wapis vapas vapis",
+    "kar do": "krdo|kr do", "bhej do": "bhjdo|bhj do", "bhejo": "bhjo", "karo": "kro", "bhejna": "bhjna",
+    "ke paas": "k pass|k paas|kay paas", "message": "msg mesage messege", "messages": "msgs mesages",
+    "shaam ko": "sandhya", "शाम": "श्याम", "शुक्रवार": "शुकरवार", "மாலை": "சாயந்தரம்",
+}
+_FOLD = {}
+for right, wrongs in SPELLINGS.items():
+    for w in wrongs.replace("|", " ").split() if "|" not in wrongs else wrongs.split("|"):
+        _FOLD[w] = right
+_FOLD_RE = re.compile(r"(?<![\w\u0900-\u0bff])(" + "|".join(sorted(map(re.escape, _FOLD), key=len, reverse=True))
+                      + r")(?![\w\u0900-\u0bff])")
+_EVE = re.compile(r"\b(tomorrow|today|kal|aaj|parso|monday|tuesday|wednesday|thursday|friday|saturday|mon|tue|wed|thu|fri|sat)\s+eve\b")
+# Long day and time words: a word one letter off (two for 8 letters or more), same first letter, is that word.
+_LONG = ["tomorrow", "morning", "afternoon", "evening", "monday", "tuesday", "wednesday", "thursday", "friday",
+         "saturday", "shanivar", "shukravar", "dopahar", "mangalvar", "budhvar", "guruvar", "somvar"]
+_NOT_TIMES = set("""moving mourning mooring mornings evenings evenly event events seven eleven every tomato tomatoes
+monkey money mondays fridays thursdays saturdays morris morgan evangel eventual fryday sunday sundays
+tuesdays wednesdays""".split())
+
+
+def _edits(a, b):
+    """Letters to change, add, drop or swap to turn a into b (small and plain)."""
+    d = [[i + j if i * j == 0 else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] != b[j - 1]))
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+    return d[-1][-1]
+
+
+_KNOWN = None
+
+
+def _known():
+    """Every spelling the day and time rules already know ("shanivar", "guruvar", "maalai" ...): left as is."""
+    global _KNOWN
+    if _KNOWN is None:
+        text = " ".join(p for _, ps in DAY_WORDS for p in ps) + " ".join(p for ps in WEEKDAYS for p in ps) \
+            + " ".join(p for ps in SLOTS.values() for p in ps)
+        _KNOWN = set(re.findall(r"[a-z]{5,}", text))
+    return _KNOWN
+
+
+def _near(word):
+    if len(word) < 5 or word in _NOT_TIMES or word in _known() or not word.isascii() or not word.isalpha():
+        return word
+    for right in _LONG:
+        if right[0] == word[0] and abs(len(right) - len(word)) <= 2 \
+                and _edits(word, right) <= (2 if len(right) >= 8 else 1):
+            return right
+    return word
+
+
+def fold(text):
+    """One spelling for the words people shorten on a phone: "tmrw evng" -> "tomorrow evening".
+    Only whole words; stretched letters squeezed first ("kallll", "haaaa")."""
+    text = re.sub(r"([a-z])\1{2,}", r"\1", text)
+    text = _FOLD_RE.sub(lambda m: _FOLD[m.group(1)], text)
+    text = _EVE.sub(lambda m: m.group(1) + " evening", text)
+    text = re.sub(r"[a-z]+", lambda m: _near(m.group(0)), text)
+    text = re.sub(r"\b(?:day\s+)?after\s+tomorrow\b", "day after tomorrow", text)   # "aftr tmrw": never tomorrow
+    return text
+
+
 def join_pincode(text):
     """"pin 560 038": a pincode written in two halves is one pincode."""
     text = re.sub(r"(pincode|pin code|pin|पिनकोड|பின்கோடு)(\s*:?\s*)(\d{3}) (\d{3})\b", r"\1\2\3\4",
@@ -89,7 +162,7 @@ CLEAR_YES_WORDS = set("""
 yes yeah yea yep yup ya yah yas ys ok okay okk k kk sure correct right confirm confirmed done fine perfect
 alright allright great good absolutely please pls plz thanks thank thanku thankyou thx thanx you u go ahead
 that thats its it is s book
-haan han haa ha haanji ji jee theek thik hai sahi bilkul kar do karo dijiye kijiye bhai bhaiya dhanyavaad
+haan han haa ha haanji hanji hn hnji aam aama aamaa ji jee theek thik hai sahi bilkul kar do karo dijiye kijiye bhai bhaiya dhanyavaad
 dhanyawad shukriya acha accha achha
 हाँ हां हा जी ठीक है सही बिल्कुल कर दो दीजिए करो कीजिए धन्यवाद शुक्रिया अच्छा भाई कृपया
 ஆம் ஆமாம் ஆமா சரி சரிதான் சரிங்க ஓகே நன்றி aama aamaa aamam sari seri da saringa
@@ -115,7 +188,7 @@ def has_yes_word(text):
 
 def clear_yes(text, also=()):
     """True when the reply is only yes words and harmless extras (see CLEAR_YES_WORDS)."""
-    low = text.lower().replace("'", "").replace("’", "")
+    low = re.sub(r"([a-z])\1{2,}", r"\1", text.lower().replace("'", "").replace("’", ""))   # "haaaa", "yesss"
     for phrase in CLEAR_YES_PHRASES:
         low = re.sub(phrase, " ", low)
     # Drop punctuation and emoji, keep letters and the vowel signs of Hindi and Tamil.
@@ -141,7 +214,8 @@ YES = [r"^(yes|yeah|yep|yup|ya|ok|okay|okk|kk?|sure|correct|right|confirm|confir
        r"\b(yes|correct|confirm)\b", r"that'?s right", r"\bhaa?n\b", r"\bha\b", r"\bji\b",
        r"\b(theek|thik) hai\b", r"\bsahi( hai)?\b", r"\bbilkul\b", r"\bkar do\b",
        r"हाँ|हां|^जी|ठीक है|सही है|बिल्कुल", r"ஆம்|ஆமாம்|ஆமா|சரி",
-       r"\b(aamaa?|aama|sari|seri|okay da|ok da)\b"]
+       r"\b(aamaa?|aama|sari|seri|okay da|ok da)\b",
+       r"^\s*(hn|hnji|hanji|aam|jee|ha+ bhai|हा)\s*(ji|bhai|bhaiya)?\s*[.!]*$"]   # typed on a phone, only as the whole reply
 NO = [r"^(no|nope|nah|not)\b", r"^(actually|wait|hold on|oh),? no\b", r"\bwrong\b", r"\b(nahi|nahin|nai|na)\b", r"\bgalat\b",
       r"^नहीं|^ना\b|गलत", r"^இல்லை|தவறு|^வேண்டாம்", r"\b(illa|illai|venam|vendam)\b"]
 
@@ -458,7 +532,7 @@ SLOTS = {
                 r"\b(kaalai|kaalaila|kalaila|kaalayil|kaalaiyil)\b"],
     "afternoon": [r"\b(afternoon|aftrnoon|afternun)\b", r"\bnoon\b", r"\bdopahar\b", r"दोपहर", r"மதியம்|மத்தியானம்",
                   r"\b(madhiyam|mathiyam|madiyam|mathiyanam|madhiyanam)\b"],
-    "evening": [r"\b(evening|evng|eveng|evenin|eve)\b", r"\b(maalai|malai|maalaila|maalaiyil|maalaiku|maalaikku)\b", r"\bnight\b", r"\b(shaam|sham|raat)\b", r"शाम|रात",
+    "evening": [r"\b(evening|evng|eveng|evenin)\b|^eve[.!]*$", r"\b(maalai|malai|maalaila|maalaiyil|maalaiku|maalaikku)\b", r"\bnight\b", r"\b(shaam|sham|raat)\b", r"शाम|रात",
                 r"மாலை|இரவு|சாயங்காலம்|சாயந்திரம்", r"\b(saayangalam|sayangalam|saayankalam|sayankalam|saayandhiram|iravu)\b"],
 }
 WEEKDAYS = [  # Monday first, like Python's weekday()
@@ -557,6 +631,7 @@ def read_day(text, now):
             if has(clause, AFTER_THAT) and refused:
                 wanted.append(refused[-1] + 1)
             continue
+        prev_negated = False
         for i, (day, start, end) in enumerate(days):
             if day == 1 and has(clause, PAST) and has(clause[start:end], r"\bkal\b", r"कल"):
                 continue                                    # "kal ... tha": yesterday
@@ -564,7 +639,14 @@ def read_day(text, now):
             # refuses the morning, not the day; "kal ke badle parso" refuses kal, not parso.
             after = clause[end:days[i + 1][1]] if i + 1 < len(days) else clause[end:]
             after = after[:_first_slot_word(after)]
-            negated = has(clause[:start], NEG_ANY) or has(after, NEG_AFTER)
+            # Only the words since the previous day count: "not at home today, will be home tomorrow"
+            # refuses today, not tomorrow. Joined by "or" ("not today or tomorrow") it shares the "not".
+            before = clause[days[i - 1][2]:start] if i else clause[:start]
+            if i and re.fullmatch(r"[\s,/]*(or|ya|aur|and|nor|अथवा|या|और|அல்லது)?[\s,/]*", before):
+                negated = prev_negated
+            else:
+                negated = has(before, NEG_ANY) or has(after, NEG_AFTER)
+            prev_negated = negated
             (refused if negated else wanted).append(day)
         if has(clause, AFTER_THAT) and refused and not wanted:
             wanted.append(refused[-1] + 1)
@@ -665,8 +747,8 @@ def _slot_refused(text, m):
 
 # ---------------------------------------------------------------- address
 PIN_WORDS = r"(pincode|pin code|pin|zip|पिनकोड|पिन|பின்கோடு|பின்)"
-NEAR_BEFORE = r"^(near|landmark|opp\.?|opposite|behind|next to|beside|above|below|in front of)\s+"
-NEAR_AFTER = (r"\s+(ke paas|ke pass|ke saamne|ke samne|ke peeche|ke piche|ke upar|ke neeche|ke bagal mein|"
+NEAR_BEFORE = r"^(near|nr\.?|landmark|opp\.?|opposite|behind|next to|beside|above|below|in front of)\s+"
+NEAR_AFTER = (r"\s+(ke paas|ke pass|ke pas|k paas|k pass|k pas|ke saamne|ke samne|ke peeche|ke piche|ke upar|ke neeche|ke bagal mein|"
               r"के पास|के सामने|के पीछे|के ऊपर|அருகில்|எதிரில்|எதிரே|பின்னால்)$")
 INTRO = (r"^(my address (has )?changed[.,]?\s*(and )?(the |my )?new (one|address) is|(the )?new (one is|address( is)?:?)|"
          r"address badal gaya( hai)?[.,]?\s*naya (address|pata) hai|पता बदल गया( है)?[।,]?\s*नया पता है|"
@@ -718,7 +800,7 @@ def read_address(original):
     line_parts, landmark, pincode, bad_pin = [], None, None, None
     # "near post office pincode is 560041": no commas, so put them in before the pincode and the landmark.
     text = re.sub(rf"\s+(?={PIN_WORDS}\s*(?:is\s*|:\s*)?\d)", ", ", text, flags=re.I)
-    text = re.sub(r"(?<=\S)\s+(?=(near|landmark|opposite|opp\.|behind|next to|beside|above|below)\s)", ", ", text, flags=re.I)
+    text = re.sub(r"(?<=\S)\s+(?=(near|nr\.?|landmark|opposite|opp\.|behind|next to|beside|above|below)\s)", ", ", text, flags=re.I)
     text = re.sub(r"\b(park|mandir|temple|school|masjid|church|hospital)\s+ke\s+(peeche|piche)\b", r"\1 ke peeche", text, flags=re.I)
     # "near metro 560038": the pincode is its own part (but "pincode 560038", "pin is 560038" stay together).
     text = re.sub(r"(\S+)\s+(?=\d{6}\b)",
@@ -766,6 +848,8 @@ def read_address(original):
     tidy = lambda t: re.sub(r"^[\s;,\-–]+|[\s;,\-–]+$", "", re.sub(r"\s*;\s*", ", ", t)) if t else t
     line_parts = [p for p in (tidy(p) for p in line_parts) if p]
     landmark = tidy(landmark) or None              # "Flat 7; Lake Road;," and "Bengaluru -" keep no stray marks
+    if landmark and re.fullmatch(r"(hn|hnji|haan?|ha+|ji|jee|ok|okay|yes|ya|haanji|हाँ|हां|हा|जी|ஆம்|aama?)[.!]*", landmark.lower()):
+        landmark = None                              # "hn ke paas": a yes word is never a landmark
     line1 = ", ".join(line_parts) or None
     if line1 and landmark and not re.search(r"\d", line1) and not re.search(HOUSE, line1.lower()) \
             and not re.search(STREET, line1.lower()):
@@ -837,7 +921,7 @@ def read_pincode_only(text):
 # ---------------------------------------------------------------- one message
 def read(original, now):
     """Everything the rules can see in one message. Keys only appear when found."""
-    text = clean(original)
+    text = fold(clean(original))
     found = {}
     calls_only = has(text, r"\b(call|calls|calling|phone)\b|कॉल|फोन|फ़ोन|கால்|போன்") and not has(text, MSG_WORD) \
         and not has(text, r"^((please|pls|ok)\s+)?stop[.! ]*$|\bunsubscribe\b|\bremove\b|\bnumber\b|नंबर|நம்பர")
