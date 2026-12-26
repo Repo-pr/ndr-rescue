@@ -87,6 +87,24 @@ T = {
         "hi": "पुष्टि के लिए: आप नकद की जगह ऑनलाइन भुगतान करेंगे, और हम भुगतान लिंक भेजेंगे। सही है तो हाँ लिखिए।",
         "ta": "உறுதிப்படுத்த: பணத்திற்குப் பதிலாக ஆன்லைனில் செலுத்துவீர்கள், நாங்கள் கட்டண இணைப்பை அனுப்புவோம். சரி என்றால் ஆம் என்று பதில் அனுப்புங்கள்.",
     },
+    "other_parcel": {
+        "en": "This chat is only about your {brand} parcel. For another parcel I can pass you to a person: reply 4. What should we do with this {brand} parcel?",
+        "hinglish": "Yeh chat sirf aapke {brand} parcel ke baare mein hai. Doosre parcel ke liye main aapko kisi vyakti se jod sakta hoon: 4 likhiye. Is {brand} parcel ke liye kya karein?",
+        "hi": "यह चैट सिर्फ़ आपके {brand} पार्सल के बारे में है। दूसरे पार्सल के लिए मैं आपको किसी व्यक्ति से जोड़ सकता हूँ: 4 लिखें। इस {brand} पार्सल के लिए क्या करें?",
+        "ta": "இந்த உரையாடல் உங்கள் {brand} பார்சல் பற்றி மட்டுமே. வேறு பார்சலுக்கு உங்களை ஒருவரிடம் இணைக்க முடியும்: 4 என்று அனுப்புங்கள். இந்த {brand} பார்சலுக்கு என்ன செய்யலாம்?",
+    },
+    "this_parcel_only": {
+        "en": "I can arrange only this {brand} parcel here.",
+        "hinglish": "Yahan main sirf is {brand} parcel ka intezaam kar sakta hoon.",
+        "hi": "यहाँ मैं सिर्फ़ इस {brand} पार्सल का इंतज़ाम कर सकता हूँ।",
+        "ta": "இங்கே இந்த {brand} பார்சலை மட்டுமே ஏற்பாடு செய்ய முடியும்.",
+    },
+    "rto_which": {
+        "en": "This is about your {brand} parcel {awb}.",
+        "hinglish": "Yeh aapke {brand} parcel {awb} ke baare mein hai.",
+        "hi": "यह आपके {brand} पार्सल {awb} के बारे में है।",
+        "ta": "இது உங்கள் {brand} பார்சல் {awb} பற்றியது.",
+    },
     "confirm_rto": {
         "en": "To confirm: you do not want this parcel, and we will return it to the seller. Reply YES to confirm.",
         "hinglish": "Confirm karne ke liye: aapko yeh parcel nahi chahiye, aur hum ise seller ko wapas bhej denge. Sahi hai toh YES likhiye.",

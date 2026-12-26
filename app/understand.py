@@ -214,6 +214,13 @@ def clear_yes(text, also=()):
     return all(w in allowed or re.fullmatch(r"ye+s+|o+k+|\d{1,2}(st|nd|rd|th)?", w) for w in words)
 
 
+_PARCEL_WORD = r"(parcels?|orders?|packages?|ones?|items?|shipments?|पार्सल|ऑर्डर|பார்சல\S*|ஆர்டர\S*)"
+OTHER_PARCEL = (rf"\b(other|second|another|dusra|doosra|dusri|doosri|ek aur)\s+(\w+\s+)?{_PARCEL_WORD}"
+                rf"|(दूसरा|दूसरे|दूसरी)\s+(\S+\s+)?{_PARCEL_WORD}|இன்னொரு\s+(\S+\s+)?{_PARCEL_WORD}"
+                rf"|\b(his|her|their|my brother'?s|my sister'?s|bhai ka|behen ka)\s+(parcel|order|package)\b")
+BOTH_PARCELS = rf"\b(both|dono)\s+{_PARCEL_WORD}|दोनों\s+{_PARCEL_WORD}|ரெண்டு\s+{_PARCEL_WORD}"
+
+
 def no_is_about_something_else(text):
     """"mujhe jhagda nahi chahiye", "kuch aur nahi chahiye": the "not wanted" names a thing that is not the
     parcel, so it can't be read as "don't bring it again"."""
@@ -1004,6 +1011,12 @@ def read(original, now):
         found.pop("no", None)                        # "nobody came" is not a no to our question
         found.pop("return", None)                    # "I never refused" is not a return
         found.pop("refused", None)
+    # "return my second order", "दूसरा पार्सल वापस कर दो", "இன்னொரு பார்சலை": about a parcel this chat is not about.
+    # ("dusra din", "another day" have no parcel word, so they still mean another day.)
+    if has(text, OTHER_PARCEL):
+        found["other_parcel"] = True
+    elif has(text, BOTH_PARCELS):
+        found["both_parcels"] = True
     if has(text, *THANKS):
         found["thanks"] = True
     if has(text, *NOT_HOME):

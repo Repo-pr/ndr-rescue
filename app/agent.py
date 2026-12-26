@@ -215,6 +215,9 @@ def handle(store, tms, conv_id, text, now=None):
         # Follow the customer's language, if the brand allows it.
         conv["lang"] = brands.language_for(conv["brand_cfg"], language(text[:READ_LIMIT]) or conv["lang"])
         replies, note = _decide(store, tms, conv, found, now, text[:READ_LIMIT])
+        if found.get("both_parcels") and replies and conv["state"] != "opted_out":
+            # "both parcels tomorrow evening": we plan this one and say so, never the other.
+            replies = [say("this_parcel_only", conv["lang"], brand=_brand_name(conv))] + list(replies)
         if understood == "Not understood" and (better := understood_from_note(note)):
             # The rules alone found nothing, but the decision did (a menu number, part of an address).
             store.change("UPDATE messages SET understood=? WHERE id=(SELECT MAX(id) FROM messages"
@@ -223,6 +226,23 @@ def handle(store, tms, conv_id, text, now=None):
         for r in replies:
             add_message(store, conv_id, "agent", r, note)
         return replies
+
+
+def _brand_name(conv):
+    return (conv.get("brand") or "").strip() or "your"
+
+
+def _confirm_rto(conv, lang):
+    """The return read-back names the parcel, so a YES can't be about another one (a return is final)."""
+    return said_join(" ", [say("rto_which", lang, brand=_brand_name(conv), awb=conv["awb"]), say("confirm_rto", lang)])
+
+
+# An AWB-shaped word: letters and digits together, 7 or more long, with 4 or more digits ("AWB0007", "DLV8C9E101950").
+AWB_SHAPE = re.compile(r"\b(?=[A-Za-z0-9]*[A-Za-z])(?=(?:[A-Za-z]*\d){4})[A-Za-z0-9]{7,20}\b")
+
+
+def mentions_other_awb(text, awb):
+    return any(m.group(0).upper() != (awb or "").upper() for m in AWB_SHAPE.finditer(text or ""))
 
 
 def _decide(store, tms, conv, found, now, text=""):
@@ -235,6 +255,10 @@ def _decide(store, tms, conv, found, now, text=""):
 
     if conv["state"] == "human":
         return [], "a person is handling this conversation"
+    if found.get("other_parcel") or mentions_other_awb(text, conv["awb"]):
+        # "his parcel is AWB0007, cancel his", "return my second order": never done to THIS parcel.
+        conv["plan"], conv["state"] = {"asked": "menu"}, "open"     # so "4" right after reaches a person
+        return [say("other_parcel", lang, brand=_brand_name(conv))], "asked about another parcel: nothing planned for this one"
     if pause.applies(store, conv["channel"]):
         # The desk paused the agent: no write from a chat, even a YES. One line, then a person.
         conv["state"] = "human"
@@ -386,7 +410,7 @@ def _decide(store, tms, conv, found, now, text=""):
         return prefix + [say("confirm_prepaid", lang)], "asked to pay online: confirm before writing"
     if found.get("return"):
         conv["plan"], conv["state"], conv["unclear"] = {"action": "rto"}, "confirm", 0
-        return [say("confirm_rto", lang)], "does not want the parcel: confirm return before writing"
+        return [_confirm_rto(conv, lang)], "does not want the parcel: confirm return before writing"
     if found.get("money"):
         return [say("no_promise", lang)], "asked for discount or refund: no promise, offered delivery or return"
     if found.get("abuse"):
@@ -398,7 +422,7 @@ def _decide(store, tms, conv, found, now, text=""):
                 and not no_is_about_something_else(text):
             # The opening asked "try again, or return it?". A plain "no" means return (still asks YES).
             conv["plan"], conv["state"], conv["unclear"] = {"action": "rto"}, "confirm", 0
-            return [say("confirm_rto", lang)], "said no to another try: confirm return before writing"
+            return [_confirm_rto(conv, lang)], "said no to another try: confirm return before writing"
         if found.get("yes") and bare and conv["reason"] in ("CUSTOMER_REFUSED", "CUSTOMER_NOT_REACHABLE",
                                                              "FUTURE_DELIVERY_REQUESTED"):
             return [say("ask_when", lang)], "said yes to another try: asked for a day and slot"
@@ -477,7 +501,7 @@ def _menu_choice(conv, number, allowed):
         return [say("ask_address", lang, missing=missing)], "menu 2: asked for the address"
     if number == "3" and "rto" in allowed:
         conv["plan"], conv["state"] = {"action": "rto"}, "confirm"
-        return [say("confirm_rto", lang)], "menu 3: confirm return before writing"
+        return [_confirm_rto(conv, lang)], "menu 3: confirm return before writing"
     return _handoff(conv, f"menu {number}: hand to a person")
 
 
@@ -523,7 +547,7 @@ def _from_label(conv, picked, lang, allowed):
         return [say("confirm_prepaid", lang)], why + ": confirm before writing"
     if picked == "return_request" and "rto" in allowed:
         conv["plan"], conv["state"], conv["unclear"] = {"action": "rto"}, "confirm", 0
-        return [say("confirm_rto", lang)], why + ": confirm return before writing"
+        return [_confirm_rto(conv, lang)], why + ": confirm return before writing"
     if picked == "money_request":
         return [say("no_promise", lang)], why + ": no promise"
     if picked == "abuse":

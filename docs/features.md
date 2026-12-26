@@ -258,3 +258,14 @@ get the question again.
 **Names:** "Shyam", "Sham", "Sandhya", "Subha" and "श्याम" are common names. They count as a time only right
 after a day ("kal shyam ko", "कल श्याम को"), before a clock time ("sham 6 baje"), or as the whole reply.
 "Shyam bhaiya ko de dena kal subah" reads tomorrow morning and nothing else.
+
+## One chat, one parcel (26 Dec, night)
+
+**What it does:** a chat is about one parcel. If a message names another parcel's AWB ("his parcel is AWB0007,
+cancel his") or says "other / second / dusra / दूसरा / இன்னொரு parcel", the agent plans nothing for this parcel.
+It says the chat is only about this brand's parcel and offers a person ("reply 4"). "Both parcels tomorrow
+evening" plans this one and says it covers only this one. The return read-back names the parcel and its AWB,
+so a YES can't be about something else. "dusra din" (another day) still means another day.
+
+**Where:** `mentions_other_awb()` in `app/agent.py`, `OTHER_PARCEL` in `app/understand.py`;
+tests in `tests/test_other_parcel.py`.
