@@ -46,11 +46,11 @@ SPELLINGS = {
     "tomorrow": "tomorow tommorow tommorrow tomoro tmrw tmr tmro 2moro 2mrw 2morrow 2morow tmw tomm",
     "morning": "mrng morng mornin mng", "afternoon": "aftrnoon aftenoon aftnoon afternon noon",
     "evening": "evng evning evenin eveing", "after": "aftr aft",
-    "kal": "kl", "parso": "prso parsu parsoo parson", "aaj": "aj", "shaam": "sham shm shyam", "subah": "subha sbh suba savere sawere",
+    "kal": "kl", "parso": "prso parsu parsoo parson", "aaj": "aj", "shaam": "shm", "subah": "sbh savere sawere",
     "dopahar": "dopeher dopehar dupahar dophar", "baje": "bje", "nahi": "nhi nhin", "mat": "mt", "wapas": "wapis vapas vapis",
     "kar do": "krdo|kr do", "bhej do": "bhjdo|bhj do", "bhejo": "bhjo", "karo": "kro", "bhejna": "bhjna",
     "ke paas": "k pass|k paas|kay paas", "message": "msg mesage messege", "messages": "msgs mesages",
-    "shaam ko": "sandhya", "शाम": "श्याम", "शुक्रवार": "शुकरवार", "மாலை": "சாயந்தரம்",
+    "शुक्रवार": "शुकरवार", "மாலை": "சாயந்தரம்",
 }
 _FOLD = {}
 for right, wrongs in SPELLINGS.items():
@@ -58,6 +58,12 @@ for right, wrongs in SPELLINGS.items():
         _FOLD[w] = right
 _FOLD_RE = re.compile(r"(?<![\w\u0900-\u0bff])(" + "|".join(sorted(map(re.escape, _FOLD), key=len, reverse=True))
                       + r")(?![\w\u0900-\u0bff])")
+# "Shyam", "Sham", "Sandhya", "Subha" and "श्याम" are common names. They are a time only right after a day
+# ("kal shyam ko", "कल श्याम को"), before a clock time ("sham 6 baje"), or as the whole reply.
+_NAMES_AS_TIME = {"sham": "shaam", "shyam": "shaam", "sandhya": "shaam", "subha": "subah", "suba": "subah", "श्याम": "शाम"}
+_DAY_BEFORE = (r"(?:tomorrow|today|day after tomorrow|kal|aaj|parso|monday|tuesday|wednesday|thursday|friday|saturday|"
+               r"somvar|mangalvar|budhvar|guruvar|shukravar|shanivar|कल|आज|परसों|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार)")
+_NAME_WORDS = "sham|shyam|sandhya|subha|suba|श्याम"
 _EVE = re.compile(r"\b(tomorrow|today|kal|aaj|parso|monday|tuesday|wednesday|thursday|friday|saturday|mon|tue|wed|thu|fri|sat)\s+eve\b")
 # Long day and time words: a word one letter off (two for 8 letters or more), same first letter, is that word.
 _LONG = ["tomorrow", "morning", "afternoon", "evening", "monday", "tuesday", "wednesday", "thursday", "friday",
@@ -106,6 +112,11 @@ def fold(text):
     Only whole words; stretched letters squeezed first ("kallll", "haaaa")."""
     text = re.sub(r"([a-z])\1{2,}", r"\1", text)
     text = _FOLD_RE.sub(lambda m: _FOLD[m.group(1)], text)
+    text = re.sub(rf"\b({_DAY_BEFORE})\s+({_NAME_WORDS})(?![\w\u0900-\u097f])", lambda m: m.group(1) + " " + _NAMES_AS_TIME[m.group(2)], text)
+
+    text = re.sub(rf"(?<![\w\u0900-\u097f])({_NAME_WORDS})(?=\s*(?:ko\s+|को\s+)?\d{{1,2}}\s*(?:baje|बजे|pm|am)?\b)",
+                  lambda m: _NAMES_AS_TIME[m.group(1)], text)
+    text = re.sub(rf"^\s*({_NAME_WORDS})(?=\s*(?:ko|को|me|mein|में)?\s*[.!]*\s*$)", lambda m: _NAMES_AS_TIME[m.group(1)], text)
     text = _EVE.sub(lambda m: m.group(1) + " evening", text)
     text = re.sub(r"[a-z]+", lambda m: _near(m.group(0)), text)
     text = re.sub(r"\b(?:day\s+)?after\s+tomorrow\b", "day after tomorrow", text)   # "aftr tmrw": never tomorrow
@@ -162,9 +173,9 @@ CLEAR_YES_WORDS = set("""
 yes yeah yea yep yup ya yah yas ys ok okay okk k kk sure correct right confirm confirmed done fine perfect
 alright allright great good absolutely please pls plz thanks thank thanku thankyou thx thanx you u go ahead
 that thats its it is s book
-haan han haa ha haanji hanji hn hnji aam aama aamaa ji jee theek thik hai sahi bilkul kar do karo dijiye kijiye bhai bhaiya dhanyavaad
+haan han haa ha haanji hanji hn hnji aam aama aamaa aamaam ye y hmm hm g krdo kr ji jee theek thik hai sahi bilkul kar do karo dijiye kijiye bhai bhaiya dhanyavaad
 dhanyawad shukriya acha accha achha
-हाँ हां हा जी ठीक है सही बिल्कुल कर दो दीजिए करो कीजिए धन्यवाद शुक्रिया अच्छा भाई कृपया
+हाँ हां हा हांजी हाँजी जी ठीक है ஆமாங்க ஆம் ஆமா ஆமாம் सही बिल्कुल कर दो दीजिए करो कीजिए धन्यवाद शुक्रिया अच्छा भाई कृपया
 ஆம் ஆமாம் ஆமா சரி சரிதான் சரிங்க ஓகே நன்றி aama aamaa aamam sari seri da saringa
 tomorrow tmrw tmr kal parso parson evening morning afternoon shaam sham subah dopahar
 कल परसों शाम सुबह दोपहर நாளை மாலை காலை மதியம் naalai nalai maalai kaalai madhiyam
@@ -177,7 +188,7 @@ CLEAR_YES_PHRASES = [NO_ISSUE, r"\bof course\b", r"\bgo ahead\b"]
 YES_WORDS = {"ஓகே", "சரிங்க", "yes", "yeah", "yea", "yep", "yup", "ya", "yah", "yas", "ys", "ok", "okay", "okk", "k", "kk", "sure",
              "correct", "confirm", "confirmed", "done", "fine", "haan", "han", "haa", "haanji", "ji", "jee", "theek",
              "thik", "sahi", "हाँ", "हां", "जी", "ठीक", "सही", "ஆம்", "ஆமாம்", "ஆமா", "சரி", "aama", "aamaa", "aamam",
-             "sari", "seri"}
+             "sari", "seri", "ha", "hn", "hnji", "hanji", "हांजी", "हाँजी", "हा", "ஆமாங்க", "aamaam", "ye", "y", "aam"}
 
 
 def has_yes_word(text):
@@ -187,7 +198,10 @@ def has_yes_word(text):
 
 
 def clear_yes(text, also=()):
-    """True when the reply is only yes words and harmless extras (see CLEAR_YES_WORDS)."""
+    """True when the reply is only yes words and harmless extras (see CLEAR_YES_WORDS).
+    A question mark makes it a question ("haa?"), not a yes."""
+    if "?" in text:
+        return False
     low = re.sub(r"([a-z])\1{2,}", r"\1", text.lower().replace("'", "").replace("’", ""))   # "haaaa", "yesss"
     for phrase in CLEAR_YES_PHRASES:
         low = re.sub(phrase, " ", low)
@@ -528,11 +542,11 @@ DELIVERY = [r"\b(deliver|delivery|come|bring|send|parcel|package|order|courier|s
 
 # ---------------------------------------------------------------- days and slots
 SLOTS = {
-    "morning": [r"\b(morning|mrng|morng|mornin)\b", r"\bsubah?\b", r"सुबह", r"காலை",
+    "morning": [r"\b(morning|mrng|morng|mornin)\b", r"\bsubah\b", r"सुबह", r"காலை",
                 r"\b(kaalai|kaalaila|kalaila|kaalayil|kaalaiyil)\b"],
     "afternoon": [r"\b(afternoon|aftrnoon|afternun)\b", r"\bnoon\b", r"\bdopahar\b", r"दोपहर", r"மதியம்|மத்தியானம்",
                   r"\b(madhiyam|mathiyam|madiyam|mathiyanam|madhiyanam)\b"],
-    "evening": [r"\b(evening|evng|eveng|evenin)\b|^eve[.!]*$", r"\b(maalai|malai|maalaila|maalaiyil|maalaiku|maalaikku)\b", r"\bnight\b", r"\b(shaam|sham|raat)\b", r"शाम|रात",
+    "evening": [r"\b(evening|evng|eveng|evenin)\b|^eve[.!]*$", r"\b(maalai|malai|maalaila|maalaiyil|maalaiku|maalaikku)\b", r"\bnight\b", r"\b(shaam|raat)\b", r"शाम|रात",
                 r"மாலை|இரவு|சாயங்காலம்|சாயந்திரம்", r"\b(saayangalam|sayangalam|saayankalam|sayankalam|saayandhiram|iravu)\b"],
 }
 WEEKDAYS = [  # Monday first, like Python's weekday()
@@ -1038,6 +1052,8 @@ def read(original, now):
         found["pincode_only"] = pin
     if has(text, *YES):
         found["yes"] = True
+    elif clear_yes(original) and has_yes_word(original):
+        found["yes"] = True                          # "haa", "hn krdo", "aamaam": every word a yes word
     if has(text, *NO) and not found.get("return") and not has(text, NO_ISSUE) and not found.pop("_drop_no", False):
         found["no"] = True
     found.pop("_drop_no", None)

@@ -247,3 +247,14 @@ never turned into times. The read-back still shows the full date before any YES.
 will be home tomorrow", the "not" belongs to today only.
 
 **Where:** `fold()` in `app/understand.py`; tests in `tests/test_sms_typing.py`.
+
+## One rule for YES, and names that sound like a time (26 Dec, evening)
+
+**YES:** while a plan waits for a yes, a reply counts as a yes when every word in it is a yes word or a
+harmless extra (the list in `CLEAR_YES_WORDS`), at least one is a real yes, and there is no question mark.
+So "haa", "hmm haan", "hn krdo", "हांजी" and "ஆமாங்க" book, while "haa lekin subah", "hn ruko" and "haa?"
+get the question again.
+
+**Names:** "Shyam", "Sham", "Sandhya", "Subha" and "श्याम" are common names. They count as a time only right
+after a day ("kal shyam ko", "कल श्याम को"), before a clock time ("sham 6 baje"), or as the whole reply.
+"Shyam bhaiya ko de dena kal subah" reads tomorrow morning and nothing else.
