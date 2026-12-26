@@ -1020,6 +1020,9 @@ def map_link(text):
             continue
         if host in ("google.com", "www.google.com", "google.co.in", "www.google.co.in") and not u.path.startswith("/maps"):
             continue
+        if host.startswith("maps.google.") and not (u.path.startswith(("/maps", "/place"))
+                                                     or (u.path in ("", "/") and re.fullmatch(r"q=-?\d{1,2}\.\d+,-?\d{1,3}\.\d+", u.query))):
+            continue                                       # Google's redirect pages (/url?q=...) are not a map
         return token.rstrip(".,!)")
     for m in COORDS.finditer(text or ""):
         lat, lon = float(m.group(1)), float(m.group(2))

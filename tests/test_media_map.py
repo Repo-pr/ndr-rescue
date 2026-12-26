@@ -116,3 +116,10 @@ def test_yes_with_a_map_link_books(store, tms, fake):
 def test_my_location_is_not_saved_in_the_address():
     got = understand.read("my location https://maps.app.goo.gl/AbC123xyz flat 12 Rose Apartments near city mall 560038", NOW)
     assert got["address"]["line1"] == "flat 12 Rose Apartments" and got["map_link"].endswith("AbC123xyz"), got
+
+
+@pytest.mark.parametrize("text, ok", [("https://maps.google.com/url?q=https://evil.example", False), ("https://maps.google.com/maps?q=x", True),
+                                      ("https://maps.google.com/?q=12.97,77.59", True), ("https://maps.google.com/place/x", True),
+                                      ("https://maps.google.com/?q=evil", False)])
+def test_maps_google_paths(text, ok):
+    assert ("map_link" in understand.read(text, NOW)) is ok, text

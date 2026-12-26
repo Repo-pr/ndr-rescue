@@ -24,7 +24,7 @@ above it.
 | `dates.py` | The delivery rules: today to 3 days ahead, no Sunday, a slot that already started today is not allowed. `nearest_valid()` finds the closest allowed slot. | All times are India time (IST). |
 | `tms.py` | Talks to the TMS over HTTP. Waits on a 429, retries 500s and lost replies, walks pages, and keeps to 29 calls a minute (polling keeps to 15, in `intake.py`). | A write without an Idempotency-Key is refused before it is sent. |
 | `outbox.py` | The safe write. Check, save with a key, send, record the result. `flush()` finishes writes left pending. `correct()` lets a person fix a wrong slot. | Save first, then send. If the program crashes in between, `flush()` sends the saved row with the saved key. |
-| `understand.py` | Rules that read a message: language, day, slot, address, pincode, STOP, insults, money, return, hand-off asks. | "parso" beats "kal", "kal" counts only in a part of the sentence with no past verb, and "Stop wasting my time" is not STOP. |
+| `understand.py` | Rules that read a message: language, day, slot, address, pincode, STOP, insults, money, return, hand-off asks, photo or voice note placeholders, and Google Maps links (checked against an exact host list, never opened). | "parso" beats "kal", "kal" counts only in a part of the sentence with no past verb, and "Stop wasting my time" is not STOP. |
 | `templates.py` | Every sentence the agent can send, in English, Hinglish, Hindi and Tamil. | The agent never writes its own sentences, so it can't promise a refund. |
 | `brands.py` | Per-brand settings: tone, allowed actions, languages. | A blocked action goes to a person; re-attempt is always allowed. |
 | `ai.py` | Asks Gemini for a label when the rules understood nothing. | Masked text only, never an address, one label from a fixed list, 5 seconds, and it never writes anything. |
@@ -34,9 +34,9 @@ above it.
 | `jobs.py` | Runs every minute: finish pending writes, tell customers, one reminder then a person, intake. | It runs once at start-up too, so writes left by a crash are finished at once. |
 | `lab.py` | The failure lab: books demo parcels while losing replies on purpose, then counts bookings in the TMS. | Proof you can watch, on demo data only. |
 | `auth.py` | Console login: the desk password or the judge password, then a signed cookie. Five wrong tries lock you out for 10 minutes. | The cookie holds the expiry, the role and a signature, so a judge cookie can't be edited into a desk one. |
-| `main.py` | Builds the web app and plugs in all routes. Start it with `uvicorn app.main:app`. | One worker only, because the locks live in this one process. |
+| `main.py` | Builds the web app and plugs in all routes. Start it with `uvicorn app.main:app`. `/health` also says which commit is live (from `app/VERSION`, which `deploy/update.sh` writes). | One worker only, because the locks live in this one process. |
 | `main_paths.py` | Where the HTML pages are. | Kept apart so routes can import it without a loop. |
-| `privacy.py` | Hides phone numbers and addresses on the console: the last 4 digits of a phone, the first letter of each word, the first 3 digits of a pincode. | Seeing the full text needs a reason, and the reason is written on the timeline. The judge view is always masked. |
+| `privacy.py` | Hides phone numbers and addresses on the console: the last 4 digits of a phone, the first letter of each word, the first 3 digits of a pincode. Links become [link] and map coordinates [location]. | Seeing the full text needs a reason, and the reason is written on the timeline. The judge view is always masked. |
 | `attempts.py` | The attempt check: flags an attempt for a person when the customer says nobody came or they never refused. Counts the flags by city and reason for the console. | A flag never stops or changes a rescue. Night stamps are not flags, because the pilot's attempt times are spread evenly over the day (36.6% at night, against 37.5% for random times). |
 | `compare.py` | "Compare with the TMS": reads the live shipment and puts it beside the last change the TMS accepted from us, marking any difference. | Read only. If the TMS doesn't answer, it says so instead of guessing. |
 | `what_happened.py` | The "What happened?" card for a disputed booking: every message that set the plan, the read-back, the exact YES, what we sent and with which key, who changed it after, and what the TMS holds now. | The last line is chosen by a rule, never by an AI, and it knows a delivered parcel has no next attempt. |
@@ -62,7 +62,7 @@ above it.
 - `console.html`: the ops console. Plain HTML, CSS and JavaScript, no framework.
 - `chat.html`: the WhatsApp-style customer page, with quick-reply buttons and a typing state.
 
-## tests/ (1,976 tests)
+## tests/ (1,981 tests)
 
 - `fake_tms.py` behaves like the real TMS: replays by key, books twice on a new key, loses replies after
   saving, forgets a key after a 422, and can be made slow or down.

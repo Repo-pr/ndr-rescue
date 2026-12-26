@@ -17,12 +17,12 @@ fixed, and writes the result into Dellivery's TMS exactly once. Built for India 
 | What | Result | Where |
 | --- | --- | --- |
 | Sample chats on the live site, 26 Dec 2026 (version 64000bd) | 279/279 | [live result](docs/live-sample-results.md) |
-| The 21 no-reply samples (need the server's clock, so run on the sandbox) | 300/300 with them, on the real sandbox, 26 Dec 2026 8:25 PM IST (commit 486e272) | [all 300](docs/sample-results.md) |
+| The 21 no-reply samples (need the server's clock, so run on the sandbox) | 300/300 with them, on the real sandbox, 26 Dec 2026 11:53 PM IST (commit 91dde1a) | [all 300](docs/sample-results.md) |
 | 30 chats at the same moment on one TMS key, live (run twice, 25 Dec) | every write in the TMS exactly once (24 bookings, 6 returns) | [result](docs/live-load-results.md) |
 | Our own 35 harder chats (typos, emoji, mixed scripts) | 34/35 on 26 Dec (35/35 on 25 Dec): MESSY06 asks for "30 dec", now past the 3-day window, so the agent rightly offers 29 Dec instead of the 28 Dec the chat expected | [result](docs/messy-results.md) |
-| 50 new chats with complaints, committed before the first run | first try 49/50, after one fix 50/50; on the live site 50/50; on the real sandbox again 26 Dec (486e272) 50/50 | [first try](docs/new-chats-first-try.md), [now](docs/new-chats-results.md), [live](docs/live-new-chats-results.md) |
+| 50 new chats with complaints, committed before the first run | first try 49/50, after one fix 50/50; on the live site 50/50; on the real sandbox again 26 Dec (91dde1a) 50/50 | [first try](docs/new-chats-first-try.md), [now](docs/new-chats-results.md), [live](docs/live-new-chats-results.md) |
 | New chats from a second AI session kept apart from the builder (same person, so not independent; made-up courier, rules only) | each set of 60 on its first run: 55/60, then 59/60 on a new set after more fixes | [what it tested](docs/second-tester.md) |
-| Automated tests | 1,976, run three times in a row before each commit, and on GitHub Actions on every push | `tests/` |
+| Automated tests | 1,981, run three times in a row before each commit, and on GitHub Actions on every push | `tests/` |
 | Reply time on the live site, measured from outside, 25 Dec | median 0.63 s, slowest 1.13 s (the YES that writes to the TMS) | [result](docs/live-reply-times.md) |
 | What the TMS really does | probed and written down | [docs/tms-probe.md](docs/tms-probe.md) |
 | Cost per rescued parcel | about ₹4 with desk time, ₹1 without (estimate, 40% rescue rate assumed) | [docs/cost.md](docs/cost.md) |
@@ -113,7 +113,7 @@ Docker with automatic restart; the database lives on the server's disk with a da
   address, must answer one label from a fixed list, has 5 seconds, and never writes to the TMS or the
   customer: a label only picks a fixed reply, and every write still needs YES. Tests check each of
   these limits (`tests/test_step7.py`).
-- **In building it:** Claude helped write the code and tests. Every piece was checked by tests (1,976,
+- **In building it:** Claude helped write the code and tests. Every piece was checked by tests (1,981,
   run three times in a row before each commit, and on GitHub Actions on every push), by runs against the real TMS sandbox and the live site
   (probe, smoke tests, the samples, our own 35 chats, 30 chats at once, the failure lab), and by code
   reviews whose findings were each fixed with a failing test first. The screens were checked in real
