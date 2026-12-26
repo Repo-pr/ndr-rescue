@@ -19,7 +19,7 @@ from app import pause
 from app import ai, attempts, brands, dates, outbox, timeline
 from app.dates import check_reattempt, nearest_valid
 from app.templates import T, Said, date_words, english, rider_line, said_join, say, slot_words, wish_words
-from app.understand import STREET, city_for, clear_yes, date_for, has_yes_word, language, read
+from app.understand import STREET, city_for, clear_yes, date_for, no_is_about_something_else, has_yes_word, language, read
 
 log = logging.getLogger("ndr.agent")
 
@@ -394,7 +394,8 @@ def _decide(store, tms, conv, found, now, text=""):
         return [say("close_abuse", lang)], "abusive message with no request: closed politely, nothing written"
     if not plan.get("action") and conv["state"] == "open":
         bare = not any(k in found for k in ("day", "slot", "address", "address_line", "pincode_only"))
-        if conv["reason"] == "CUSTOMER_REFUSED" and found.get("no") and bare and "rto" in allowed and not found.get("keep"):
+        if conv["reason"] == "CUSTOMER_REFUSED" and found.get("no") and bare and "rto" in allowed and not found.get("keep") \
+                and not no_is_about_something_else(text):
             # The opening asked "try again, or return it?". A plain "no" means return (still asks YES).
             conv["plan"], conv["state"], conv["unclear"] = {"action": "rto"}, "confirm", 0
             return [say("confirm_rto", lang)], "said no to another try: confirm return before writing"

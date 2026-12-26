@@ -127,6 +127,14 @@ def clear_yes(text, also=()):
     return all(w in allowed or re.fullmatch(r"ye+s+|o+k+|\d{1,2}(st|nd|rd|th)?", w) for w in words)
 
 
+def no_is_about_something_else(text):
+    """"mujhe jhagda nahi chahiye", "kuch aur nahi chahiye": the "not wanted" names a thing that is not the
+    parcel, so it can't be read as "don't bring it again"."""
+    low = text.lower()
+    return bool(re.search(r"nahi?n? chahiye|नहीं चाहिए", low)) and not re.search(NOT_WANTED_HL, low) \
+        and not re.search(NOT_WANTED_HI, low)
+
+
 YES = [r"^(yes|yeah|yep|yup|ya|ok|okay|okk|kk?|sure|correct|right|confirm|confirmed|done|fine|perfect)\b", r"👍|✅",
        r"^(ஓகே|சரிங்க|saringa)", 
        r"^(ye+s+|yea+h?|yah|yas+|ys)\b",                       # "yess", "yesss", "yea"
@@ -290,16 +298,22 @@ MONEY = [r"\b(discount|refund|cashback|free delivery|money back|compensation)\b"
 # "return kar do", "wapas bhej do", "रिटर्न कर दो", "return pannunga": asking for the return itself.
 RETURN_KAR = (r"\breturn (kar|karo|kardo|karna|karwa|karva|kijiye|pannu|pannunga|pannidunga|panniduga|pannidu)\b"
               r"|\bwapas bhej|रिटर्न (कर|करो|करवा)|वापस भेज|ரிட்டர்ன் (பண்ணு|செய்)")
+# "X nahi chahiye" is a return only when X is the parcel, the order, "this", "me" or nothing at all.
+_IT_HL = r"(?:parcel|order|saman|samaan|item|product|ye|yeh|yah|isko|ise|isse|mujhe|humein|hume|hamein|ab|bilkul|abhi)"
+NOT_WANTED_HL = rf"(?:^|[.!?,;]\s*|\b{_IT_HL}\s+)(?:{_IT_HL}\s+)*nahi?n? chahiye"
+_IT_HI = r"(?:पार्सल|ऑर्डर|सामान|ये|यह|इसे|इसको|मुझे|हमें|अब|बिल्कुल|अभी)"
+NOT_WANTED_HI = rf"(?:^|[.!?,;।]\s*|{_IT_HI}\s+)(?:{_IT_HI}\s+)*नहीं चाहिए"
 RETURN = [r"never ordered|not ordered|didn'?t order|did not order|not my (order|parcel)",
           # "I don't want it / this / the parcel" or "I don't want." But not "I don't want any more delays".
           r"\b(don'?t|do not|no longer) want (it|this|that|the (parcel|order|product|package|item)|this (parcel|order|item))\b",
           r"\b(don'?t|do not|no longer) want\s*(it\s*)?(anymore|any more)?\s*[.!]*\s*$",
+          r"\b(don'?t|do not) need (it|this|the parcel|the order)\s*(anymore|any more|now)?\s*[.!]*\s*$",
           r"\bcancel\b", r"\breturn (it|the parcel|this)\b", r"\bsend it back\b",
           r"\btake (it|this|that|the parcel|the order|the package)? ?back\b", r"\bwapas le ja+o?\b",
           RETURN_KAR,
           r"திருப்பி (எடுத்து|எடுத்துட்டு|எடுத்துக்)", r"\bthirumbi (eduthu|eduthuttu|eduthukk)",
-          r"order (hi )?nahi? kiya", r"nahi chahiye|nahin chahiye", r"wapas le ja",
-          r"ऑर्डर नहीं|नहीं चाहिए|वापस ले|रद्द|कैंसल|कैन्सल", r"ஆர்டர் செய்யவில்லை|வேண்டாம்|ரத்து|திருப்பி அனுப்பு"]
+          r"order (hi )?nahi? kiya", NOT_WANTED_HL, r"wapas le ja",
+          r"ऑर्डर नहीं|वापस ले|रद्द|कैंसल|कैन्सल", NOT_WANTED_HI, r"ஆர்டர் செய்யவில்லை|வேண்டாம்|ரத்து|திருப்பி அனுப்பு"]
 # Words that ask for the return itself (not just "I didn't want it").
 RETURN_ACT = [r"\breturn (it|the parcel|this)\b", r"\bsend it back\b", r"\bcancel\b",
               r"\btake (it|this|that|the parcel|the order|the package)? ?back\b", r"திருப்பி (எடுத்து|எடுத்துட்டு)",
@@ -320,12 +334,13 @@ KEEP = [r"(do not|don'?t|dont|never) (cancel|return)",
         r"ரத்து செய்யவில்லை|கேன்சல் பண்ணல|வேண்டாம்னு சொல்லல|சொல்லவே இல்லை", r"\b(never|didn'?t|did not|not) (said|say) (to )?(return|cancel)", r"(do not|don'?t|dont|never) (send|ship) (it |the parcel |the order )?back",
         r"திருப்பி அனுப்ப(ாதீ|ாதே| வேண்டாம்|வேண்டாம்)", r"\bthirumbi anuppa(dh?ee?nga| vendam)\b", r"(do not|don'?t|dont) want to (cancel|return)",
         r"cancel mat|wapas mat|return mat",
+        r"\b(parcel|saman|samaan|order)\s+(de do|dedo|de dijiye|dijiye|do na|chahiye)\b", r"(पार्सल|सामान)\s*(दे दो|दे दीजिए|दीजिए|चाहिए)",
         r"रद्द मत|वापस मत", r"ரத்து செய்ய வேண்டாம்"]
 PREPAID = [r"\b(online|upi|gpay|g pay|google ?pay|phone ?pe|paytm|payment link|pay link|pay now|card)",
            r"ऑनलाइन|भुगतान|यूपीआई|गूगल ?पे|जी ?पे|फ़ोन ?पे|फोन ?पे|पेटीएम",
            r"ஆன்லைன்|செலுத்த|கூகுள் ?பே|ஜி ?பே|போன் ?பே|பேடிஎம்|யுபிஐ|யூபிஐ"]
 # Saying NO to paying online, or only asking about it, is not a wish to pay online.
-PREPAID_NO = [r"\b(don'?t|do not|not|never|no|can'?t|cannot)\s+(want( to)?\s+)?(pay\s+)?(online|upi|gpay|card|pay online)\b",
+PREPAID_NO = [r"\b(don'?t|do not|not|never|no|can'?t|cannot)\s+(want( to)?\s+)?(use\s+|pay\s+(by\s+|via\s+|through\s+|with\s+)?)?(online|upi|gpay|card|pay online)\b",
               r"\b(upi|gpay|card|online|payment|phonepe|paytm)\b.*\b(not working|isn'?t working|failed|nahi chal|kaam nahi|doesn'?t work)",
               r"\bwhy (should|would|do|must) i (have to )?pay online\b", r"\bcash (only|dunga|dungi|de dunga|tharen|tharuven)\b",
               r"(ऑनलाइन|यूपीआई)\s*(नहीं चाहिए)|नकद (दूँगा|दूंगा|दूँगी)", r"\b(online|upi)\s+nahi chahiye\b",
