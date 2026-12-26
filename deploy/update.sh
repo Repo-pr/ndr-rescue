@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$HOME/ndr-rescue"
 git pull -q --ff-only
+git rev-parse --short HEAD > app/VERSION        # /health and the home page show which commit is live
 sudo docker compose up -d --build
 DOMAIN=$(grep -m1 '^DOMAIN=' .env | cut -d= -f2-)
 for _ in $(seq 1 24); do

@@ -11,3 +11,5 @@ __pycache__/
 probe_report.json
 # The pilot pack holds customer names and phone numbers
 data/pilot/
+# Written by deploy/update.sh: which commit is live
+app/VERSION

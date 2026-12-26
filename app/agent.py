@@ -304,6 +304,17 @@ def _decide(store, tms, conv, found, now, text=""):
         conv["state"] = "human"
         return [say("paused", conv["lang"])], "the desk paused the agent: a person will reply, nothing written"
 
+    if found.get("media"):
+        # A photo, voice note or sticker: we can't open it. Say so plainly and ask the open question again.
+        return [say("media_cant_open", lang)] + _back_question(conv), "sent a photo or voice note: asked them to type it"
+    if found.get("map_link"):
+        # A Google Maps link or coordinates: never opened, kept for the rider's note with the booking.
+        timeline.add(store, conv["tenant"], conv["awb"], "map_link", text=found["map_link"])
+        found = {k: v for k, v in found.items() if k != "map_link"}
+        if not any(k in found for k in ("day", "slot", "yes", "no", "address", "address_line", "pincode_only",
+                                        "return", "prepaid", "handoff", "question", "wishes")):
+            return [say("map_got", lang)] + _back_question(conv), "sent a map link: kept it for the rider"
+
     plan = conv["plan"] or {}
     if plan.get("asked") in ("menu", "booked_menu"):
         asked = plan["asked"]
@@ -1110,6 +1121,10 @@ def _execute(store, tms, conv, plan, now):
             lines.append(f"Collect Rs {conv['cod_amount']} cash.")
         if store.rows("SELECT 1 FROM attempt_flags WHERE tenant=? AND awb=? AND why='disputed'", (conv["tenant"], conv["awb"])):
             lines.append(rider_line("disputed"))
+        maps = store.rows("SELECT detail FROM events WHERE tenant=? AND awb=? AND kind='map_link' ORDER BY id DESC LIMIT 1",
+                          (conv["tenant"], conv["awb"]))
+        if maps:
+            lines.append("Map: " + json.loads(maps[0]["detail"]).get("text", "")[:200])
         payload = {"date": plan["date"], "slot": plan["slot"],
                    "note": " ".join(["NDR Rescue: customer confirmed."] + list(dict.fromkeys(lines)))[:300]}
     elif action == "address":

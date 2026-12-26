@@ -13,6 +13,7 @@ WORD = re.compile(r"[^\s,./()-]+")
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 LINK = re.compile(r"\bhttps?://\S+|\bwww\.\S+")
+COORDS = re.compile(r"(?<![\d.])-?\d{1,2}\.\d{4,8}\s*,\s*-?\d{1,3}\.\d{4,8}(?![\d.])")
 NAME = re.compile(r"(?i)\b(my name is|i am|i'm|mera naam|naam hai|मेरा नाम|என் பெயர்)\s+([^\s,.!?]+(?:\s+[^\s,.!?]+)?)")
 
 
@@ -30,6 +31,7 @@ def mask_text(text, parts=()):
     text = PHONE.sub(lambda m: "••••••" + m.group()[-4:], text or "")
     text = EMAIL.sub("[email]", text)
     text = LINK.sub("[link]", text)                    # a link can carry a sign-in token
+    text = COORDS.sub("[location]", text)              # map coordinates are an address
     text = NAME.sub(lambda m: m.group(1) + " " + mask_words(m.group(2)), text)
     for part in sorted({p for p in parts if p and len(p) > 2}, key=len, reverse=True):
         text = re.sub(re.escape(part), mask_words(part), text, flags=re.I)
@@ -46,6 +48,8 @@ def mask_address(d):
             out[k] = mask_words(out[k])
     if out.get("pincode"):
         out["pincode"] = mask_pin(out["pincode"])
+    if isinstance(out.get("note"), str):
+        out["note"] = mask_text(out["note"])           # a rider note can carry a map link
     return out
 
 

@@ -175,9 +175,17 @@
   <footer>
     Built for AccioJob India AI Open, Round 2. This page holds no customer data; all tests use sandbox parcels.
     · <a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/discovery.md">Discovery note</a>
+    <span id="version"></span>
   </footer>
 </div>
 <script>
+// Show which commit is live, linked to the same commit on GitHub.
+fetch("/health").then((r) => r.json()).then((h) => {
+  if (!/^[0-9a-f]{7,12}$/.test(h.version || "")) return;
+  const a = document.createElement("a");
+  a.href = `https://github.com/Repo-pr/ndr-rescue/commit/${h.version}`; a.textContent = `Live version ${h.version}`;
+  const v = document.getElementById("version"); v.append(" · ", a);
+}).catch(() => {});
 // Start a try-it chat and open it. The server makes a made-up parcel on a made-up TMS.
 let asCall = false;
 document.getElementById("tryCall").onclick = () => { asCall = true; document.getElementById("tryForm").requestSubmit(); };

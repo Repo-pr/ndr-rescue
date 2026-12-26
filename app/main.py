@@ -3,6 +3,7 @@
 One worker only: the locks that stop double bookings live in this process.
 """
 import logging
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -45,7 +46,10 @@ def create_app(store=None, make_tms=None, run_jobs=None):
 
     @app.get("/health")
     def health():
-        return {"ok": True}
+        # Which commit is live, so a judge can match the site with the repo. update.sh writes app/VERSION.
+        version = STATIC.parent / "VERSION"
+        text = version.read_text(encoding="utf-8").strip()[:12] if version.is_file() else ""
+        return {"ok": True, "version": text if re.fullmatch(r"[0-9a-f]{7,12}", text) else "unknown"}
 
     from app.routes.chat import router as chat_router
     from app.routes.console import router as console_router

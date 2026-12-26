@@ -71,6 +71,7 @@ get() { grep -m1 "^$1=" .env | cut -d= -f2-; }
 DOMAIN=$(get DOMAIN); TMS_API_KEY=$(get TMS_API_KEY); WEBHOOK_TOKEN=$(get WEBHOOK_TOKEN)
 
 echo "== 5/7 Building and starting the app and HTTPS (a few minutes the first time)"
+git rev-parse --short HEAD > app/VERSION        # /health and the home page show which commit is live
 sudo docker compose up -d --build
 
 echo "== 6/7 Daily database backup at 3:15 AM (keeps 7 days)"

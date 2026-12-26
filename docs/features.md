@@ -379,3 +379,14 @@ with a day in them ("Sunday Bazaar Road") are pieces.
 - The chat page rebuilds its quick-reply buttons and the call keypad only when they change, so the 4-second refresh
   never drops keyboard focus or a tap.
 
+### Photos, voice notes and map links (feature C)
+- A photo, voice note, video or sticker (WhatsApp shows these as "<Media omitted>", "voice message", a file name like
+  IMG-...jpg) gets: "I can't open photos or voice notes here. Please type it in a message." Then the open question.
+- A Google Maps link (maps.app.goo.gl, goo.gl/maps, google.../maps) or coordinates are never opened. The link is kept
+  on the timeline and goes to the rider in the booking note ("Map: ..."). Any other link is not a map link.
+- The console masks map links as [link] and coordinates as [location], in messages, the timeline and the rider note.
+
+### Which version is live (feature E)
+- deploy/update.sh writes the commit into app/VERSION before it builds. /health answers {"ok": true, "version": "..."},
+  and the home page footer links "Live version ..." to that commit on GitHub, so the site and the repo can be matched.
+

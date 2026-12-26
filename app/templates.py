@@ -163,6 +163,18 @@ T = {
         "hi": "धन्यवाद, आपका पता अपडेट हो गया। कब डिलीवर करें? अगले 3 दिनों में कोई दिन (रविवार छोड़कर) और सुबह, दोपहर या शाम बताइए।",
         "ta": "நன்றி, உங்கள் முகவரி புதுப்பிக்கப்பட்டது. எப்போது டெலிவரி செய்யலாம்? அடுத்த 3 நாட்களில் ஒரு நாள் (ஞாயிறு தவிர), காலை, மதியம் அல்லது மாலை என்று சொல்லுங்கள்.",
     },
+    "media_cant_open": {
+        "en": "I can't open photos or voice notes here. Please type it in a message.",
+        "hinglish": "Main yahan photo ya voice note nahi khol sakta. Kripya message mein likh dijiye.",
+        "hi": "मैं यहाँ फ़ोटो या वॉइस नोट नहीं खोल सकता। कृपया संदेश में लिख दीजिए।",
+        "ta": "இங்கே புகைப்படம் அல்லது குரல் செய்தியைத் திறக்க முடியாது. தயவுசெய்து செய்தியாக எழுதுங்கள்.",
+    },
+    "map_got": {
+        "en": "Got the map link. It goes to the rider with your booking.",
+        "hinglish": "Map link mil gaya. Yeh aapki booking ke saath rider ko jayega.",
+        "hi": "मैप लिंक मिल गया। यह आपकी बुकिंग के साथ राइडर को जाएगा।",
+        "ta": "வரைபட இணைப்பு கிடைத்தது. உங்கள் முன்பதிவுடன் இது ரைடருக்குச் செல்லும்.",
+    },
     "day_after_pay": {
         "en": "I have kept the day you gave, and I will read it back as soon as the payment link is sent.",
         "hinglish": "Aapka bataya din maine rakh liya hai; payment link bhejte hi main use confirm karunga.",

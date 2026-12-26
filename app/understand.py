@@ -993,9 +993,24 @@ def read_pincode_only(text):
 
 
 # ---------------------------------------------------------------- one message
+MAP_LINK = re.compile(r"https?://(?:maps\.app\.goo\.gl|goo\.gl/maps|(?:www\.|maps\.)?google\.[a-z.]{2,6}/maps|maps\.google\.[a-z.]{2,6})"
+                      r"[^\s<>\"']*", re.I)
+COORDS = re.compile(r"(?<![\d.])-?\d{1,2}\.\d{4,8}\s*,\s*-?\d{1,3}\.\d{4,8}(?![\d.])")
+MEDIA = re.compile(r"<\s*media omitted\s*>|\b(image|photo|audio|video|sticker|gif|document) omitted\b|^\s*(voice (note|message)|audio message)\s*$"
+                   r"|^\s*\[(photo|image|picture|voice|voice note|audio|video|sticker|gif)\]\s*$"
+                   r"|^\s*[\w-]+\.(jpe?g|png|webp|heic|opus|ogg|m4a|mp3|aac|amr|mp4|3gp|webm)\s*$", re.I)
+
+
 def read(original, now):
     """Everything the rules can see in one message. Keys only appear when found."""
     original = re.sub(r"\S+@\S+\.\w+", " ", original or "")   # an email is never a pincode, a day or an AWB
+    # A Google Maps link or coordinates: kept for the rider, never opened, and never read as an address line.
+    map_hit = MAP_LINK.search(original) or COORDS.search(original)
+    map_link = map_hit.group()[:200] if map_hit else None
+    if map_hit:
+        original = MAP_LINK.sub(" ", COORDS.sub(" ", original))
+    if MEDIA.search(original):
+        return {"media": True}                                 # a photo or voice note: we can't open it
     text = fold(clean(original))
     found = {}
     calls_only = has(text, r"\b(call|calls|calling|phone)\b|कॉल|फोन|फ़ोन|கால்|போன்") and not has(text, MSG_WORD) \
@@ -1131,6 +1146,9 @@ def read(original, now):
     if (found.get("yes") or found.get("return")) and has(text, *UNSURE):
         found.pop("yes", None)       # not a clear yes: the agent asks again and writes nothing
         found["unsure"] = True
+    if map_link:
+        found["map_link"] = map_link
+        found.pop("address_line", None)
     return found
 
 
