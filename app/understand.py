@@ -214,6 +214,11 @@ def clear_yes(text, also=()):
     return all(w in allowed or re.fullmatch(r"ye+s+|o+k+|\d{1,2}(st|nd|rd|th)?", w) for w in words)
 
 
+_RIDER = (r"(courier|delivery\s*(boy|guy|man|person|wala|wale|agent|executive|bhaiya)|rider|driver|delivery|"
+          r"boy|ladka|bhaiya ne|wo|woh)")
+_ASKED = r"(said|says|asked|asking|asks|ask|wants|wanted|told|tells|demand\w*|bola|boli|bol raha|keh raha|kaha|maang\w*|mang\w*|le raha)"
+_WHAT = (r"\b(otp|extra|tip|paise|paisa|money|cash|gpay|g pay|google pay|phonepe|phone pe|paytm|upi|qr|scanner|"
+         r"personal (number|gpay|upi|account)|his number|apne number)\b")
 _PARCEL_WORD = r"(parcels?|orders?|packages?|ones?|items?|shipments?|पार्सल|ऑर्डर|பார்சல\S*|ஆர்டர\S*)"
 OTHER_PARCEL = (rf"\b(other|second|another|dusra|doosra|dusri|doosri|ek aur)\s+(\w+\s+)?{_PARCEL_WORD}"
                 rf"|(दूसरा|दूसरे|दूसरी)\s+(\S+\s+)?{_PARCEL_WORD}|இன்னொரு\s+(\S+\s+)?{_PARCEL_WORD}"
@@ -481,7 +486,14 @@ HANDOFF = {
     "delivered_not_received": [r"\b(shows?|says?|showing|marked|status)\b.*\bdelivered\b.*\b(not|never|didn'?t)\b",
                                r"\bdelivered\b.*\b(but|par|lekin)\b.*\b(not|nahi|nahin)\b|\bdelivered dikha",
                                r"डिलीवर(ड)? (दिखा|हो गया).*(नहीं|मिला नहीं)", r"டெலிவர் ஆச்சு.*(கிடைக்கல|கிடைக்கவில்லை)"],
-    "courier_extra_money": [r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\b(extra|more|additional)\b.*\b(money|cash|rs|rupees|charge)",
+    "courier_extra_money": [
+        # The rider asked for money, an OTP, a tip or a payment to his own UPI or QR: a report, never a wish to pay online.
+        rf"\b{_RIDER}\b.{{0,50}}\b{_ASKED}\b.{{0,50}}{_WHAT}",
+        rf"\b{_RIDER}\b.{{0,50}}{_WHAT}.{{0,40}}\b{_ASKED}",
+        r"\b(his|her|uska|uske|unka|apne|apna)\s+(personal\s+|own\s+|khud ke\s+)?(gpay|g pay|google pay|upi|phonepe|phone pe|paytm|qr|scanner)\b",
+        r"(डिलीवरी|कूरियर|राइडर|डिलिवरी).{0,30}(पैसे|ओटीपी|otp|यूपीआई|upi|टिप|क्यूआर).{0,30}(माँग|मांग|कहा|बोला|मांगे|माँगे)",
+        r"(கூரியர்|டெலிவரி|ரைடர்).{0,30}(பணம்|ஓடிபி|otp|யுபிஐ|upi|டிப்).{0,30}கேட்",
+        r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\b(extra|more|additional)\b.*\b(money|cash|rs|rupees|charge)",
                             r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\b(rs\.?|rupees?|rupaye|₹)\s*\d*\s*(extra|more|zyada|jyada)\b",
                             r"\b(courier|delivery (boy|guy|man|person)|rider|driver)\b.*\d+\s*(rs\.?|rupees?|rupaye)\s*(extra|more|zyada|jyada)\b",
                             r"\b(extra|zyada|jyada)\b.*\bpaise\b.*\b(maange|maang|liye|bola|mange)",

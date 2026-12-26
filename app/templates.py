@@ -87,6 +87,18 @@ T = {
         "hi": "पुष्टि के लिए: आप नकद की जगह ऑनलाइन भुगतान करेंगे, और हम भुगतान लिंक भेजेंगे। सही है तो हाँ लिखिए।",
         "ta": "உறுதிப்படுத்த: பணத்திற்குப் பதிலாக ஆன்லைனில் செலுத்துவீர்கள், நாங்கள் கட்டண இணைப்பை அனுப்புவோம். சரி என்றால் ஆம் என்று பதில் அனுப்புங்கள்.",
     },
+    "courier_asked_cod": {
+        "en": "Thank you for telling us. Please don't pay more than Rs {cod}, don't pay to anyone's personal UPI or QR, and don't share an OTP. I'm passing this to a person now.",
+        "hinglish": "Batane ke liye shukriya. Kripya Rs {cod} se zyada na dein, kisi ke personal UPI ya QR par payment na karein, aur OTP kisi ko na batayein. Main ise abhi ek vyakti ko de raha hoon.",
+        "hi": "बताने के लिए धन्यवाद। कृपया Rs {cod} से ज़्यादा न दें, किसी के निजी UPI या QR पर भुगतान न करें, और OTP किसी को न बताएँ। मैं इसे अभी एक व्यक्ति को दे रहा हूँ।",
+        "ta": "சொன்னதற்கு நன்றி. தயவுசெய்து Rs {cod}-க்கு மேல் கொடுக்காதீர்கள், யாருடைய தனிப்பட்ட UPI அல்லது QR-க்கும் பணம் அனுப்பாதீர்கள், OTP-யை யாரிடமும் சொல்லாதீர்கள். இதை இப்போது ஒருவரிடம் ஒப்படைக்கிறேன்.",
+    },
+    "courier_asked": {
+        "en": "Thank you for telling us. Please don't pay anything for this parcel, don't pay to anyone's personal UPI or QR, and don't share an OTP. I'm passing this to a person now.",
+        "hinglish": "Batane ke liye shukriya. Kripya is parcel ke liye kuch bhi na dein, kisi ke personal UPI ya QR par payment na karein, aur OTP kisi ko na batayein. Main ise abhi ek vyakti ko de raha hoon.",
+        "hi": "बताने के लिए धन्यवाद। कृपया इस पार्सल के लिए कुछ भी न दें, किसी के निजी UPI या QR पर भुगतान न करें, और OTP किसी को न बताएँ। मैं इसे अभी एक व्यक्ति को दे रहा हूँ।",
+        "ta": "சொன்னதற்கு நன்றி. இந்தப் பார்சலுக்கு எதுவும் கொடுக்காதீர்கள், யாருடைய தனிப்பட்ட UPI அல்லது QR-க்கும் பணம் அனுப்பாதீர்கள், OTP-யை யாரிடமும் சொல்லாதீர்கள். இதை இப்போது ஒருவரிடம் ஒப்படைக்கிறேன்.",
+    },
     "other_parcel": {
         "en": "This chat is only about your {brand} parcel. For another parcel I can pass you to a person: reply 4. What should we do with this {brand} parcel?",
         "hinglish": "Yeh chat sirf aapke {brand} parcel ke baare mein hai. Doosre parcel ke liye main aapko kisi vyakti se jod sakta hoon: 4 likhiye. Is {brand} parcel ke liye kya karein?",

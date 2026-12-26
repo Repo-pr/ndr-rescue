@@ -304,7 +304,8 @@ const STATE = {none: ["Not contacted", ""], open: ["Talking", "info"], confirm: 
 const REASON = {CUSTOMER_NOT_REACHABLE: "Customer not reachable", ADDRESS_ISSUE: "Address problem",
   FUTURE_DELIVERY_REQUESTED: "Asked for a later day", CUSTOMER_REFUSED: "Refused at the door", COD_NOT_READY: "Cash not ready"};
 const LANG = {en: "English", hinglish: "Hinglish", hi: "Hindi", ta: "Tamil"};
-const CHECK = {disputed: "Customer says nobody came, or that they never refused"};
+const CHECK = {disputed: "Customer says nobody came, or that they never refused",
+               money_asked: "Customer reports the rider asked for extra money, an OTP or a personal UPI"};
 const ACTION = {reattempt: "Re-attempt", address: "New address", prepaid: "Pay online", rto: "Return to brand", opt_out: "Opt-out"};
 
 let label = "live", current = null, role = "ops", queueMode = false, pollTimer = null;

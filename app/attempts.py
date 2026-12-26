@@ -22,6 +22,7 @@ NIGHT_FROM, NIGHT_TO = 22, 7          # 10 PM to 7 AM, India time
 
 WHY_WORDS = {
     "disputed": "Customer says nobody came, or that they never refused",
+    "money_asked": "Customer reports the rider asked for extra money, an OTP or a personal UPI",
 }
 COUNTED = tuple(WHY_WORDS)            # only these raise "needs checking"
 
@@ -57,14 +58,14 @@ def check_new_ndr(store, tenant, ndr):
 
 
 def for_shipment(store, tenant, awb):
-    return [r["why"] for r in store.rows("SELECT why FROM attempt_flags WHERE tenant=? AND awb=? AND why='disputed'"
+    return [r["why"] for r in store.rows("SELECT why FROM attempt_flags WHERE tenant=? AND awb=? AND why IN ('disputed', 'money_asked')"
                                          " ORDER BY why", (tenant, awb))]
 
 
 def summary(store, sources=None):
     """Counts for the console panel. A shipment with two flags counts once by city and reason.
     sources limits it to NDRs from those places (poll/webhook = live, demo, eval = tester)."""
-    only = " WHERE f.why='disputed'" + (f" AND n.source IN ({','.join('?' * len(sources))})" if sources else "")
+    only = " WHERE f.why IN ('disputed', 'money_asked')" + (f" AND n.source IN ({','.join('?' * len(sources))})" if sources else "")
     args = tuple(sources or ())
     flags = ("SELECT f.* FROM attempt_flags f LEFT JOIN ndrs n ON n.tenant = f.tenant AND n.awb = f.awb" + only)
     one_row_each = ("SELECT DISTINCT f.tenant, f.awb, n.city, n.reason FROM attempt_flags f"

@@ -288,3 +288,17 @@ itself. No phone number is written to the database.
 **Left out on purpose:** tester, demo, try and sample chats, which may share one phone.
 
 **Where:** `phone_hash()` and `person_opted_out()` in `app/agent.py`; tests in `tests/test_stop_person.py`.
+
+## The rider asked for money, an OTP or a personal UPI (26 Dec, night)
+
+**What it does:** "he said pay on his personal gpay number", "your rider asked for my OTP", "rider ne extra
+paise maange", "डिलीवरी वाला ज़्यादा पैसे मांग रहा है" are reports, not a wish to pay online. The customer is told,
+in their language: don't pay more than the cash-on-delivery amount, don't pay to anyone's personal UPI or QR,
+don't share an OTP. A person takes the chat, nothing is written to the courier system, and the attempt check
+gets a "money asked" line ("customer reports", never an accusation).
+
+**Still the same:** "I'll pay by gpay" is a switch to paying online, and "can I pay the rider by UPI?" is a
+question.
+
+**Where:** `courier_extra_money` in `app/understand.py`, the reply in `app/agent.py`; tests in
+`tests/test_rider_asked.py`.

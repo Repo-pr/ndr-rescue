@@ -111,13 +111,13 @@ def ndrs(request: Request, status: str = "open", reason: str = "", state: str = 
     if q:
         where.append("n.awb LIKE ?"), args.append(f"%{q.strip()[:40]}%")
     if flagged:
-        where.append("EXISTS (SELECT 1 FROM attempt_flags f WHERE f.tenant=n.tenant AND f.awb=n.awb AND f.why='disputed')")
+        where.append("EXISTS (SELECT 1 FROM attempt_flags f WHERE f.tenant=n.tenant AND f.awb=n.awb AND f.why IN ('disputed', 'money_asked'))")
     rows = request.app.state.store.rows(
         "SELECT n.awb, n.brand, n.reason, n.cod_amount, n.payment_mode, n.city, COALESCE(c.lang, n.lang) AS lang,"
         " n.status, n.source,"
         " n.attempt_no, n.first_seen, c.id AS conversation_id, c.state, c.updated_at,"
         " (SELECT GROUP_CONCAT(f.why) FROM (SELECT why FROM attempt_flags f WHERE f.tenant=n.tenant"
-        " AND f.awb=n.awb AND f.why='disputed' ORDER BY why) f) AS flags"
+        " AND f.awb=n.awb AND f.why IN ('disputed', 'money_asked') ORDER BY why) f) AS flags"
         " FROM ndrs n LEFT JOIN conversations c ON c.id = n.conversation_id"
         f" WHERE {' AND '.join(where)} ORDER BY COALESCE(n.attempt_no,1) DESC, COALESCE(n.cod_amount,0) DESC,"
         " n.first_seen LIMIT ?",

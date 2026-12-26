@@ -328,6 +328,13 @@ def _decide(store, tms, conv, found, now, text=""):
         conv["plan"] = {**(conv["plan"] or {}), "asked": "stop"}
         return [say("ask_stop", lang)], "messages and a no, not a sure opt-out: asked whether to stop, nothing written"
 
+    if found.get("handoff") == "courier_extra_money":
+        # Someone may be cheating this customer: say plainly what not to do, flag it, pass to a person.
+        attempts.flag(store, conv["tenant"], conv["awb"], "money_asked")
+        conv["state"] = "human"
+        cod = conv.get("cod_amount")
+        key = "courier_asked_cod" if cod else "courier_asked"
+        return [say(key, lang, cod=cod or "")], "customer reports the rider asked for money or an OTP: told not to pay more, a person takes it"
     if found.get("handoff"):
         return _handoff(conv, f"hand to a person: {found['handoff']}")
 
