@@ -398,6 +398,12 @@ def _decide(store, tms, conv, found, now, text=""):
 
     # The rules understood nothing. Ask the AI model for a label (masked text,
     # never an address, 5 s). A label only picks a fixed reply; writes still need YES.
+    if conv["state"] == "confirm" and plan.get("action") == "address" and re.search(STREET, text, re.I) \
+            and re.search(r"\b(not|nahi|nahin|wrong|galat)\b|नहीं|गलत|இல்ல|தவறு", text, re.I):
+        # "the road is Hill Road, not Lake Road" while an address waits for YES: never save the old line.
+        draft = {k: plan.get(k) for k in ("landmark", "pincode", "city") if plan.get(k)}
+        conv["plan"], conv["state"], conv["unclear"] = {"action": "address_draft", "line1": None, **draft}, "open", 0
+        return [say("ask_full_line", lang)], "corrected the street while the address waited for YES: asked for the full line"
     picked = ai.label(store, conv, text)
     if picked:
         result = _from_label(conv, picked, lang, allowed)

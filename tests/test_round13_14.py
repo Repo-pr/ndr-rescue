@@ -201,3 +201,38 @@ def test_asking_for_a_person_in_ordinary_words(text):
 def test_not_wanting_a_call_or_a_person_keeps_the_slot(text, slot):
     found = understand.read(text, FIXED_NOW)
     assert not found.get("handoff") and found.get("slot") == slot, (text, found)
+
+
+def test_stop_then_a_day_and_time_asks_first():
+    found = understand.read("Stop. Wrong day. Friday evening", FIXED_NOW)
+    assert found.get("stop_unsure") and not found.get("stop")
+    assert understand.read("STOP", FIXED_NOW).get("stop") and understand.read("Stop messaging me from today", FIXED_NOW).get("stop")
+
+
+def test_address_drops_a_day_in_front_and_not_the_old_one_at_the_end():
+    a = understand.read_address("Tomorrow evening at Flat 7, Lake Road, near Metro Mall 560038 not the old one")
+    assert a["line1"] == "Flat 7, Lake Road" and a["landmark"] == "Metro Mall"
+
+
+def test_address_keeps_no_stray_marks():
+    assert understand.read_address("Flat 7; Lake Road;, near Metro Mall; 560038")["line1"] == "Flat 7, Lake Road"
+    assert not understand.read_address("Flat 7, Lake Road, Bengaluru -, near Metro Mall, 560038")["line1"].endswith("-")
+
+
+def test_correcting_the_street_before_yes_never_saves_the_old_line(store, tms, fake):
+    c, _ = begin(store, tms, fake, reason="ADDRESS_ISSUE")
+    send(store, tms, c, "Flat 7, Lake Road, near Metro Mall, 560038")
+    reply = send(store, tms, c, "the road is Hill Road, not Lake Road")
+    send(store, tms, c, "yes")
+    assert fake.writes_sent() == 0 and "full" in reply[-1].lower()
+
+
+@pytest.mark.parametrize("text", ["get me your manager", "connect to executive", "आपके मैनेजर से बात करनी है",
+                                  "customer support ka number do, baat karni hai", "customer care kitta pesanum"])
+def test_more_ways_to_ask_for_a_person(text):
+    assert understand.read(text, FIXED_NOW).get("handoff"), text
+
+
+def test_talking_already_happened_still_books():
+    found = understand.read("customer care se baat ho gayi thi, parso shaam", FIXED_NOW)
+    assert not found.get("handoff") and found.get("slot") == "evening"

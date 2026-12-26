@@ -341,7 +341,10 @@ HELP = [r"^(help|human|agent|person)[.! ]*$", r"talk to (a )?(person|human|someo
         r"\b(human|insaan|insan|person|agent|banda|executive) chahiye\b",
         r"\b(kisi|person|human|agent|insaan|insan|vyakti|aadmi|banda|customer care|executive) se baat "
         r"(karni hai|karna hai|karwao|karwaiye|karao|karaiye|karni he)\b",
-        r"(किसी|व्यक्ति|इंसान|आदमी|एजेंट|कस्टमर केयर) से बात (करनी है|करना है|कराइए|करवाइए|कराओ|करवाओ)",
+        r"(किसी|व्यक्ति|इंसान|आदमी|एजेंट|कस्टमर केयर|मैनेजर|सुपरवाइजर) से बात (करनी है|करना है|कराइए|करवाइए|कराओ|करवाओ)",
+        r"\b(get me|connect (me )?(to|with)) (your |the |an |a )?(manager|supervisor|executive|agent|person|human|someone)\b",
+        r"\bcustomer (care|support)\b.{0,25}\bbaat (karni|karna) hai\b",
+        r"\b(customer care|oruthar|yaaravathu)\b.{0,15}\b(pesanum|pesa venum|pesa vendum)\b",
         r"(ஒருவரிடம்|மனிதரிடம்|ஆளிடம்)\s*பேச (வேண்டும்|வேணும்)",
         r"\b(talk|speak) to (your |the )?(manager|supervisor|senior|boss)\b", r"\bmanager se baat\b"]
 # Things only a person should handle (each gives the reason we hand over).
@@ -683,6 +686,13 @@ def read_address(original):
         sentences.pop(0)
     text = " ".join(sentences).strip().rstrip(".।")
     text = re.sub(INTRO, "", text, flags=re.I)
+    # "Tomorrow evening at Flat 7, ...": a day or time in front is not part of the address.
+    text = re.sub(r"^\s*(?:(?:tomorrow|today|day after tomorrow|kal|parso|aaj|morning|afternoon|evening|night|"
+                  r"subah|shaam|dopahar|monday|tuesday|wednesday|thursday|friday|saturday)[\s,]+)+(?:at|pe|par|on)?\s*",
+                  "", text, flags=re.I)
+    # "..., not the old one" at the end is not part of the address either.
+    text = re.sub(r"[\s,]*\b(?:not the old (?:one|address)|not old (?:one|address)|purana nahi|पुराना नहीं)\b\s*$",
+                  "", text, flags=re.I)
 
     line_parts, landmark, pincode, bad_pin = [], None, None, None
     # "near post office pincode is 560041": no commas, so put them in before the pincode and the landmark.
@@ -731,6 +741,9 @@ def read_address(original):
             landmark = re.sub(NEAR_AFTER, "", name, flags=re.I).strip()
         else:
             line_parts.append(part)
+    tidy = lambda t: re.sub(r"^[\s;,\-–]+|[\s;,\-–]+$", "", re.sub(r"\s*;\s*", ", ", t)) if t else t
+    line_parts = [p for p in (tidy(p) for p in line_parts) if p]
+    landmark = tidy(landmark) or None              # "Flat 7; Lake Road;," and "Bengaluru -" keep no stray marks
     line1 = ", ".join(line_parts) or None
     if line1 and landmark and not re.search(r"\d", line1) and not re.search(HOUSE, line1.lower()) \
             and not re.search(STREET, line1.lower()):
@@ -809,7 +822,14 @@ def read(original, now):
         re.fullmatch(r"\s*((please|pls|plz|ok|okay|so|just|now|bas|not interested|no)[\s,]+)*stop(\s+(it|now|please|this|pls))?\s*", part)
         for part in re.split(r"[.!?\n]+", text))             # "enough!! stop.", "Not interested, stop.", "ok ok stop."
     wants = still_wants(text, now) and not starts_with_stop
-    if (stop_hit or starts_with_stop) and not wants:  # "STOP" alone acts; "stop at the gate and call me" does not
+    stop_then_plan = (starts_with_stop and not has(text, MSG_WORD)
+                      and bool(_days_in(text, now)) and bool(read_slot(text)))
+    if stop_then_plan:
+        # "Stop. Wrong day. Friday evening": "stop, not that day", not surely an opt-out. Ask once.
+        for k in ("return", "day", "slot", "prepaid", "no"):
+            found.pop(k, None)
+        found["stop_unsure"] = True
+    elif (stop_hit or starts_with_stop) and not wants:  # "STOP" alone acts; "stop at the gate and call me" does not
         found["stop"] = True
     elif (not wants or has(text, THIRD_PERSON)) and has(text, MSG_WORD, r"\bspam\w*\b|स्पैम") and has(text, NEGATIVE) \
             and not has(text, NOT_ABOUT_MESSAGES) and not courier_only and not calls_only \

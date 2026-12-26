@@ -221,7 +221,9 @@ tester and live chats are kept apart by the tabs.
 
 - **Home page:** a short example chat sits beside the headline on wide screens (failure, a Hinglish
   reply with a wish for the rider, the read-back, YES, "saved once"). The proof section adds the
-  outside tester's first-run score on chats it never showed us, linked to `docs/outside-tester.md`.
+  first-run scores of a second AI session, kept apart from the builder, on chats it never showed us (55
+  of 60, then 59 of 60), linked to `docs/second-tester.md`, which says where it ran and that it is not
+  independent.
 - **Console on a phone:** a "See the agent work in two minutes" guide sits above the numbers, with
   buttons for a demo chat and the Sample desk. On a computer the same guide is in the side panel.
 - **Sample desk:** two more scripted chats on a second failure, so a judge sees "Failed twice", a rider

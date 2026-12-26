@@ -144,7 +144,7 @@
 
   <section aria-labelledby="proof">
     <h2 id="proof">Measured proof</h2>
-    <p class="sub">The first three were measured against the real TMS sandbox, the fourth by an outside tester; the cost is an estimate built on measured counts. Each links to its full result.</p>
+    <p class="sub">The first three were measured against the real TMS sandbox, the fourth by a second AI session on a made-up courier; the cost is an estimate built on measured counts. Each links to its full result.</p>
     <div class="proof">
       <div class="row"><span class="num">279 / 279</span><p>sample chats correct on this live site, 25 Dec 2026.
         <small>The other 21 samples, where the customer never replies, need a server-side clock and pass on the sandbox (300/300).
@@ -155,9 +155,9 @@
       <div class="row"><span class="num">34 / 35</span><p>harder chats we wrote ourselves: typos, emoji, mixed scripts, split pincodes. The one miss
         asks for 30 Dec, now past the 3-day window, so the agent rightly offers 29 Dec.
         <small><a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/messy-results.md">Result</a></small></p></div>
-      <div class="row"><span class="num">59 / 60</span><p>new chats an outside tester wrote and never showed us, scored on their first run. 26 Dec 2026.
-        <small>The tester was a separate AI session, not customers. Its first night of hard chats passed 643 of 978; the wrong-day mistakes it found went from 202 to 0.
-        <a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/outside-tester.md">What it tested</a></small></p></div>
+      <div class="row"><span class="num">55 → 59 / 60</span><p>new chats written by a second AI session, kept apart from the one that built this, each set scored on its first run: 55 of 60, then 59 of 60 on a new set after more fixes. 26 Dec 2026.
+        <small>Run on a made-up courier inside the tester's computer, rules only, not on the sandbox. The tester works for the same person, so it is not independent.
+        <a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/second-tester.md">What it tested</a></small></p></div>
       <div class="row"><span class="num">About ₹4</span><p>per rescued parcel, against a limit of ₹10, most of it desk time.
         <small>An estimate: measured message and AI counts, with a 40% rescue rate and the desk share assumed.
         <a href="https://github.com/Repo-pr/ndr-rescue/blob/main/docs/cost.md">How it is worked out</a></small></p></div>
