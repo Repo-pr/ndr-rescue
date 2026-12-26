@@ -864,6 +864,29 @@ def _address(tms, conv, found, plan):
 
 
 # ---------------------------------------------------------------- after YES
+FINAL_STATUSES = ("DELIVERED", "RTO_CONFIRMED", "RTO_INITIATED", "RTO", "RETURNED", "CANCELLED", "LOST")
+
+
+def _courier_changed(store, tms, conv):
+    """Read the shipment once just before a write. "final" when it was delivered or returned, "booked_elsewhere"
+    when someone other than us booked a new attempt. None when it is still waiting, or when the read fails
+    (then we carry on as before: the outbox and the TMS's own checks still apply)."""
+    try:
+        reply = tms.shipment(conv["awb"], deadline=tms.clock() + 4)
+    except Exception:                                        # noqa: BLE001 - a failed read never blocks a write
+        return None
+    if not reply.ok or not isinstance(reply.body, dict):
+        return None
+    status = str(reply.body.get("status") or "").upper()
+    if status in FINAL_STATUSES:
+        return "final"
+    ours = store.rows("SELECT 1 FROM outbox WHERE tenant=? AND awb=? AND action='reattempt' LIMIT 1",
+                      (conv["tenant"], conv["awb"]))
+    if (status == "REATTEMPT_SCHEDULED" or reply.body.get("next_attempt")) and not ours:
+        return "booked_elsewhere"
+    return None
+
+
 def _execute(store, tms, conv, plan, now):
     """The customer said YES to the plan: write it through the outbox."""
     lang, action = conv["lang"], plan.get("action")
@@ -884,6 +907,12 @@ def _execute(store, tms, conv, plan, now):
     else:
         conv["state"] = "open"
         return [say("redirect", lang)], "YES with nothing to confirm"
+    changed = _courier_changed(store, tms, conv)
+    if changed:
+        # Delivered, returned or rebooked by someone else since the chat began: our YES must not overwrite it.
+        conv["state"] = "human"
+        timeline.add(store, conv["tenant"], conv["awb"], "write_held", why=changed)
+        return [say(f"courier_{changed}", lang)], f"YES, but the courier system already shows {changed}: nothing sent, a person checks"
     conv["state"] = "processing"                            # saved first: after a crash, follow_up tells them
     save(store, conv)
     out = outbox.write(store, tms, conv["awb"], action, payload)

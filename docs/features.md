@@ -302,3 +302,15 @@ question.
 
 **Where:** `courier_extra_money` in `app/understand.py`, the reply in `app/agent.py`; tests in
 `tests/test_rider_asked.py`.
+
+## Never overwrite what the courier system already changed (26 Dec, night)
+
+**What it does:** just before writing a YES, the agent reads the shipment once. If it was delivered or returned
+since the chat began, or someone other than us booked a new attempt, nothing is sent: the customer is told
+that nothing was changed and a person checks it with them. Our own earlier booking can still be changed. If the
+read fails, the write goes ahead as before (the outbox and the courier's own checks still apply).
+
+**Why:** the real sandbox accepted a re-attempt after a confirmed return and reopened the shipment, so our own
+"a return is final" check, which sees only our writes, was not enough.
+
+**Where:** `_courier_changed()` in `app/agent.py`; tests in `tests/test_courier_changed.py`.

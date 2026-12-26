@@ -87,6 +87,18 @@ T = {
         "hi": "पुष्टि के लिए: आप नकद की जगह ऑनलाइन भुगतान करेंगे, और हम भुगतान लिंक भेजेंगे। सही है तो हाँ लिखिए।",
         "ta": "உறுதிப்படுத்த: பணத்திற்குப் பதிலாக ஆன்லைனில் செலுத்துவீர்கள், நாங்கள் கட்டண இணைப்பை அனுப்புவோம். சரி என்றால் ஆம் என்று பதில் அனுப்புங்கள்.",
     },
+    "courier_final": {
+        "en": "The courier system shows this parcel is no longer waiting for delivery, so I haven't changed anything. I'm passing this to a person who can check it with you.",
+        "hinglish": "Courier system mein yeh parcel ab delivery ke liye nahi ruka hai, isliye maine kuch nahi badla. Main ise ek vyakti ko de raha hoon jo aapke saath check karenge.",
+        "hi": "कूरियर सिस्टम में यह पार्सल अब डिलीवरी के लिए नहीं रुका है, इसलिए मैंने कुछ नहीं बदला। मैं इसे एक व्यक्ति को दे रहा हूँ जो आपके साथ जाँच करेंगे।",
+        "ta": "கூரியர் அமைப்பில் இந்தப் பார்சல் இனி டெலிவரிக்காகக் காத்திருக்கவில்லை, அதனால் நான் எதையும் மாற்றவில்லை. உங்களுடன் சரிபார்க்க ஒருவரிடம் ஒப்படைக்கிறேன்.",
+    },
+    "courier_booked_elsewhere": {
+        "en": "This parcel already has a new delivery booked in the courier system, so I haven't changed anything. I'm passing this to a person who can check it with you.",
+        "hinglish": "Courier system mein is parcel ki nayi delivery pehle se book hai, isliye maine kuch nahi badla. Main ise ek vyakti ko de raha hoon jo aapke saath check karenge.",
+        "hi": "कूरियर सिस्टम में इस पार्सल की नई डिलीवरी पहले से बुक है, इसलिए मैंने कुछ नहीं बदला। मैं इसे एक व्यक्ति को दे रहा हूँ जो आपके साथ जाँच करेंगे।",
+        "ta": "கூரியர் அமைப்பில் இந்தப் பார்சலுக்கு ஏற்கனவே புதிய டெலிவரி பதிவு செய்யப்பட்டுள்ளது, அதனால் நான் எதையும் மாற்றவில்லை. உங்களுடன் சரிபார்க்க ஒருவரிடம் ஒப்படைக்கிறேன்.",
+    },
     "courier_asked_cod": {
         "en": "Thank you for telling us. Please don't pay more than Rs {cod}, don't pay to anyone's personal UPI or QR, and don't share an OTP. I'm passing this to a person now.",
         "hinglish": "Batane ke liye shukriya. Kripya Rs {cod} se zyada na dein, kisi ke personal UPI ya QR par payment na karein, aur OTP kisi ko na batayein. Main ise abhi ek vyakti ko de raha hoon.",
