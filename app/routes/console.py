@@ -214,8 +214,10 @@ def where_it_works(request: Request, label: str = "live"):
             text = privacy.mask_words(text)
         not_understood.append({"conversation_id": m["conversation_id"], "awb": c["awb"] if c else "",
                                "text": text, "at": m["created_at"]})
+    said = store.rows(f"SELECT COUNT(*) n FROM messages m JOIN ndrs n ON n.conversation_id = m.conversation_id"
+                      f" WHERE m.sender='customer' AND n.source IN ({marks})", tuple(sources))[0]["n"]
     return {"by_language": table("lang", LANG_WORDS), "by_reason": table("reason", REASON_WORDS),
-            "not_understood": not_understood}
+            "not_understood": not_understood, "customer_messages": said}
 
 
 @router.get("/scorecard", dependencies=login_needed)

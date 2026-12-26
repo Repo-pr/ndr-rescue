@@ -11,6 +11,11 @@ PINCODE = re.compile(r"(?<!\d)(\d{3})\d{3}(?!\d)")
 WORD = re.compile(r"[^\s,./()-]+")
 
 
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+LINK = re.compile(r"\bhttps?://\S+|\bwww\.\S+")
+NAME = re.compile(r"(?i)\b(my name is|i am|i'm|mera naam|naam hai|मेरा नाम|என் பெயர்)\s+([^\s,.!?]+(?:\s+[^\s,.!?]+)?)")
+
+
 def mask_words(text):
     """'Flat 302, Shanti Apartments' -> 'F••• 3••, S••••• A•••••••••'"""
     return WORD.sub(lambda m: m.group()[0] + "•" * (len(m.group()) - 1), text or "")
@@ -23,6 +28,9 @@ def mask_pin(pin):
 def mask_text(text, parts=()):
     """Mask phones, pincodes and any known address part inside free text."""
     text = PHONE.sub(lambda m: "••••••" + m.group()[-4:], text or "")
+    text = EMAIL.sub("[email]", text)
+    text = LINK.sub("[link]", text)                    # a link can carry a sign-in token
+    text = NAME.sub(lambda m: m.group(1) + " " + mask_words(m.group(2)), text)
     for part in sorted({p for p in parts if p and len(p) > 2}, key=len, reverse=True):
         text = re.sub(re.escape(part), mask_words(part), text, flags=re.I)
     return mask_pin(text)

@@ -208,7 +208,9 @@ read is the to-do list for new rules.
 counts ("1 of 2 rescued"), never a percentage on small numbers. Under it, the last 20 customer messages
 the agent did not understand, newest first, each linked to its chat. A menu number or part of an
 address is not listed, because the agent did understand it. Phone numbers, pincodes and known address
-parts are masked, and a message that looks like it holds an address is masked whole. Sample, demo,
+parts are masked, and a message that looks like it holds an address is masked whole. Email addresses,
+links (which can carry a sign-in token) and a name after "my name is" are masked too, here and in the
+chat view, for the judge always. Sample, demo,
 tester and live chats are kept apart by the tabs.
 
 **Code:** `where_it_works` in `app/routes/console.py`, the panel in `app/static/console.html`, tests in

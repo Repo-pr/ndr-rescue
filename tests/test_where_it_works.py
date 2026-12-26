@@ -60,3 +60,23 @@ def test_judge_sees_it_masked(judge):
     agent.handle(store, tms, c, "zzqq flat 12 rose apartments 560038")
     status, d = browser.call("GET", "/api/console/where-it-works?label=live")
     assert status == 200 and "560038" not in json.dumps(d) and "rose" not in json.dumps(d).lower()
+
+
+def test_names_emails_and_links_are_masked(judge):
+    browser, store, tms, fake = judge
+    c = _conv(store, "AWB0001")
+    for t in ("qwop my name is Zubeda Qureshi", "flim flam zubeda@example.com", "blorp https://x.example/a?tok=SECRET1"):
+        agent.handle(store, tms, c, t)
+    status, d = browser.call("GET", "/api/console/where-it-works?label=live")
+    blob = json.dumps(d)
+    assert "Qureshi" not in blob and "zubeda@example.com" not in blob and "SECRET1" not in blob
+    status, chat = browser.call("GET", f"/api/console/conversations/{c}")
+    blob = json.dumps(chat["messages"])
+    assert "Qureshi" not in blob and "zubeda@example.com" not in blob and "SECRET1" not in blob
+
+
+def test_an_empty_tab_has_nothing_to_show(ops):
+    browser, store, tms, fake = ops
+    login(browser)
+    status, d = browser.call("GET", "/api/console/where-it-works?label=tester")
+    assert d["customer_messages"] == 0 and d["not_understood"] == []

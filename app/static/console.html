@@ -391,7 +391,8 @@ async function loadWorks() {
     const w = await api("/where-it-works?label=" + label);
     $("worksPanel").hidden = false;
     const n = w.not_understood.length;
-    $("worksTitle").textContent = `Where it works and where it doesn't · ${n ? n + " message" + (n === 1 ? "" : "s") + " not understood" : "every message understood"}`;
+    $("worksTitle").textContent = `Where it works and where it doesn't · ${!w.customer_messages ? "nothing to show yet"
+      : n ? n + " message" + (n === 1 ? "" : "s") + " not understood" : "every message understood"}`;
     const table = (title, rows) => `<div><b class="small">${esc(title)}</b><table>${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.text)} rescued</td></tr>`).join("") || `<tr><td class="muted">None yet</td><td></td></tr>`}</table></div>`;
     $("worksCols").innerHTML = table("By language", w.by_language) + table("By reason", w.by_reason);
     $("lostList").innerHTML = w.not_understood.map((m) => `<li><span class="small muted">${esc(when(m.at))} · </span>

@@ -184,3 +184,20 @@ def test_talking_about_a_talk_is_not_asking_for_a_person(text, slot):
                                   "ஒருவரிடம் பேச வேண்டும்", "Talk to a person"])
 def test_asking_for_a_person_still_works(text):
     assert understand.read(text, FIXED_NOW).get("handoff"), text
+
+
+@pytest.mark.parametrize("text", [
+    "I want to speak to someone", "customer care se baat karni hai", "bot nahi, human chahiye",
+    "nobody answers! do not ignore me, I need a human", "mujhe samajh nahi aa raha, kisi insaan se baat karwao",
+    "मुझे समझ नहीं आ रहा, किसी व्यक्ति से बात कराइए", "ye sab nahi chahiye, mujhe agent se baat karni hai"])
+def test_asking_for_a_person_in_ordinary_words(text):
+    found = understand.read(text, FIXED_NOW)
+    assert found.get("handoff") and not found.get("return"), (text, found)
+
+
+@pytest.mark.parametrize("text,slot", [("don't call me, deliver tomorrow evening", "evening"),
+                                       ("call mat karna, kal subah bhej do", "morning"),
+                                       ("kisi se baat nahi karni, kal shaam bhejo", "evening")])
+def test_not_wanting_a_call_or_a_person_keeps_the_slot(text, slot):
+    found = understand.read(text, FIXED_NOW)
+    assert not found.get("handoff") and found.get("slot") == slot, (text, found)
