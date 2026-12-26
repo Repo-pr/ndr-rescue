@@ -410,8 +410,21 @@ def _decide(store, tms, conv, found, now, text=""):
         return [answer] + _back_question(conv), f"answered a question ({found['question']}), then asked the open question again"
 
     plan = conv["plan"] or {}
+    found = {**found, "_raw": text}
     if (landmark := _plain_landmark(plan, found, text)):
         found = {**found, "address": {"line1": None, "landmark": landmark, "pincode": None, "bad_pincode": None}}
+    elif (piece := _place_piece(conv, plan, found, text)):
+        # "flat 12" / "Rose Apartments" / "near city mall" / "560038": every piece is kept, in the order typed.
+        line = (plan.get("line1") or "").strip()
+        if piece.lower() not in line.lower():
+            line = f"{line}, {piece}" if line else piece
+        if re.fullmatch(r"(#|no\.?\s*)?\d{1,5}[a-z]?", line.lower()):
+            # A bare house number is not enough for the rider: ask for the building or street once.
+            conv["plan"], conv["state"] = {"action": "address_draft", **{k: v for k, v in plan.items()
+                                                                       if k in ("landmark", "pincode", "city")},
+                                           "line1": line}, "open"
+            return [say("ask_full_line", lang)], "only a house number so far: asked for the building or street"
+        found = {**found, "address_line": line, "_line_built": True}
     changes = _changes(found, plan, now)
 
     if conv["state"] == "confirm" and plan.get("action") == "address" and has_yes_word(text) \
@@ -775,6 +788,34 @@ def _reattempt(conv, found, plan, now):
 PLACE_NOT = r"[?]|\d{5,}|^(what|which|why|how|kya|kaun|kaise|kahan|where)\b"
 
 
+def _place_piece(conv, plan, found, text):
+    """While an address is being collected (or after its read-back), a short message that no other rule
+    claims is one more piece of the address line. Never a question, a day or time, yes/no/ok/wait, a phone
+    number, an insult, STOP, a return or a menu number."""
+    collecting = plan.get("action") in ("address", "address_draft")
+    address_chat = conv["reason"] == "ADDRESS_ISSUE" and plan.get("action") in (None, "address", "address_draft")
+    if not (collecting or address_chat):
+        return None
+    place_word = re.search(STREET, text.lower()) and not re.search(r"\d{1,2}\s*(baje|am|pm|बजे)\b", text.lower())
+    if not place_word and any(k in found for k in ("day", "slot")):
+        return None                                  # "Sunday Bazaar Road" is a place; "Sunday evening" is not
+    if any(k in found for k in ("yes", "no", "stop", "stop_unsure", "address", "address_line",
+                                "pincode_only", "handoff", "abuse", "money", "prepaid", "return", "off_topic",
+                                "question", "other_parcel", "unsure", "thanks", "dispute")):
+        return None
+    words = text.strip(" .!।,")
+    if not words or len(words) > 80 or "?" in words or re.search(r"\d{7,}", words) or re.fullmatch(r"\d", words) \
+            or not re.search(r"[^\W_]", words) or menu_number(words):
+        return None
+    if re.fullmatch(r"(ok|okay|k|wait|one sec|ek minute|ruko|hmm+|hello|hi|sorry|ji|haan|nahi|no|yes)\b.*", words.lower()):
+        return None
+    if re.search(r"\b(not|wrong|galat|nahi|nahin|is|was|actually|instead|change|badal\w*)\b|गलत|नहीं|தவறு|இல்லை", words.lower()):
+        return None                                  # a correction ("the road is Hill Road, not Lake Road"): ask for the full line
+    if re.search(PLACE_NOT, words.lower()) and not re.fullmatch(r"(#|no\.?\s*)?\d{1,5}[a-z]?", words.lower()):
+        return None
+    return words
+
+
 def _plain_landmark(plan, found, text):
     """We asked only for a landmark and got a plain place name back ("City
     Stadium", "शिव मंदिर"): that is the landmark. Only then, and only when the
@@ -824,6 +865,14 @@ def _address(tms, conv, found, plan):
     new = dict(found.get("address") or {})
     if found.get("address_line"):
         new["line1"] = found["address_line"]
+    raw = str(found.get("_raw") or "").lower()
+    if draft.get("line1") and new.get("line1") and not _full_line(new["line1"]) and not found.get("no") \
+            and not found.get("yes") and not found.get("_line_built") and new["line1"].lower() not in draft["line1"].lower() \
+            and not re.fullmatch(r"\s*\d\s*", new["line1"]) \
+            and not (conv["state"] == "confirm" and re.search(r"\d|\bfloor\b", new["line1"].lower())) \
+            and not re.search(r"\b(wrong|galat|not|nahi|sorry|actually|correct(ion)?|is)\b|गलत|தவறு|नहीं", raw):
+        # "Rose Apartments" then "flat 12": one more piece, kept in the order typed (not a correction).
+        new["line1"] = f"{draft['line1']}, {new['line1']}"
     if draft.get("line1") and new.get("line1") and not _full_line(new["line1"]):
         # "no, Flat 9", "2nd floor": never let a piece replace the whole line. Ask for it again.
         draft["line1"] = None
@@ -849,6 +898,9 @@ def _address(tms, conv, found, plan):
         draft["pincode"] = None
         conv["plan"]["pincode"] = None
         return [say("bad_pincode", lang, pin=bad)], f"pincode {bad} is not 6 digits: asked again"
+    if draft.get("line1") and re.fullmatch(r"(#|no\.?\s*)?\d{1,5}[a-z]?", draft["line1"].strip().lower()):
+        conv["plan"] = {"action": "address_draft", **draft}
+        return [say("ask_full_line", lang)], "only a house number so far: asked for the building or street"
     missing = [k for k in ("line1", "landmark", "pincode") if not draft.get(k)]
     if missing:
         parts = said_join(", ", (say(f"part_{k}", lang) for k in missing))

@@ -335,3 +335,16 @@ an old date left there means nothing. "Out for delivery" is held too, because th
   brand never gives "your your parcel". A 3,000-letter name is cut.
 - **Bad requests are not server errors:** JSON nested thousands deep gets a 422, and a TMS key with a line break
   gets a 401.
+
+## An address typed one piece per message (26 Dec, night)
+
+**What it does:** on a phone, people type "flat 12", then "Rose Apartments", then "near city mall", then
+"560038". While an address is being collected, a short message that no other rule claims is one more piece of
+the address line, kept in the order typed ("flat 12, Rose Apartments"). A house number alone asks for the
+building or street. A place name sent after the read-back is added and read back again, never taken as a yes.
+
+**Never a piece:** a question, a day or time, yes / no / ok / wait, a phone number, an insult, STOP, a return, a
+lone digit, or a correction ("the road is Hill Road, not Lake Road" still asks for the full line). Street names
+with a day in them ("Sunday Bazaar Road") are pieces.
+
+**Where:** `_place_piece()` and `_address()` in `app/agent.py`; tests in `tests/test_address_pieces.py`.
