@@ -279,3 +279,43 @@ def test_sample_desk_adds_new_samples_to_an_old_database():
     assert sample_desk.ensure(store) is True                     # the two new ones are added
     assert store.rows("SELECT COUNT(*) n FROM ndrs WHERE source='sample'")[0]["n"] == len(old)
     assert sample_desk.ensure(store) is False
+
+
+def test_correcting_to_the_same_slot_sends_nothing_and_says_no_sorry(ops):
+    """Round 44 GG1: a correction to the slot already booked, or the same correction pressed twice."""
+    browser, store, tms, fake = ops
+    browser.call("POST", "/api/console/login", {"password": "right-password"})
+    c = _conv(store, "AWB0001")
+    agent.handle(store, tms, c, "tomorrow morning")
+    agent.handle(store, tms, c, "yes")
+    before = fake.bookings("AWB0001")
+    status, r = browser.call("POST", f"/api/console/conversations/{c}/correct",
+                             {"date": "2026-12-24", "slot": "morning", "reason": "checking"})
+    assert status == 200 and r["result"] == "unchanged" and r["code"] == "ALREADY_BOOKED"
+    assert fake.bookings("AWB0001") == before
+    browser.call("POST", f"/api/console/conversations/{c}/correct", {"date": "2026-12-24", "slot": "evening", "reason": "call"})
+    _, r2 = browser.call("POST", f"/api/console/conversations/{c}/correct", {"date": "2026-12-24", "slot": "evening", "reason": "call"})
+    assert r2["result"] == "unchanged" and fake.bookings("AWB0001") == before + 1
+    _, d = browser.call("GET", f"/api/console/conversations/{c}")
+    assert sum(1 for m in d["messages"] if m["sender"] == "person") == 1     # one apology, not two
+
+
+def test_a_correction_waits_for_the_chats_lock(ops):
+    """Round 41 EE5: the desk's correction takes the same per-chat lock as the agent."""
+    import threading
+    browser, store, tms, fake = ops
+    browser.call("POST", "/api/console/login", {"password": "right-password"})
+    c = _conv(store, "AWB0001")
+    agent.handle(store, tms, c, "tomorrow morning")
+    agent.handle(store, tms, c, "yes")
+    lock = agent._lock(c)
+    lock.acquire()
+    done = []
+    t = threading.Thread(target=lambda: done.append(browser.call("POST", f"/api/console/conversations/{c}/correct",
+                                                                 {"date": "2026-12-24", "slot": "evening", "reason": "call"})))
+    t.start()
+    t.join(1.0)
+    assert not done                                      # still waiting for the chat
+    lock.release()
+    t.join(5.0)
+    assert done and done[0][1]["result"] == "done"

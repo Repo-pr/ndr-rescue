@@ -12,7 +12,7 @@ import re
 import logging
 import threading
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import secrets
 
@@ -175,10 +175,12 @@ def start(store, tms, ndr, channel="eval"):
     """Open a conversation for one NDR. Returns (conversation_id, replies)."""
     conv_id = uuid.uuid4().hex
     brand = brands.get(store, ndr.get("brand"))
-    lang = ndr.get("customer", {}).get("preferred_language")
+    lang = (ndr.get("customer") or {}).get("preferred_language")
     lang = brands.language_for(brand, lang if lang in LANGS else "en")   # English if empty
     reason = ndr.get("reason_code") if ndr.get("reason_code") in REASONS else "CUSTOMER_NOT_REACHABLE"
-    first = (ndr.get("customer", {}).get("name") or "").split(" ")[0] or "there"
+    first = (((ndr.get("customer") or {}).get("name") or "").split(" ")[0] or "there")[:40]
+    if reason == "COD_NOT_READY" and not ndr.get("cod_amount"):
+        reason = "CUSTOMER_NOT_REACHABLE"        # a prepaid parcel: never "(Rs  cash on delivery)" or "pay online"
     silent = opted_out(store, tms.tenant, ndr["awb"])
     person = phone_hash(tms.tenant, (ndr.get("customer") or {}).get("phone")) if channel in PERSON_CHANNELS else None
     other = not silent and person_opted_out(store, tms.tenant, person, ndr["awb"])
@@ -205,7 +207,7 @@ def start(store, tms, ndr, channel="eval"):
         key += "_noreturn"
     elif reason == "COD_NOT_READY" and "prepaid" not in actions:
         key += "_noprepaid"
-    text = say(key, lang, name=first, brand=ndr.get("brand") or "your",
+    text = say(key, lang, name=first, brand=(ndr.get("brand") or "").strip() or "Dellivery",
                cod=ndr.get("cod_amount") or "", tone=brand)
     add_message(store, conv_id, "agent", text, f"opening for {reason}")
     return conv_id, [text]
@@ -256,7 +258,7 @@ def handle(store, tms, conv_id, text, now=None):
 
 
 def _brand_name(conv):
-    return (conv.get("brand") or "").strip() or "your"
+    return (conv.get("brand") or "").strip() or "Dellivery"          # never "your your parcel"
 
 
 def _confirm_rto(conv, lang):
@@ -867,6 +869,20 @@ def _address(tms, conv, found, plan):
 FINAL_STATUSES = ("DELIVERED", "RTO_CONFIRMED", "RTO_INITIATED", "RTO", "RETURNED", "CANCELLED", "LOST")
 
 
+def _still_ahead(next_attempt, later_day_only=False):
+    """A booked attempt that hasn't happened yet: a later day, or today before its slot ends.
+    later_day_only: the record is back at NDR, so today's attempt has already failed."""
+    if not next_attempt:
+        return True                                          # booked, but no date shown: treat it as booked
+    try:
+        day = date.fromisoformat(str(next_attempt.get("date")))
+    except ValueError:
+        return True
+    now = dates.now_ist()
+    ends = dates.SLOT_START.get(next_attempt.get("slot"), 18) + 4
+    return day > now.date() or (not later_day_only and day == now.date() and now.hour < ends)
+
+
 def _courier_changed(store, tms, conv):
     """Read the shipment once just before a write. "final" when it was delivered or returned, "booked_elsewhere"
     when someone other than us booked a new attempt. None when it is still waiting, or when the read fails
@@ -880,9 +896,17 @@ def _courier_changed(store, tms, conv):
     status = str(reply.body.get("status") or "").upper()
     if status in FINAL_STATUSES:
         return "final"
+    if status == "OUT_FOR_DELIVERY":
+        return "booked_elsewhere"                            # the rider already has it
+    nxt = reply.body.get("next_attempt") or {}
+    # A booking counts only while its slot is still ahead: after a second failure an old next_attempt
+    # left on the record means nothing. A re-attempt status with no date shown still counts as booked.
+    booked = _still_ahead(nxt, later_day_only=status == "NDR") if nxt else status == "REATTEMPT_SCHEDULED"
+    if not booked:
+        return None
     ours = store.rows("SELECT 1 FROM outbox WHERE tenant=? AND awb=? AND action='reattempt' LIMIT 1",
                       (conv["tenant"], conv["awb"]))
-    if (status == "REATTEMPT_SCHEDULED" or reply.body.get("next_attempt")) and not ours:
+    if not ours:
         return "booked_elsewhere"
     return None
 
@@ -1019,7 +1043,7 @@ def nudge(store, now=None, remind_after=None, handoff_after=120, only=None):
                 continue
             wait = remind_after if remind_after is not None else brands.get(store, c["brand"])["remind_after_min"]
             if c["reminders"] == 0 and quiet >= timedelta(minutes=wait) and 8 <= now.hour < 21:
-                text = say("reminder", conv["lang"], name=conv["first_name"], brand=conv["brand"] or "your")
+                text = say("reminder", conv["lang"], name=conv["first_name"], brand=_brand_name(conv))
                 conv["reminders"] = 1
                 save(store, conv)
                 add_message(store, conv["id"], "agent", text, "no reply: the one reminder")

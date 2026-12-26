@@ -444,11 +444,15 @@ def correct(conv_id: str, body: Correction, request: Request):
     if not body.reason.strip():
         raise HTTPException(422, "Say why, so the timeline explains it")
     tms = request.app.state.make_tms(conv["tms_key"])
-    result = outbox.correct(store, tms, conv["awb"], body.date, body.slot, body.reason.strip(), by="ops")
-    if result.result == "done" and conv["state"] != "opted_out":
-        text = say("corrected", conv["lang"], date=date_words(body.date, conv["lang"]),
-                   slot=slot_words(body.slot, conv["lang"]))
-        agent.add_message(store, conv_id, "person", text, f"slot corrected by ops: {body.reason.strip()}")
+    # The same per-chat lock as the agent: a YES finishing at this moment can't leave the customer
+    # reading a slot the courier no longer holds.
+    with agent._lock(conv_id):
+        conv = _conv(store, conv_id)
+        result = outbox.correct(store, tms, conv["awb"], body.date, body.slot, body.reason.strip(), by="ops")
+        if result.result == "done" and conv["state"] != "opted_out":
+            text = say("corrected", conv["lang"], date=date_words(body.date, conv["lang"]),
+                       slot=slot_words(body.slot, conv["lang"]))
+            agent.add_message(store, conv_id, "person", text, f"slot corrected by ops: {body.reason.strip()}")
     return {"result": result.result, "code": result.code}
 
 

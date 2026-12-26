@@ -310,7 +310,23 @@ since the chat began, or someone other than us booked a new attempt, nothing is 
 that nothing was changed and a person checks it with them. Our own earlier booking can still be changed. If the
 read fails, the write goes ahead as before (the outbox and the courier's own checks still apply).
 
+A booking on the record counts only while its slot is still ahead: after a second failure (status back to NDR)
+an old date left there means nothing. "Out for delivery" is held too, because the rider already has it.
+
 **Why:** the real sandbox accepted a re-attempt after a confirmed return and reopened the shipment, so our own
 "a return is final" check, which sees only our writes, was not enough.
 
 **Where:** `_courier_changed()` in `app/agent.py`; tests in `tests/test_courier_changed.py`.
+
+## Small things that could break a real day (26 Dec, night)
+
+- **One bad record never stops the run:** a courier record with no NDR id, no AWB or no customer is skipped and
+  logged; polling and outreach carry on with the rest, and a chat that couldn't start is tried again next time.
+- **The desk and the agent take turns on a chat:** a slot correction waits for a YES that is still being written,
+  so the customer never reads a slot the courier no longer holds. Correcting to the slot already booked, or
+  pressing it twice, sends nothing and sends no apology.
+- **Hidden characters:** "ＳＴＯＰ" in full-width letters, or STOP with a zero-width space inside, is still STOP.
+- **Prepaid parcels and missing brands:** a prepaid parcel never gets a "cash on delivery" opening, and a missing
+  brand never gives "your your parcel". A 3,000-letter name is cut.
+- **Bad requests are not server errors:** JSON nested thousands deep gets a 422, and a TMS key with a line break
+  gets a 401.

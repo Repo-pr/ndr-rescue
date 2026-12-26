@@ -8,6 +8,7 @@ POST /api/eval/conversations/{id}/messages   {"text"}
      -> {"messages": [{"text"}]}   (after acting on it, TMS write-back included)
 """
 import logging
+import re
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
@@ -34,7 +35,11 @@ def _messages(texts):
 
 @router.post("/api/eval/conversations")
 def start_conversation(body: Start, request: Request):
-    store, tms = request.app.state.store, request.app.state.make_tms(body.tms_api_key)
+    key = body.tms_api_key.strip()
+    if not re.fullmatch(r"[\x21-\x7e]{1,200}", key):
+        # A key with a line break or other hidden characters can't be sent as a header: say so, never a 500.
+        raise HTTPException(401, "That TMS key is not valid.")
+    store, tms = request.app.state.store, request.app.state.make_tms(key)
     try:
         ndr = tms.ndr(body.awb)
     except TMSUnavailable:

@@ -32,9 +32,16 @@ HINGLISH_WORDS = {
 }
 
 
+FULL_WIDTH = {cp: cp - 0xFEE0 for cp in range(0xFF01, 0xFF5F)} | {0x3000: 0x20}   # "ＳＴＯＰ" -> "STOP"
+
+
 def clean(text):
     """Lower case, one form for each letter, Hindi and Tamil digits as 0-9."""
-    text = unicodedata.normalize("NFC", text or "").translate(NATIVE_DIGITS)
+    text = unicodedata.normalize("NFC", text or "").translate(NATIVE_DIGITS).translate(FULL_WIDTH)
+    # Invisible characters (zero-width spaces, direction marks, control codes) would hide "STOP" or "YES".
+    # The joiners Hindi and Tamil need inside words are kept.
+    text = "".join(ch if ch in "\u200c\u200d" else "" if unicodedata.category(ch) == "Cf"
+                   else " " if unicodedata.category(ch) == "Cc" else ch for ch in text)
     text = re.sub(r"\s+", " ", text).strip().lower()
     return join_pincode(text)
 

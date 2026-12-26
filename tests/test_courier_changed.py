@@ -46,3 +46,30 @@ def test_a_return_after_a_delivery_is_held_too(store, tms, fake):
     fake.ships["AWB0001"]["status"] = "DELIVERED"
     send(store, tms, c, "yes")
     assert [e["event"] for e in fake.ships["AWB0001"]["timeline"]] == ["DELIVERY_FAILED"]
+
+
+def test_a_second_failure_with_an_old_booking_left_on_the_record_still_books(store, tms, fake):
+    """Round 49 LL1: status back to NDR, next_attempt yesterday: the old date means nothing."""
+    fake.ships["AWB0001"].update(status="NDR", next_attempt={"date": "2026-12-22", "slot": "evening"})
+    fake.ships["AWB0001"]["timeline"].append({"event": "REATTEMPT_SCHEDULED"})
+    before = fake.bookings("AWB0001")
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "tomorrow evening")
+    send(store, tms, c, "yes")
+    assert fake.bookings("AWB0001") == before + 1
+
+
+def test_a_desk_booking_that_already_passed_does_not_block(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "tomorrow evening")
+    fake.ships["AWB0001"].update(status="REATTEMPT_SCHEDULED", next_attempt={"date": "2026-12-22", "slot": "morning"})
+    send(store, tms, c, "yes")
+    assert agent.load(store, c)["state"] != "human"
+
+
+def test_out_for_delivery_is_held(store, tms, fake):
+    c, _ = begin(store, tms, fake)
+    send(store, tms, c, "tomorrow evening")
+    fake.ships["AWB0001"]["status"] = "OUT_FOR_DELIVERY"
+    send(store, tms, c, "yes")
+    assert fake.bookings("AWB0001") == 0 and agent.load(store, c)["state"] == "human"

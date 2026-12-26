@@ -617,7 +617,8 @@ async function openConv(id, quiet) {
     e.preventDefault();
     try { const r = await post(`/conversations/${id}/correct`, {date: $("cdate").value, slot: $("cslot").value, reason: $("creason").value});
           if (r.result === "done") { toast("Corrected, and the customer was told."); openConv(id, true); }
-          else { $("cmsg").className = "note no"; $("cmsg").textContent = "Not changed: " + (r.code || r.result); } }
+          else if (r.code === "ALREADY_BOOKED") { $("cmsg").className = "note"; $("cmsg").textContent = "Already booked for that day and time: nothing sent, the customer was not messaged."; }
+          else { $("cmsg").className = "note no"; $("cmsg").textContent = "Not changed: " + ({WRITE_ON_ITS_WAY: "a change is still on its way to the TMS, try again in a moment", RETURN_CONFIRMED: "the return is already confirmed"}[r.code] || r.code || r.result); } }
     catch (err) { $("cmsg").className = "note no"; $("cmsg").textContent = err.message; }
   };
 }

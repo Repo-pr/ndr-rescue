@@ -318,6 +318,10 @@ def correct(store, tms, awb, date, slot, reason, by):
         if any(r["action"] == "rto" and r["status"] == "done" for r in rows):
             return Outcome("conflict", "RETURN_CONFIRMED")
         old = [r for r in rows if r["action"] == "reattempt"]
+        if old and old[-1]["status"] == "done":
+            last = json.loads(old[-1]["payload"])
+            if last.get("date") == date and last.get("slot") == slot:
+                return Outcome("unchanged", "ALREADY_BOOKED")    # same day and slot: send nothing, tell nobody sorry
         if old:                                             # keep the rider's fixed lines from the booking
             prior = json.loads(old[-1]["payload"]).get("note") or ""
             lines = prior.split("NDR Rescue: customer confirmed.", 1)[1].strip() if "customer confirmed." in prior else ""

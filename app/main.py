@@ -36,6 +36,13 @@ def create_app(store=None, make_tms=None, run_jobs=None):
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store, app.state.make_tms = store, make_tms
 
+    from fastapi.responses import JSONResponse
+
+    @app.exception_handler(RecursionError)
+    async def too_deep(request, exc):
+        # JSON nested thousands of levels deep: a bad request, not a server error.
+        return JSONResponse({"detail": "The request body is nested too deeply."}, status_code=422)
+
     @app.get("/health")
     def health():
         return {"ok": True}

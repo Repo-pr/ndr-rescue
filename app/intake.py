@@ -59,9 +59,16 @@ def poll(store, tms, limiter=POLL_LIMITER):
         # Page 1 is read again at the end: items from page 2 may have shifted
         # onto it since the first read, and we must not miss them.
         body = _page(tms, page, limiter)
-        for ndr in body.get("data", []):
+        for ndr in body.get("data") or []:
+            # One bad record (no ndr_id or awb, a null customer) must never stop the rest of the walk.
+            if not isinstance(ndr, dict) or not ndr.get("ndr_id") or not ndr.get("awb"):
+                log.warning("poll: skipped a record with no ndr_id or awb")
+                continue
             seen.add(ndr["ndr_id"])
-            new += record(store, tms.tenant, ndr, "poll")
+            try:
+                new += record(store, tms.tenant, ndr, "poll")
+            except Exception:                                # noqa: BLE001
+                log.exception("poll: could not save NDR %s, skipped", ndr["ndr_id"])
     # NDRs no longer in the open list were closed (re-attempt booked or returned).
     # Only rows seen before this walk began: one the webhook added mid-walk is new, not closed.
     for row in store.rows("SELECT ndr_id, awb FROM ndrs WHERE tenant=? AND status='open' AND first_seen < ?",
@@ -130,7 +137,13 @@ def contact_next(store, tms, limit=20):
             store.change("UPDATE ndrs SET conversation_id=NULL WHERE tenant=? AND ndr_id=?",
                          (tms.tenant, row["ndr_id"]))     # try again next time
             continue
-        conv_id, _ = agent.start(store, tms, ndr, channel="chat")
+        try:
+            conv_id, _ = agent.start(store, tms, ndr, channel="chat")
+        except Exception:                                    # noqa: BLE001 - one bad record never stops the run
+            log.exception("contact: could not start a chat for %s, left for next time", row["awb"])
+            store.change("UPDATE ndrs SET conversation_id=NULL WHERE tenant=? AND ndr_id=?",
+                         (tms.tenant, row["ndr_id"]))
+            continue
         store.change("UPDATE ndrs SET conversation_id=? WHERE tenant=? AND ndr_id=?",
                      (conv_id, tms.tenant, row["ndr_id"]))
         timeline.add(store, tms.tenant, row["awb"], "contacted", conversation=conv_id,
