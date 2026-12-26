@@ -652,7 +652,10 @@ NATIVE_DATE = r"(\d{1,2})\s*(" + "|".join(sorted(NATIVE_MONTHS, key=len, reverse
 DAY_NUMBER = (r"\b(\d{1,2})(?:st|nd|rd|th)\b(?!\s*(floor|flr|cross|main|street|st\b|block|stage|phase|sector|lane|road|rd\b|avenue|ave\b))"
               r"|\bon (?:the )?(\d{1,2})\b(?!\s*(%|items?|pcs|rs|rupees|baje|bje|am|pm|o'?clock|[:.]\d))"
               r"|\b(\d{1,2})\s*(?:tarikh|tareekh|tarik|tareek)\b|(\d{1,2})\s*तारीख|(\d{1,2})\s*(?:ஆம்|ம்)?\s*தேதி"
-              r"|^\s*(\d{1,2})\s+(?:ko|को)\s+(?=(?:subah|dopahar|shaam|raat|morning|afternoon|evening|सुबह|दोपहर|शाम)\b)")
+              r"|^\s*(\d{1,2})\s+(?:ko|को)\s+(?=(?:subah|dopahar|shaam|raat|morning|afternoon|evening|सुबह|दोपहर|शाम)\b)"
+              # "come 25 evening": a number that can't be an hour (13 to 31) right before a slot word is a date
+              r"|(?<!flat )(?<!house )(?<!no )(?<!no\. )(?<!plot )(?<!room )(?<!door )(?<![\d/.-])\b(1[3-9]|2\d|3[01])\s+"
+              r"(?:(?:ko|को)\s+)?(?=(?:subah|dopahar|shaam|raat|morning|afternoon|evening|eve|सुबह|दोपहर|शाम|காலை|மதியம்|மாலை)\b)")
 
 
 def _days_in(clause, now):

@@ -933,8 +933,17 @@ def _short_answer(conv, plan, found, text, now):
     """A short answer to our own question about the day or time ("25", "24/12", "5 ke baad", "2", "anytime",
     "another day"). Only while we wait for a day or a slot, and only when the rules found nothing else in it.
     Returns a new `found`, or None. A day outside the window still gets the usual nearest offer."""
-    if conv["state"] != "open" or conv["reason"] == "ADDRESS_ISSUE" or plan.get("asked") \
-            or plan.get("action") not in (None, "reattempt"):
+    if conv["state"] == "confirm" and plan.get("action") == "reattempt" and plan.get("date") and plan.get("slot") \
+            and not plan.get("asked") and not any(k in found for k in ("day", "slot", "yes", "no", "stop", "handoff")):
+        # "Thu 24, evening" waits for YES and the customer writes "25": Friday 25, same slot, read back again.
+        m = _SHORT_DATE.fullmatch(text.strip().lower().strip(" .!।?"))
+        if m and not m.group(3) or (m and 1 <= int(m.group(3) or 0) <= 12):
+            got = read(f"on {int(m.group(1) or m.group(2))}", now)
+            if "day" in got:
+                return {**{k: v for k, v in found.items() if k != "address_line"}, "day": got["day"]}
+        return None
+    if conv["state"] != "open" or (conv["reason"] == "ADDRESS_ISSUE" and plan.get("action") != "reattempt") \
+            or plan.get("asked") or plan.get("action") not in (None, "reattempt"):
         return None
     if any(k in found for k in ("day", "slot", "stop", "stop_unsure", "yes", "no", "return", "prepaid", "handoff",
                                 "question", "address", "pincode_only", "wishes", "dispute", "off_topic", "abuse")):
@@ -1208,6 +1217,7 @@ def _done(conv, plan, out):
     # Address or prepaid: confirm it, then ask for a delivery slot.
     conv["state"], conv["plan"] = "open", None
     if action == "address":
+        conv["plan"] = {"action": "reattempt"}            # the address chat is over; next we need the day
         return [say("done_address", lang)]
     link = (out.response or {}).get("payment_link") or ""
     if not link.startswith("https://"):

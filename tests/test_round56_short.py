@@ -115,3 +115,37 @@ def test_anytime_with_no_day_asks(store, tms, fake):
     c, _ = begin(store, tms, fake, reason="CUSTOMER_NOT_AVAILABLE")
     send(store, tms, c, "anytime")
     assert agent.load(store, c)["state"] == "open"
+
+
+# Round 57 (UU1 to UU3)
+def test_pay_online_and_a_bare_date_keeps_the_date(store, tms, fake):
+    fake.ndrs["AWB0001"]["cod_amount"] = 499
+    c, _ = begin(store, tms, fake, reason="COD_NOT_READY")
+    send(store, tms, c, "pay online and come 25 evening")
+    after = en(send(store, tms, c, "yes"))
+    assert "25 Dec" in after and "evening" in after.lower(), after
+
+
+def test_a_bare_date_after_the_address_is_saved(store, tms, fake):
+    c, _ = begin(store, tms, fake, reason="ADDRESS_ISSUE")
+    send(store, tms, c, "Flat 7, Lake Road, near Metro Mall, 560038")
+    send(store, tms, c, "yes")
+    send(store, tms, c, "evening")
+    reply = en(send(store, tms, c, "26"))
+    assert "26 Dec" in reply and "full address" not in reply, reply
+
+
+def test_a_bare_date_changes_the_plan_waiting_for_yes(store, tms, fake):
+    c, _ = begin(store, tms, fake, reason="CUSTOMER_NOT_AVAILABLE")
+    send(store, tms, c, "tomorrow evening")
+    reply = en(send(store, tms, c, "25"))
+    assert "25 Dec" in reply and "evening" in reply.lower(), reply
+    send(store, tms, c, "yes")
+    assert fake.ships["AWB0001"]["next_attempt"] == {"date": "2026-12-25", "slot": "evening"}
+
+
+def test_flat_number_before_a_slot_is_not_a_date():
+    from datetime import datetime
+    from app import understand
+    from app.dates import IST
+    assert "day" not in understand.read("flat 25 evening", datetime(2026, 12, 23, 10, tzinfo=IST))

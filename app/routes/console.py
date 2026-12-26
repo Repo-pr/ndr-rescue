@@ -5,6 +5,8 @@ Data labels: source 'poll'/'webhook' = live NDRs, 'eval' = organisers' test
 chats, 'demo' = the failure lab. Metrics are shown per label, never mixed,
 and nothing is made up.
 """
+import csv
+import io
 import json
 import random
 import re
@@ -18,7 +20,7 @@ import threading
 
 from app.templates import ready_replies
 from app import pause, try_chat, what_happened
-from app import ai, agent, attempts, auth, brands, compare, config, intake, lab, lab_compare, outbox, privacy, scorecard, timeline
+from app import ai, agent, attempts, auth, brands, compare, config, dates, intake, lab, lab_compare, outbox, privacy, scorecard, timeline
 from app.tms import TMSUnavailable
 from app.templates import date_words, say, slot_words
 
@@ -175,6 +177,68 @@ def metrics(request: Request):
                            " AND source IN ('poll','webhook')")[0]
     out["live"]["open_ndrs"], out["live"]["rupees_at_risk"] = open_ndrs["n"], open_ndrs["rs"]
     return out
+
+
+def _report(store, label, day=None):
+    """Today's report for the desk lead: per brand, from what the scorecard already counts. Read only, and it
+    holds no names, phones or addresses. `day` is an IST date (YYYY-MM-DD); chats that began that day count."""
+    day = day or datetime.now(dates.IST).strftime("%Y-%m-%d")
+    start = datetime.fromisoformat(day).replace(tzinfo=dates.IST).astimezone(timezone.utc)
+    end = start + timedelta(days=1)
+    sources = [s for s, lab in LABEL.items() if lab == label] or ["-"]
+    marks = ",".join("?" * len(sources))
+    convs = store.rows(f"SELECT c.id, c.tenant, c.awb, c.state, n.brand, n.cod_amount FROM conversations c JOIN ndrs n"
+                       f" ON n.conversation_id = c.id WHERE n.source IN ({marks}) AND c.created_at >= ? AND c.created_at < ?",
+                       (*sources, start.isoformat(), end.isoformat()))
+    rescued = {(r["tenant"], r["awb"]) for r in store.rows(
+        "SELECT DISTINCT tenant, awb FROM outbox WHERE status='done' AND action IN ('reattempt','address','prepaid')")}
+    flagged = {(r["tenant"], r["awb"]) for r in store.rows("SELECT DISTINCT tenant, awb FROM attempt_flags")}
+    lost = {r["conversation_id"]: r["n"] for r in store.rows(
+        "SELECT conversation_id, COUNT(*) n FROM messages WHERE sender='customer' AND understood='Not understood'"
+        " GROUP BY conversation_id")}
+    rows = {}
+    for c in convs:
+        r = rows.setdefault(c["brand"] or "Not set", {"brand": c["brand"] or "Not set", "contacted": 0, "rescued": 0,
+                                                       "rupees_rescued": 0, "needs_person": 0, "checks": 0,
+                                                       "not_understood": 0})
+        key = (c["tenant"], c["awb"])
+        r["contacted"] += 1
+        if key in rescued:
+            r["rescued"] += 1
+            r["rupees_rescued"] += c["cod_amount"] or 0
+        r["needs_person"] += c["state"] == "human"
+        r["checks"] += key in flagged
+        r["not_understood"] += lost.get(c["id"], 0)
+    card = scorecard.build(store, sources)
+    return {"day": day, "label": label, "rows": sorted(rows.values(), key=lambda r: -r["contacted"]),
+            "per_rescue_rupees": card["cost"]["per_rescue_rupees"], "limit_rupees": card["cost"]["limit_rupees"]}
+
+
+def _cell(value):
+    """A CSV cell that a spreadsheet can never run as a formula (= + - @ at the start, also after a tab)."""
+    text = str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+@router.get("/report", dependencies=login_needed)
+def report(request: Request, label: str = "live", day: str | None = None):
+    if day and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise HTTPException(400, "day must be YYYY-MM-DD")
+    return _report(request.app.state.store, label, day)
+
+
+@router.get("/report.csv", dependencies=login_needed)
+def report_csv(request: Request, label: str = "live", day: str | None = None):
+    if day and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise HTTPException(400, "day must be YYYY-MM-DD")
+    rep_ = _report(request.app.state.store, label, day)
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["Brand", "Contacted", "Rescued", "Rupees rescued", "Needs a person", "Attempts to check", "Messages not understood"])
+    for r in rep_["rows"]:
+        w.writerow([_cell(r[k]) for k in ("brand", "contacted", "rescued", "rupees_rescued", "needs_person", "checks", "not_understood")])
+    return Response(out.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": f'attachment; filename="ndr-report-{rep_["day"]}-{label}.csv"'})
 
 
 @router.get("/where-it-works", dependencies=login_needed)
