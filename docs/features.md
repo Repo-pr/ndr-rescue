@@ -396,3 +396,15 @@ with a day in them ("Sunday Bazaar Road") are pieces.
 - deploy/update.sh writes the commit into app/VERSION before it builds. /health answers {"ok": true, "version": "..."},
   and the home page footer links "Live version ..." to that commit on GitHub, so the site and the repo can be matched.
 
+### Today's report (feature D)
+- In the console, "Today's report" shows per brand: contacted, rescued, value rescued, needs a person, attempts to check
+  and messages not understood, for chats that began today (IST), plus the cost per rescued shipment so far.
+- Print shows only the report. Save as CSV downloads the same table. The CSV starts with a byte-order mark so Excel
+  shows Hindi and Tamil names, and no cell can start a formula (= + - @). It holds no names, phones or addresses.
+- Only the four known tabs and a real date are accepted; anything else is refused with 400.
+
+### A yes with a number (round 61)
+- While "Thu 24, evening" waits for YES, "yes 25", "haan 25" or "25 yes" do not book Thursday: a day inside the window
+  moves the plan and reads it back; any other number asks again. "yes 24" books. House and flat numbers are ignored.
+- A bare "3" or "12" while a plan waits is not a date (it is outside today to 3 days ahead), so the plan stays.
+

@@ -35,10 +35,25 @@ def test_csv_downloads_with_a_header(ops):
     with browser.opener.open(f"http://127.0.0.1:{browser.port}/api/console/report.csv?label=live", timeout=30) as resp:
         body = resp.read().decode()
         assert resp.headers["Content-Type"].startswith("text/csv")
-    assert body.splitlines()[0].startswith("Brand,Contacted,Rescued")
+    assert body.lstrip("\ufeff").splitlines()[0].startswith("Brand,Contacted,Rescued")
 
 
 def test_csv_cells_never_start_a_formula():
     for bad in ("=HYPERLINK(1)", "+1", "-2", "@SUM(A1)", "\tx"):
         assert console._cell(bad).startswith("'")
     assert console._cell("Plum") == "Plum" and console._cell(3) == "3"
+
+
+def test_report_checks_the_day_and_the_tab(ops):
+    browser, *_ = ops
+    browser.call("POST", "/api/console/login", {"password": "right-password"})
+    assert browser.call("GET", "/api/console/report?day=2026-02-30")[0] == 400
+    assert browser.call("GET", "/api/console/report?label=evil")[0] == 400
+    assert browser.call("GET", "/api/console/report?day=2026-12-23")[0] == 200
+
+
+def test_csv_starts_with_a_byte_order_mark(ops):
+    browser, *_ = ops
+    browser.call("POST", "/api/console/login", {"password": "right-password"})
+    with browser.opener.open(f"http://127.0.0.1:{browser.port}/api/console/report.csv?label=live", timeout=30) as resp:
+        assert resp.read().startswith("\ufeff".encode())

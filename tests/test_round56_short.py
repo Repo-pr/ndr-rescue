@@ -149,3 +149,39 @@ def test_flat_number_before_a_slot_is_not_a_date():
     from app import understand
     from app.dates import IST
     assert "day" not in understand.read("flat 25 evening", datetime(2026, 12, 23, 10, tzinfo=IST))
+
+
+# Round 61 (XX1, XX2)
+@pytest.mark.parametrize("text, booked", [("yes 25", None), ("ok 25", None), ("haan 25", None), ("25 yes", None),
+                                          ("yes, 26", None), ("yes 24", "2026-12-24")])
+def test_a_yes_with_another_number_is_not_a_plain_yes(store, tms, fake, text, booked):
+    c, _ = begin(store, tms, fake, reason="CUSTOMER_NOT_AVAILABLE")
+    send(store, tms, c, "tomorrow evening")
+    send(store, tms, c, text)
+    got = (fake.ships["AWB0001"].get("next_attempt") or {}).get("date")
+    assert got == booked, (text, got)
+
+
+def test_yes_25_moves_the_plan_and_reads_it_back(store, tms, fake):
+    c, _ = begin(store, tms, fake, reason="CUSTOMER_NOT_AVAILABLE")
+    send(store, tms, c, "tomorrow evening")
+    reply = en(send(store, tms, c, "yes 25"))
+    assert "25 Dec" in reply and "YES" in reply.upper()
+    send(store, tms, c, "yes")
+    assert fake.ships["AWB0001"]["next_attempt"]["date"] == "2026-12-25"
+
+
+@pytest.mark.parametrize("text", ["3", "12"])
+def test_a_bare_number_outside_the_window_changes_nothing(store, tms, fake, text):
+    c, _ = begin(store, tms, fake, reason="CUSTOMER_NOT_AVAILABLE")
+    send(store, tms, c, "tomorrow evening")
+    send(store, tms, c, text)
+    send(store, tms, c, "yes")
+    assert fake.ships["AWB0001"]["next_attempt"]["date"] == "2026-12-24", text
+
+
+def test_yes_with_a_flat_number_keeps_the_plan(store, tms, fake):
+    c, _ = begin(store, tms, fake, reason="CUSTOMER_NOT_AVAILABLE")
+    send(store, tms, c, "tomorrow evening")
+    reply = en(send(store, tms, c, "yes flat 25"))
+    assert "25 Dec" not in reply, reply

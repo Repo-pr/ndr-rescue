@@ -1,6 +1,6 @@
-# Sample conversations: 300/300 correct (commit 91dde1a)
+# Sample conversations: 300/300 correct
 
-Run 26 Dec 2026 23:53 IST against the real TMS sandbox, through the real /api/eval endpoints, in 121 s.
+Run 27 Dec 2026 00:31 IST against the real TMS sandbox, through the real /api/eval endpoints, in 72 s.
 The 300 samples hold only about 130 different conversations, so this score proves less than it looks. Our own messier chats are scored in docs/messy-results.md.
 
 | Group | Correct |

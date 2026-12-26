@@ -220,24 +220,34 @@ def _cell(value):
     return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
 
 
+def _check_report(label, day):
+    """Only a known tab, and only a real date (2026-02-30 is not one)."""
+    if label not in ("live", "tester", "demo", "sample"):
+        raise HTTPException(400, "label must be live, tester, demo or sample")
+    if day:
+        try:
+            datetime.strptime(day, "%Y-%m-%d")
+        except ValueError:
+            raise HTTPException(400, "day must be a real date, YYYY-MM-DD")
+
+
 @router.get("/report", dependencies=login_needed)
 def report(request: Request, label: str = "live", day: str | None = None):
-    if day and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
-        raise HTTPException(400, "day must be YYYY-MM-DD")
+    _check_report(label, day)
     return _report(request.app.state.store, label, day)
 
 
 @router.get("/report.csv", dependencies=login_needed)
 def report_csv(request: Request, label: str = "live", day: str | None = None):
-    if day and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
-        raise HTTPException(400, "day must be YYYY-MM-DD")
+    _check_report(label, day)
     rep_ = _report(request.app.state.store, label, day)
     out = io.StringIO()
     w = csv.writer(out)
     w.writerow(["Brand", "Contacted", "Rescued", "Rupees rescued", "Needs a person", "Attempts to check", "Messages not understood"])
     for r in rep_["rows"]:
         w.writerow([_cell(r[k]) for k in ("brand", "contacted", "rescued", "rupees_rescued", "needs_person", "checks", "not_understood")])
-    return Response(out.getvalue(), media_type="text/csv",
+    # A byte-order mark first, so Excel shows Hindi and Tamil brand names correctly.
+    return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="ndr-report-{rep_["day"]}-{label}.csv"'})
 
 

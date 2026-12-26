@@ -193,6 +193,14 @@
     .page { padding:12px 12px 32px; }
     .msg { max-width:92%; }
   }
+  table.report { width:100%; border-collapse:collapse; font-size:14px; margin:8px 0; font-variant-numeric:tabular-nums; }
+  table.report th, table.report td { text-align:right; padding:6px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  table.report th:first-child, table.report td:first-child { text-align:left; min-width:90px; }
+  #reportPanel > :not(summary) { margin:0 16px 12px; }
+  #report { overflow-x:auto; }
+  #csvReport { text-decoration:none; color:inherit; display:inline-block; }
+  @media print { body.printing-report main > *:not(#reportPanel), body.printing-report > *:not(main) { display:none !important; }
+                 body.printing-report #reportPanel p:last-child { display:none; } }
 </style>
 </head>
 <body>
@@ -266,6 +274,13 @@
       <div class="cols" id="checkCols"></div>
     </details>
 
+    <details class="panel checkpanel" id="reportPanel">
+      <summary id="reportTitle">Today's report</summary>
+      <p class="small muted">Per brand, for chats that began today (IST). No names, phones or addresses.</p>
+      <div id="report"></div>
+      <p><button class="btn" type="button" id="printReport">Print</button>
+         <a class="btn" id="csvReport" href="/api/console/report.csv?label=live" download>Save as CSV</a></p>
+    </details>
     <details class="panel checkpanel" id="feedPanel">
       <summary id="feedTitle">Latest activity</summary>
       <ul class="feed" id="feed" aria-live="polite"></ul>
@@ -363,7 +378,7 @@ async function loadMetrics() {
     $("tiles").innerHTML = tiles.map(([k, v, why], i) => `<div class="tile" tabindex="0" aria-describedby="tip${i}">
       <div class="v">${esc(v)}</div><div class="k">${esc(k)} <span aria-hidden="true">ⓘ</span></div>
       <div class="tip" role="tooltip" id="tip${i}">${esc(why)}</div></div>`).join("");
-    loadChecks(); loadWorks(); loadFeed(); loadScore();
+    loadChecks(); loadWorks(); loadFeed(); loadScore(); loadReport();
     $("updated").textContent = "Updated " + new Date().toLocaleTimeString("en-IN", {hour: "numeric", minute: "2-digit"});
   } catch (err) { $("tiles").innerHTML = `<div class="tile"><span class="muted">Couldn't load the numbers. ${esc(err.message)}</span></div>`; }
 }
@@ -427,6 +442,25 @@ function feedWords(e) {   // one event in the feed, as a short sentence
     takeover: "A person took over", handback: "Handed back to the agent", agent_paused: "The desk paused the agent", agent_resumed: "The desk switched the agent back on", attempt_disputed: "Customer disputes the attempt",
     attempt_flagged: "Flagged for checking"})[e.kind] || e.kind.replaceAll("_", " ");
 }
+async function loadReport() {
+  try {
+    const r = await api("/report?label=" + label);
+    const sum = (k) => r.rows.reduce((a, x) => a + x[k], 0);
+    $("reportTitle").textContent = r.rows.length
+      ? `Today's report · ${sum("rescued")} rescued of ${sum("contacted")} contacted`
+      : "Today's report · nothing yet today";
+    $("csvReport").href = "/api/console/report.csv?label=" + encodeURIComponent(label);
+    $("report").innerHTML = r.rows.length ? `<table class="report"><thead><tr><th>Brand</th><th>Contacted</th><th>Rescued</th>
+      <th>Value rescued</th><th>Needs a person</th><th>To check</th><th>Not understood</th></tr></thead><tbody>
+      ${r.rows.map((x) => `<tr><td>${esc(x.brand)}</td><td>${x.contacted}</td><td>${x.rescued}</td><td>${rupees(x.rupees_rescued)}</td>
+        <td>${x.needs_person}</td><td>${x.checks}</td><td>${x.not_understood}</td></tr>`).join("")}</tbody></table>
+      <p class="small muted">Cost per rescued shipment so far: ${r.per_rescue_rupees == null ? "not yet" : "₹" + esc(r.per_rescue_rupees)}
+      (limit ₹${esc(r.limit_rupees)}).</p>` : `<p class="muted">No chats began today on this tab.</p>`;
+  } catch (err) { /* the report is extra; the rest of the console works without it */ }
+}
+$("printReport").onclick = () => { $("reportPanel").open = true; document.body.classList.add("printing-report"); window.print();
+                                   document.body.classList.remove("printing-report"); };
+
 async function loadFeed() {
   try {
     const feed = await api("/activity?label=" + label);

@@ -933,14 +933,28 @@ def _short_answer(conv, plan, found, text, now):
     """A short answer to our own question about the day or time ("25", "24/12", "5 ke baad", "2", "anytime",
     "another day"). Only while we wait for a day or a slot, and only when the rules found nothing else in it.
     Returns a new `found`, or None. A day outside the window still gets the usual nearest offer."""
-    if conv["state"] == "confirm" and plan.get("action") == "reattempt" and plan.get("date") and plan.get("slot") \
-            and not plan.get("asked") and not any(k in found for k in ("day", "slot", "yes", "no", "stop", "handoff")):
+    waiting = conv["state"] == "confirm" and plan.get("action") == "reattempt" and plan.get("date") \
+        and plan.get("slot") and not plan.get("asked")
+    if waiting and found.get("yes") and "day" not in found and not any(k in found for k in ("no", "stop", "handoff")):
+        # "yes 25" while Thu 24 waits: a yes with a number that isn't the waiting day is not a plain yes.
+        bare = re.sub(r"\b(flat|house|h\.?\s?no|no|plot|room|door|block|gali|sector)\.?\s*#?\s*\d+|#\s*\d+", " ", text.lower())
+        nums = [int(n) for n in re.findall(r"(?<![\d:.])\d{1,2}(?![\d:.])", bare)]
+        if nums and any(n != int(plan["date"][8:10]) for n in nums):
+            rest = {k: v for k, v in found.items() if k not in ("yes", "address_line")}
+            for n in nums:
+                got = read(f"on {n}", now)
+                if "day" in got and 0 <= got["day"] <= 3:
+                    return {**rest, "day": got["day"]}       # a day inside the window: move the plan, read it back
+            return rest                                     # anything else: ask again, book nothing
+    if waiting and not any(k in found for k in ("day", "slot", "yes", "no", "stop", "handoff")):
         # "Thu 24, evening" waits for YES and the customer writes "25": Friday 25, same slot, read back again.
+        # A bare number is a date only when that date is today to 3 days ahead; "3" or "12" changes nothing.
         m = _SHORT_DATE.fullmatch(text.strip().lower().strip(" .!।?"))
-        if m and not m.group(3) or (m and 1 <= int(m.group(3) or 0) <= 12):
+        if m and (not m.group(3) or 1 <= int(m.group(3)) <= 12):
             got = read(f"on {int(m.group(1) or m.group(2))}", now)
-            if "day" in got:
+            if "day" in got and 0 <= got["day"] <= 3:
                 return {**{k: v for k, v in found.items() if k != "address_line"}, "day": got["day"]}
+            return {k: v for k, v in found.items() if k != "address_line"}
         return None
     if conv["state"] != "open" or (conv["reason"] == "ADDRESS_ISSUE" and plan.get("action") != "reattempt") \
             or plan.get("asked") or plan.get("action") not in (None, "reattempt"):
