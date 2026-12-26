@@ -48,6 +48,20 @@ T = {
         "hi": "नमस्ते {name}, Dellivery से आपके {brand} पार्सल के बारे में संदेश है। पार्सल दरवाज़े पर नहीं लिया गया। क्या हम किसी और दिन दोबारा लाएँ, या इसे विक्रेता को वापस भेज दें?",
         "ta": "வணக்கம் {name}, உங்கள் {brand} பார்சல் பற்றி Dellivery-யிலிருந்து செய்தி. பார்சல் வாசலில் ஏற்கப்படவில்லை. வேறு ஒரு நாளில் மீண்டும் கொண்டு வரட்டுமா, அல்லது விற்பனையாளருக்குத் திருப்பி அனுப்பட்டுமா?",
     },
+    # The same openings for a brand that switched off returns or online payment: never offer what the
+    # brand doesn't allow, or the customer picks it and is only passed on.
+    "open_CUSTOMER_REFUSED_noreturn": {
+        "en": "Hi {name}, this is Dellivery about your {brand} parcel. It was not accepted at the door. Would you like us to try again on another day?",
+        "hinglish": "Namaste {name}, Dellivery se aapke {brand} parcel ke baare mein message hai. Parcel door par accept nahi hua. Kya hum kisi aur din dobara laayein?",
+        "hi": "नमस्ते {name}, Dellivery से आपके {brand} पार्सल के बारे में संदेश है। पार्सल दरवाज़े पर नहीं लिया गया। क्या हम किसी और दिन दोबारा लाएँ?",
+        "ta": "வணக்கம் {name}, உங்கள் {brand} பார்சல் பற்றி Dellivery-யிலிருந்து செய்தி. பார்சல் வாசலில் ஏற்கப்படவில்லை. வேறு ஒரு நாளில் மீண்டும் கொண்டு வரட்டுமா?",
+    },
+    "open_COD_NOT_READY_noprepaid": {
+        "en": "Hi {name}, this is Dellivery about your {brand} parcel (Rs {cod} cash on delivery). Cash was not ready at the door. When should we come again? Pick a day in the next 3 days (not Sunday) and morning, afternoon or evening.",
+        "hinglish": "Namaste {name}, Dellivery se aapke {brand} parcel (Rs {cod} cash on delivery) ke baare mein message hai. Delivery ke time cash ready nahi tha. Hum dobara kab aayein? Agle 3 din mein koi din (Sunday chhodkar) aur subah, dopahar ya shaam bataiye.",
+        "hi": "नमस्ते {name}, Dellivery से आपके {brand} पार्सल (Rs {cod} कैश ऑन डिलीवरी) के बारे में संदेश है। डिलीवरी के समय नकद तैयार नहीं था। हम दोबारा कब आएँ? अगले 3 दिनों में कोई दिन (रविवार छोड़कर) और सुबह, दोपहर या शाम बताइए।",
+        "ta": "வணக்கம் {name}, உங்கள் {brand} பார்சல் (Rs {cod} பணம் டெலிவரியில்) பற்றி Dellivery-யிலிருந்து செய்தி. டெலிவரியின் போது பணம் தயாராக இல்லை. மீண்டும் எப்போது வரட்டும்? அடுத்த 3 நாட்களில் ஒரு நாள் (ஞாயிறு தவிர) மற்றும் காலை, மதியம் அல்லது மாலை சொல்லுங்கள்.",
+    },
     "open_COD_NOT_READY": {
         "en": "Hi {name}, this is Dellivery about your {brand} parcel (Rs {cod} cash on delivery). Cash was not ready at the door. You can pay online instead and we will send a payment link, or we can come again on another day. Which would you like?",
         "hinglish": "Namaste {name}, Dellivery se aapke {brand} parcel (Rs {cod} cash on delivery) ke baare mein message hai. Delivery ke time cash ready nahi tha. Aap online pay kar sakte hain, hum payment link bhejenge, ya hum kisi aur din aa sakte hain. Aap kya chahenge?",

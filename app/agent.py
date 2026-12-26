@@ -169,7 +169,13 @@ def start(store, tms, ndr, channel="eval"):
     if silent:
         log.info("conversation %s: customer opted out earlier, staying silent", conv_id)
         return conv_id, []
-    text = say(f"open_{reason}", lang, name=first, brand=ndr.get("brand") or "your",
+    actions = (brand or brands.DEFAULT)["actions"]
+    key = f"open_{reason}"
+    if reason == "CUSTOMER_REFUSED" and "rto" not in actions:
+        key += "_noreturn"
+    elif reason == "COD_NOT_READY" and "prepaid" not in actions:
+        key += "_noprepaid"
+    text = say(key, lang, name=first, brand=ndr.get("brand") or "your",
                cod=ndr.get("cod_amount") or "", tone=brand)
     add_message(store, conv_id, "agent", text, f"opening for {reason}")
     return conv_id, [text]
@@ -422,7 +428,13 @@ def _decide(store, tms, conv, found, now, text=""):
         return [_done_line(store, conv)], f"not understood ({conv['unclear']}) after the booking: offered a person"
     # A numbered menu catches every sentence nobody thought of. The next message owns it.
     conv["plan"] = {**(conv["plan"] or {}), "asked": "menu"}
-    return [say("menu", lang)], f"not understood ({conv['unclear']}): steered back to the delivery with the numbered menu"
+    menu = say("menu", lang)
+    allowed = (conv.get("brand_cfg") or brands.DEFAULT)["actions"]
+    # A choice the brand switched off is left out; the other numbers keep their meaning (no renumbering).
+    for number, action in (("3", "rto"), ("2", "address")):
+        if action not in allowed:
+            menu = Said(re.sub(rf",\s*{number} [^,.।]*", "", menu), re.sub(rf",\s*{number} [^,.]*", "", menu.en))
+    return [menu], f"not understood ({conv['unclear']}): steered back to the delivery with the numbered menu"
 
 
 DIGITS = str.maketrans("०१२३४५६७८९௦௧௨௩௪௫௬௭௮௯", "01234567890123456789")

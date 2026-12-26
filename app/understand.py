@@ -650,8 +650,9 @@ def _slot_refused(text, m):
 
 # ---------------------------------------------------------------- address
 PIN_WORDS = r"(pincode|pin code|pin|zip|पिनकोड|पिन|பின்கோடு|பின்)"
-NEAR_BEFORE = r"^(near|landmark|opp\.?|opposite|behind|next to|beside)\s+"
-NEAR_AFTER = r"\s+(ke paas|ke pass|ke saamne|ke samne|के पास|के सामने|அருகில்|எதிரில்|எதிரே)$"
+NEAR_BEFORE = r"^(near|landmark|opp\.?|opposite|behind|next to|beside|above|below|in front of)\s+"
+NEAR_AFTER = (r"\s+(ke paas|ke pass|ke saamne|ke samne|ke peeche|ke piche|ke upar|ke neeche|ke bagal mein|"
+              r"के पास|के सामने|के पीछे|के ऊपर|அருகில்|எதிரில்|எதிரே|பின்னால்)$")
 INTRO = (r"^(my address (has )?changed[.,]?\s*(and )?(the |my )?new (one|address) is|(the )?new (one is|address( is)?:?)|"
          r"address badal gaya( hai)?[.,]?\s*naya (address|pata) hai|पता बदल गया( है)?[।,]?\s*नया पता है|"
          r"முகவரி மாறிவிட்டது[.,]?\s*புதிய முகவரி|"
@@ -681,15 +682,20 @@ def read_address(original):
     if ":" in text:                                   # "Full address: C-4, ..."
         text = text.rsplit(":", 1)[1]
     # Drop opening sentences with no digits ("The address is wrong.", "पता गलत है।").
-    sentences = re.split(r"(?<=[.।])\s+", text)
+    sentences = re.split(r"(?<=[.।])(?<![Nn][Oo]\.)(?<![Ss][Tt]\.)(?<![Rr][Dd]\.)\s+", text)   # "H.No. 14" is not two sentences
     while len(sentences) > 1 and not re.search(r"\d", sentences[0]):
         sentences.pop(0)
     text = " ".join(sentences).strip().rstrip(".।")
     text = re.sub(INTRO, "", text, flags=re.I)
     # "Tomorrow evening at Flat 7, ...": a day or time in front is not part of the address.
-    text = re.sub(r"^\s*(?:(?:tomorrow|today|day after tomorrow|kal|parso|aaj|morning|afternoon|evening|night|"
-                  r"subah|shaam|dopahar|monday|tuesday|wednesday|thursday|friday|saturday)[\s,]+)+(?:at|pe|par|on)?\s*",
-                  "", text, flags=re.I)
+    # Only when a joining word, a comma or a house number comes next: "Morning Glory Apartments" keeps
+    # its first word, "tomorrow evening, Flat 7" and "kal shaam 12 Nehru Street" don't.
+    when = (r"(?:tomorrow|today|day after tomorrow|kal|parso|aaj|morning|afternoon|evening|night|subah|shaam|"
+            r"dopahar|monday|tuesday|wednesday|thursday|friday|saturday)")
+    text = re.sub(rf"^\s*(?:{when}[\s,]+)*{when}\s*(?:(?:at|pe|par|on|ko)\s+|,\s*|(?=\d))", "", text, flags=re.I)
+    text = re.sub(r"^\s*ko\s+", "", text, flags=re.I)                 # "ko Flat 7, ..."
+    text = re.sub(r"[\s,]*\b(?:please|pls|(?:par|pe|pr) (?:bhejo|bhej do|bhejna|deliver karo|aa jao|aana)|"
+                  r"bhej do|bhejo|deliver karo|aa jao)\s*[.!]*\s*$", "", text, flags=re.I)
     # "..., not the old one" at the end is not part of the address either.
     text = re.sub(r"[\s,]*\b(?:not the old (?:one|address)|not old (?:one|address)|purana nahi|पुराना नहीं)\b\s*$",
                   "", text, flags=re.I)
@@ -697,7 +703,8 @@ def read_address(original):
     line_parts, landmark, pincode, bad_pin = [], None, None, None
     # "near post office pincode is 560041": no commas, so put them in before the pincode and the landmark.
     text = re.sub(rf"\s+(?={PIN_WORDS}\s*(?:is\s*|:\s*)?\d)", ", ", text, flags=re.I)
-    text = re.sub(r"(?<=\S)\s+(?=(near|landmark|opposite|opp\.|behind|next to|beside)\s)", ", ", text, flags=re.I)
+    text = re.sub(r"(?<=\S)\s+(?=(near|landmark|opposite|opp\.|behind|next to|beside|above|below)\s)", ", ", text, flags=re.I)
+    text = re.sub(r"\b(park|mandir|temple|school|masjid|church|hospital)\s+ke\s+(peeche|piche)\b", r"\1 ke peeche", text, flags=re.I)
     # "near metro 560038": the pincode is its own part (but "pincode 560038", "pin is 560038" stay together).
     text = re.sub(r"(\S+)\s+(?=\d{6}\b)",
                   lambda m: m.group(0) if re.fullmatch(rf"{PIN_WORDS}|is|:|-|,|\d+|code", m.group(1).strip(":-").lower())
@@ -707,7 +714,7 @@ def read_address(original):
     parts = [p.strip(" .।") for p in text.split(",") if p.strip(" .।")]
     # "deliver Friday evening", "कल शाम को आना": a time, not part of the address (the day is read elsewhere).
     parts = [p for p in parts if not _time_part(p)]
-    parts = [p for p in parts if not (read_wishes(p) and not re.search(r"\d", p))]   # "call before coming"
+    parts = [p for p in parts if not (read_wishes(p.lower()) and not re.search(r"\d", p))]   # "call before coming"
     # A phone number is never part of the address: "my number 98xxxxxxxx".
     parts = [p for p in parts if not re.search(r"(?<!\d)[6-9]\d{9}(?!\d)", p)
              and not re.fullmatch(r"(my\s+)?(number|phone|mobile|contact)(\s+(is|no\.?))?", p.strip().lower())]
@@ -762,11 +769,15 @@ TIME_WORDS = (r"\b(today|tomorrow|tmrw|tonight|day after|monday|tuesday|wednesda
 
 
 def _time_part(part):
-    """A comma part that only says when to come, with no house number or street word."""
+    """A comma part that only says when to come: nothing but day, time and joining words.
+    Any other word keeps the part ("Shaam Nagar", "सुबह अपार्टमेंट", "காலை மலர் குடியிருப்பு")."""
     low = part.lower()
-    street = r"\b(road|rd|street|st|lane|marg|nagar|colony|bazaar|bazar|market|sector|block|apts?|apartments?|society|chowk|gali)\b|रोड|मार्ग|नगर|गली|சாலை|தெரு|நகர்"
-    return bool(re.search(TIME_WORDS, low)) and not re.search(r"\d", low) and not re.search(HOUSE, low) \
-        and not re.search(street, low) and len(low.split()) <= 6
+    if not re.search(TIME_WORDS, low):
+        return False
+    rest = re.sub(TIME_WORDS, " ", low)
+    rest = re.sub(r"\b(at|pe|par|on|ko|ke|se|please|pls|ji|after|before|baje|o'?clock|the|in|this|next|day|"
+                  r"karo|kar|do|dena|jao|ya|or|and|aur|ok)\b|को|पर|या|और|ஆ|அல்லது", " ", rest)
+    return not re.sub(r"[\s,.!?:\-]+", "", rest)
 
 
 STREET = (r"\b(road|rd|street|st|lane|marg|nagar|colony|bazaar|bazar|market|sector|block|apts?|apartments?|society|chowk|"

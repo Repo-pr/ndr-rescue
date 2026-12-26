@@ -236,3 +236,24 @@ def test_more_ways_to_ask_for_a_person(text):
 def test_talking_already_happened_still_books():
     found = understand.read("customer care se baat ho gayi thi, parso shaam", FIXED_NOW)
     assert not found.get("handoff") and found.get("slot") == "evening"
+
+
+def _brand(store, actions):
+    from app import brands
+    brands.save(store, "Plum", "friendly", actions, ["en", "hinglish", "hi", "ta"])
+
+
+@pytest.mark.parametrize("lang", ["en", "hinglish", "hi", "ta"])
+def test_openings_never_offer_what_the_brand_switched_off(store, tms, fake, lang):
+    _brand(store, ["reattempt", "address"])
+    for reason, word in (("CUSTOMER_REFUSED", "return"), ("COD_NOT_READY", "online")):
+        c, first = begin(store, tms, fake, reason=reason, lang=lang)
+        en = first[0].en if hasattr(first[0], "en") else first[0]
+        assert word not in en.lower(), (reason, lang, en)
+
+
+def test_menu_leaves_out_a_switched_off_choice_without_renumbering(store, tms, fake):
+    _brand(store, ["reattempt", "address", "prepaid"])
+    c, _ = begin(store, tms, fake)
+    reply = send(store, tms, c, "zzzz qqqq")
+    assert "3 return" not in reply[-1] and "1 another day" in reply[-1] and "4 talk to a person" in reply[-1]
