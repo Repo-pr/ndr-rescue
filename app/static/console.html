@@ -93,7 +93,7 @@
   .feed { list-style:none; margin:0; padding:0 16px 12px; max-height:240px; overflow:auto; font-size:13px; }
   .feed li { display:flex; gap:10px; align-items:baseline; padding:5px 0; border-top:1px solid var(--line); flex-wrap:wrap; }
   .feed .t { color:var(--faint); min-width:110px; }
-  .score { padding:16px 18px; }
+  .score { padding:16px 18px; margin-bottom:16px; }
   .score h2 { font-size:16px; margin:0 0 12px; }
   .score h3 { font-size:13px; color:var(--muted); font-weight:600; margin:0 0 6px; text-transform:uppercase; letter-spacing:.04em; }
   .scorecols { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
@@ -352,13 +352,13 @@ async function loadMetrics() {
     const tiles = [   // [name, value, what it means]
       ["Contacted", m.contacted, "Customers we messaged about a failed delivery."],
       ["Resolved", m.resolved, "Chats that ended, or whose outcome (new slot, new address, online payment or return) is already in the TMS."],
-      ["Rescued", m.rescued + (m.rescued_pct == null ? "" : ` · ${m.rescued_pct}%`), "Resolved chats where the parcel stays with the customer: a new slot, a fixed address or paying online. Always part of Resolved. The % is of Contacted."],
+      ["Rescued" + (m.rescued_pct == null ? "" : ` (${Math.round(m.rescued_pct)}% of contacted)`), m.rescued, "Resolved chats where the parcel stays with the customer: a new slot, a fixed address or paying online. Always part of Resolved. The % is of Contacted."],
       ["Median time to resolve", time, "Half of resolved chats took less than this, from our first message to the outcome in the TMS."],
-      ["₹ rescued", rupees(m.rupees_rescued), "Cash-on-delivery value of the rescued parcels."],
+      ["Value rescued", rupees(m.rupees_rescued), "Cash-on-delivery value of the rescued parcels."],
       ["Needs a person" + (m.longest_wait_minutes == null ? "" : ` · longest wait ${m.longest_wait_minutes < 1 ? "under 1" : m.longest_wait_minutes} min`), m.needs_person,
        "Chats handed to the desk: damage, already paid, 'call me', or not understood three times. 'Longest' is how long the oldest of them has waited."]];
     if (label === "live") tiles.push(["Open NDRs", m.open_ndrs, "Failed deliveries in the TMS that are still open."],
-                                     ["₹ at risk", rupees(m.rupees_at_risk), "Cash-on-delivery value of the open NDRs."]);
+                                     ["Value at risk", rupees(m.rupees_at_risk), "Cash-on-delivery value of the open NDRs."]);
     $("tiles").innerHTML = tiles.map(([k, v, why], i) => `<div class="tile" tabindex="0" aria-describedby="tip${i}">
       <div class="v">${esc(v)}</div><div class="k">${esc(k)} <span aria-hidden="true">ⓘ</span></div>
       <div class="tip" role="tooltip" id="tip${i}">${esc(why)}</div></div>`).join("");
