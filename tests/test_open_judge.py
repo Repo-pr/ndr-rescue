@@ -1,14 +1,50 @@
 """The judge view with no password: open to look at, but never the organisers' test chats, and never a change."""
+import http.cookiejar
+import json
+import urllib.error
+import urllib.request
+
 import pytest
-from fastapi.testclient import TestClient
 
 from app import agent, auth, config, dates, intake
 from app.db import Store
 from app.main import create_app
 from tests.conftest import make_client
 from tests.fake_tms import FakeClock, FakeTMS
+from tests.test_eval_api import Server
 
 SECRET = "hidden tester words zzz"
+
+
+class Reply:
+    def __init__(self, status, body):
+        self.status_code, self.text = status, body.decode("utf-8", "replace")
+
+    def json(self):
+        return json.loads(self.text)
+
+
+class Web:
+    """A browser with its own cookies, over real HTTP."""
+
+    def __init__(self, server):
+        self.base = f"http://127.0.0.1:{server.port}"
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def _call(self, method, path, body=None):
+        req = urllib.request.Request(self.base + path, method=method, headers={"Content-Type": "application/json"},
+                                     data=None if body is None else json.dumps(body).encode())
+        try:
+            with self.opener.open(req, timeout=30) as resp:
+                return Reply(resp.status, resp.read())
+        except urllib.error.HTTPError as e:
+            return Reply(e.code, e.read())
+
+    def get(self, path):
+        return self._call("GET", path)
+
+    def post(self, path, json=None):
+        return self._call("POST", path, json or {})
 
 
 @pytest.fixture
@@ -32,11 +68,13 @@ def world(monkeypatch):
         store.change("UPDATE ndrs SET conversation_id=? WHERE awb=?", (ids[source], awb))
         agent.handle(store, tms, ids[source], SECRET if source == "eval" else "my number is 9812345678")
     store.change("UPDATE conversations SET state='human' WHERE id=?", (ids["eval"],))
-    return app, ids
+    server = Server(app)
+    yield server, ids
+    server.stop()
 
 
 def guest(app):
-    web = TestClient(app)
+    web = Web(app)
     assert web.post("/api/console/judge").status_code == 200
     return web
 
@@ -81,7 +119,7 @@ def test_the_opening_moment_is_midnight_in_india():
 
 def test_the_judge_password_still_shows_them(world):
     app, ids = world
-    web = TestClient(app)
+    web = Web(app)
     web.post("/api/console/login", json={"password": "judge-password"})
     assert web.get(f"/api/console/conversations/{ids['eval']}").status_code == 200
     web.post("/api/console/judge")                         # opening the free view never lowers a real login
@@ -111,7 +149,7 @@ def test_a_visitor_can_start_only_so_many_demos(world, monkeypatch):
 
 def test_it_can_be_switched_off(world, monkeypatch):
     monkeypatch.setattr(config, "OPEN_JUDGE", False)
-    web = TestClient(world[0])
+    web = Web(world[0])
     assert web.post("/api/console/judge").status_code == 403
     assert web.get("/api/console/ndrs").status_code == 401
 
