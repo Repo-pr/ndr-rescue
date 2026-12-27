@@ -91,7 +91,7 @@ erDiagram
 | `messages` | One message | `note` is the reason behind each agent reply. |
 | `outbox` | One change to the TMS | `idem_key` is unique and saved before sending. An index allows only one live booking per parcel. |
 | `events` | One step in a parcel's timeline | Found, saved, sent, result, takeover. |
-| `opt_outs` | One parcel's STOP | Checked before every message, for good. |
+| `opt_outs` | One customer's STOP (it covers all their parcels) | Checked before every message, for good. |
 | `brands`, `settings` | Settings from the console | Tone, allowed actions, languages; the pause switch. |
 | `ai_calls`, `attempt_flags` | One AI call; one disputed attempt | Tokens for the cost, never the text; attempts the customer disputes. |
 

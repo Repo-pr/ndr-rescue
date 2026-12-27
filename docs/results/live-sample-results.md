@@ -1,6 +1,6 @@
-# Sample chats on the live site, version 64000bd (from outside the server; 21 no-reply samples skipped): 279/279 correct
+# Sample chats on the live site, version 902fe25 (from outside the server; 21 no-reply samples skipped): 279/279 correct
 
-Run 26 Dec 2026 23:38 IST against the real TMS sandbox, through the real /api/eval endpoints of the live app, in 292 s.
+Run 27 Dec 2026 20:48 IST against the real TMS sandbox, through the real /api/eval endpoints of the live app, in 295 s.
 The 300 samples hold only about 130 different conversations, so this score proves less than it looks. Our own messier chats are scored in docs/results/messy-results.md.
 
 | Group | Correct |

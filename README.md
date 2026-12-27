@@ -16,11 +16,11 @@ fixed, and writes the result into Dellivery's TMS exactly once. Built for India 
 
 | What | Result | Where |
 | --- | --- | --- |
-| Sample chats on the live site, 26 Dec 2026 (version 64000bd) | 279/279 | [live result](docs/results/live-sample-results.md) |
-| The 21 no-reply samples (need the server's clock, so run on the sandbox) | 300/300 with them, on the real sandbox, 26 Dec 2026 11:53 PM IST (commit 91dde1a) | [all 300](docs/results/sample-results.md) |
+| Sample chats on the live site, 27 Dec 2026 (version 902fe25) | 279/279 | [live result](docs/results/live-sample-results.md) |
+| The 21 no-reply samples (need the server's clock, so run on the sandbox) | 300/300 with them, on the real sandbox, 27 Dec 2026 9:04 PM IST (commit a00e3f2) | [all 300](docs/results/sample-results.md) |
 | 30 chats at the same moment on one TMS key, live (run twice, 25 Dec) | every write in the TMS exactly once (24 bookings, 6 returns) | [result](docs/results/live-load-results.md) |
 | Our own 35 harder chats (typos, emoji, mixed scripts) | 34/35 on 26 Dec (35/35 on 25 Dec): MESSY06 asks for "30 dec", now past the 3-day window, so the agent rightly offers 29 Dec instead of the 28 Dec the chat expected | [result](docs/results/messy-results.md) |
-| 50 new chats with complaints, committed before the first run | first try 49/50, after one fix 50/50; on the live site 50/50; on the real sandbox again 26 Dec (91dde1a) 50/50 | [first try](docs/results/new-chats-first-try.md), [now](docs/results/new-chats-results.md), [live](docs/results/live-new-chats-results.md) |
+| 50 new chats with complaints, committed before the first run | first try 49/50, after one fix 50/50; on the live site 50/50; on the real sandbox again 27 Dec (a00e3f2) 50/50 | [first try](docs/results/new-chats-first-try.md), [now](docs/results/new-chats-results.md), [live](docs/results/live-new-chats-results.md) |
 | New chats from a second AI session kept apart from the builder (same person, so not independent; made-up courier, rules only) | each set of 60 scored once, on its first run: 55/60 (23fd3cf), 59/60 (6601d36), and 56/60 on the final unseen set (5aeb56f, 27 Dec), with no wrong booking | [what it tested](docs/results/second-tester.md) |
 | Last review before submitting, 27 Dec: about 250 new chats, made-up courier, rules only, plus the live site by hand | no booking without a YES and no double booking. One plan read back the wrong day; about 35 replies were weak; on the live site one chat was passed to a person and then stayed silent. All fixed, each kind with a test | `tests/test_final_review.py`, `tests/test_carry_on.py` |
 | Automated tests | 2,140, on GitHub Actions on every push | `tests/` |

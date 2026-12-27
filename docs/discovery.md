@@ -68,7 +68,7 @@ city-pincode match, delivery success after the re-attempt (needs the courier's n
 | Risk | What we do |
 | --- | --- |
 | A wrong day is booked | Plan read back, YES first; the desk can correct it and the timeline shows why |
-| A parcel is booked twice | Same key on every retry, one live booking per parcel; checked against the TMS daily |
+| A parcel is booked twice | Same key on every retry, one live booking per parcel; the desk can compare any parcel with the TMS (a daily check is for week 1) |
 | A phrase is misread | Unclear means ask, then a menu, then a person; the console lists what we missed |
 | Customers ignore the chat | Reply rate by language in week 1; one reminder, then the desk |
 | One server stops | It restarts by itself and finishes saved writes; the database is copied daily |
