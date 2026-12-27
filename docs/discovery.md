@@ -49,7 +49,7 @@ see and take over any chat.
 ## 5. Decisions and trade-offs
 
 - **Rules first, AI last.** Rules can be explained line by line. The AI is asked only when they
-  understand nothing (8.6% of sample messages), returns a label, and has 5 seconds.
+  understand nothing (18 of 499 sample messages, 3.6%), returns a label, and has 5 seconds.
 - **Never guess.** A missing day or slot is asked for. A day the customer can't do is not the day.
 - **Save the write, then send it,** retrying with the same key; the minute job finishes it after a
   crash. Trade-off: when the TMS is down a write can take a minute, and we say "being processed".
