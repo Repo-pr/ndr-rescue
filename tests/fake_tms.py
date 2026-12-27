@@ -1,3 +1,4 @@
+import threading
 """A fake TMS that behaves like the real sandbox did in the probe.
 
 It plugs into tms.TMS as its `transport`, so tests never touch the network.
@@ -7,6 +8,9 @@ whose reply is lost (the case the brief warns about).
 import random
 import re
 from datetime import date, timedelta
+
+
+_KEY_LOCK = threading.RLock()
 
 
 class FakeClock:
@@ -121,6 +125,11 @@ class FakeTMS:
         return 404, {}, {"error": {"code": "NOT_FOUND"}}
 
     def _post(self, path, body, key):
+        # A real server handles one key atomically: two requests with the same key at the same moment book once.
+        with _KEY_LOCK:
+            return self._post_locked(path, body, key)
+
+    def _post_locked(self, path, body, key):
         if key and key in self.seen_keys:                  # replay: no new booking
             status, saved = self.seen_keys[key]
             return status, {"idempotent-replay": "true"}, saved

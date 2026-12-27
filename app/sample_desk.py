@@ -7,6 +7,7 @@ customer exists, and nobody is messaged. The rows are marked source "sample"
 console refuses to act on them.
 """
 import re
+import threading
 
 from app import agent, intake
 from app.tms import TMS, RateLimiter
@@ -43,6 +44,7 @@ class MadeUpTMS:
     def __init__(self):
         self.ships, self.keys = {}, {}
         self.applied = {}            # key -> how many times a write with that key changed the shipment
+        self._lock = threading.RLock()
 
     def __call__(self, method, url, headers, body, timeout):
         if m := re.search(r"/v1/pincodes/(\d+)$", url):
@@ -56,6 +58,10 @@ class MadeUpTMS:
                                                   "address": {"line1": "***", "pincode": None}})
         if method == "GET":
             return 200, {}, dict(ship)
+        with self._lock:                 # one key at a time, like a real server: two at once book once
+            return self._write(m, method, headers, body, ship)
+
+    def _write(self, m, method, headers, body, ship):
         key = headers.get("Idempotency-Key")
         if key in self.keys:
             return 200, {"idempotent-replay": "true"}, self.keys[key]      # same key: the first answer again
