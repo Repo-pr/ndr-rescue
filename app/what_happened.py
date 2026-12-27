@@ -47,8 +47,10 @@ def card(store, tms, conv, masked=True):
     def step(what, text, at=None):
         steps.append({"what": what, "text": hide(text or ""), "at": _when(at)})
 
+    said = (lambda t: privacy.mask_customer(t, parts)) if masked else (lambda t: t)
     for m in asked:
-        step("Customer wrote", f"{m['text']}  (understood: {m['understood'] or 'not recorded'})", m["created_at"])
+        steps.append({"what": "Customer wrote", "at": _when(m["created_at"]),
+                      "text": f"{said(m['text'])}  (understood: {hide(m['understood'] or 'not recorded')})"})
     if read_back:
         step("What we read back", read_back["text_en"] or read_back["text"], read_back["created_at"])
     if yes:

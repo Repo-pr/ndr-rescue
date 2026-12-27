@@ -298,7 +298,7 @@ def where_it_works(request: Request, label: str = "live"):
         c = ids.get(m["conversation_id"])
         plan = json.loads(c["plan"]) if c and c["plan"] else None
         parts = privacy.address_parts(plan)
-        text = privacy.mask_text(m["text"], parts)
+        text = privacy.mask_customer(m["text"], parts)
         if ai.may_hold_address(text):       # a message the agent couldn't read may hide an address: mask it all
             text = privacy.mask_words(text)
         not_understood.append({"conversation_id": m["conversation_id"], "awb": c["awb"] if c else "",
@@ -364,7 +364,7 @@ def conversation(conv_id: str, request: Request):
                         " WHERE tenant=? AND awb=? ORDER BY id", (conv["tenant"], conv["awb"]))
     for w in writes:
         w["payload"] = json.loads(w["payload"])
-    public = _public(conv)
+    public = _public(conv, request)
     events = timeline.show(store, conv["tenant"], conv["awb"])
     masked = _masked_for(request, conv_id)
     if masked:                      # phone numbers and addresses hidden unless "Show" was used
@@ -376,7 +376,8 @@ def conversation(conv_id: str, request: Request):
             for field in ("text", "note", "why", "text_en"):
                 if isinstance(m.get(field), str):
                     # Only a customer's own words can hold a name; "I am passing this on" is ours.
-                    m[field] = privacy.mask_text(m[field], parts, names=m.get("sender") == "customer")
+                    m[field] = (privacy.mask_customer(m[field], parts) if m.get("sender") == "customer"
+                                else privacy.mask_text(m[field], parts, names=False))
     ready = ready_replies(conv["lang"]) if conv["state"] == "human" and conv["lang"] != "en" else []
     return {"conversation": public, "messages": messages, "writes": writes, "masked": masked, "ready": ready,
             "timeline": events,
@@ -569,9 +570,16 @@ def _may_act(request, conv):
         raise HTTPException(403, "The judge login can act only on demo chats")
 
 
-def _public(conv):
-    """Everything about a conversation except the tester's TMS key."""
-    return {k: v for k, v in conv.items() if k != "tms_key"}
+def _public(conv, request=None):
+    """Everything about a conversation except the tester's TMS key. Only the ops login gets the customer's
+    private chat link (and the ids behind it) for a real chat: with that link anyone could answer as the
+    customer. Judges and visitors keep it only for demo chats, which they made themselves."""
+    out = {k: v for k, v in conv.items() if k != "tms_key"}
+    if getattr(getattr(request, "state", None), "role", "ops") != "ops" and conv.get("channel") != "demo":
+        for k in ("chat_token", "phone_hash", "tenant"):
+            out.pop(k, None)
+        out["link_hidden"] = True
+    return out
 
 
 # ---------------------------------------------------------------- demo chat and brands

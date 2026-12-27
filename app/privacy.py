@@ -6,7 +6,9 @@ full text presses "Show", gives a reason, and that is written on the timeline.
 """
 import re
 
-PHONE = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{9}(?!\d)")
+# A phone may be typed with spaces or dashes ("98123 45678") or in Hindi or Tamil digits.
+PHONE = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?[6-9](?:[\s-]?\d){9}(?!\d)")
+DIGITS = str.maketrans("०१२३४५६७८९௦௧௨௩௪௫௬௭௮௯", "01234567890123456789")
 PINCODE = re.compile(r"(?<!\d)(\d{3})\d{3}(?!\d)")
 WORD = re.compile(r"[^\s,./()-]+")
 
@@ -35,7 +37,8 @@ def _mask_name(m):
 
 def mask_text(text, parts=(), names=True):
     """Mask phones, pincodes and any known address part inside free text."""
-    text = PHONE.sub(lambda m: "••••••" + m.group()[-4:], text or "")
+    text = (text or "").translate(DIGITS)
+    text = PHONE.sub(lambda m: "••••••" + re.sub(r"\D", "", m.group())[-4:], text)
     text = EMAIL.sub("[email]", text)
     text = LINK.sub("[link]", text)                    # a link can carry a sign-in token
     text = COORDS.sub("[location]", text)              # map coordinates are an address
@@ -43,6 +46,20 @@ def mask_text(text, parts=(), names=True):
     for part in sorted({p for p in parts if p and len(p) > 2}, key=len, reverse=True):
         text = re.sub(re.escape(part), mask_words(part), text, flags=re.I)
     return mask_pin(text)
+
+
+def mask_customer(text, parts=()):
+    """A customer's own message, masked for a masked view. If the message held an address, the whole
+    text becomes "[address]": we mask by what was read in it, not only by what the plan holds now,
+    so an address the customer sent and later changed, or sent with a day, never shows."""
+    from app import understand                     # here, so privacy stays light to import
+    try:
+        found = understand.read_address(text or "")
+    except Exception:
+        found = None
+    if found and (found.get("line1") or found.get("pincode")):
+        return "[address]"
+    return mask_text(text, parts, names=True)
 
 
 def mask_address(d):
