@@ -154,7 +154,7 @@ Docker with automatic restart; the database lives on the server's disk with a da
   address, must answer one label from a fixed list, has 5 seconds, and never writes to the TMS or the
   customer: a label only picks a fixed reply, and every write still needs YES. Tests check each of
   these limits (`tests/test_chat_brands_ai.py`).
-- **In building it:** I led the project and made the decisions; Claude (Anthropic) wrote code, tests and
+- **In building it:** I led the project, made the decisions and wrote code; Claude (Anthropic) improvised and added code, tests and
   docs under my direction, and I checked every result.
 
 **What I did**
