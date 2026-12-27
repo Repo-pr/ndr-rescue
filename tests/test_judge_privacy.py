@@ -60,3 +60,25 @@ def test_a_customer_message_with_an_address_is_hidden_whole():
 def test_names_and_phones_still_masked_in_other_customer_messages():
     out = privacy.mask_customer("mera naam Ravi Kumar hai, number 98123 45678")
     assert "Ravi" not in out and "Kumar" not in out and "98123" not in out
+
+
+def test_names_in_any_case_and_our_read_back_of_an_address_are_masked():
+    for text in ("this is meenakshi sharma", "mera naam Meenakshi Sharma hai", "I am Meenakshi Sharma"):
+        out = privacy.mask_customer(text)
+        assert "eenakshi" not in out and "harma" not in out, out
+    parts = privacy.parts_from_messages(["i live at Flat 12B, Rose Villa, MG Road, come tomorrow evening"])
+    ours = privacy.mask_text("To confirm, the new address is: Flat 12B, Rose Villa, MG Road.", parts, names=False)
+    assert "Rose Villa" not in ours and "MG Road" not in ours, ours
+
+
+def test_the_judge_view_masks_names_and_addresses_everywhere_in_a_chat(world):
+    server, ids = world
+    store = server.app.state.store
+    tms = server.app.state.make_tms("")
+    for text in ("this is meenakshi sharma", "i live at Flat 12B, Rose Villa, MG Road, come tomorrow evening"):
+        agent.handle(store, tms, ids["poll"], text)
+    one = f"/api/console/conversations/{ids['poll']}"
+    for path in (one, one + "/what-happened"):
+        body = guest(server).get(path).text.lower()
+        for secret in ("meenakshi", "sharma", "rose villa", "mg road", "12345678"):
+            assert secret not in body, (path, secret)

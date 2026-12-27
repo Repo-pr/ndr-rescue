@@ -40,7 +40,8 @@ def card(store, tms, conv, masked=True):
     read_back = next((m for m in reversed(msgs) if m["sender"] == "agent" and yes and m["id"] < yes["id"]), None)
     sent = json.loads(first["payload"])
 
-    parts = privacy.address_parts(conv["plan"], sent) if masked else []
+    parts = (privacy.address_parts(conv["plan"], sent)
+             + privacy.parts_from_messages(m["text"] for m in msgs if m["sender"] == "customer")) if masked else []
     hide = (lambda t: privacy.mask_text(t, parts)) if masked else (lambda t: t)
     steps = []
 

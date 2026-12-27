@@ -368,7 +368,8 @@ def conversation(conv_id: str, request: Request):
     events = timeline.show(store, conv["tenant"], conv["awb"])
     masked = _masked_for(request, conv_id)
     if masked:                      # phone numbers and addresses hidden unless "Show" was used
-        parts = privacy.address_parts(conv["plan"], *[w["payload"] for w in writes])
+        parts = privacy.address_parts(conv["plan"], *[w["payload"] for w in writes]) + privacy.parts_from_messages(
+            m["text"] for m in messages if m["sender"] == "customer")
         public["plan"] = privacy.mask_address(conv["plan"])
         for w in writes:
             w["payload"] = privacy.mask_address(w["payload"])
@@ -376,7 +377,8 @@ def conversation(conv_id: str, request: Request):
             for field in ("text", "note", "why", "text_en"):
                 if isinstance(m.get(field), str):
                     # Only a customer's own words can hold a name; "I am passing this on" is ours.
-                    m[field] = (privacy.mask_customer(m[field], parts) if m.get("sender") == "customer"
+                    from_customer = m.get("sender") == "customer" or m.get("kind") == "message_customer"
+                    m[field] = (privacy.mask_customer(m[field], parts) if from_customer
                                 else privacy.mask_text(m[field], parts, names=False))
     ready = ready_replies(conv["lang"]) if conv["state"] == "human" and conv["lang"] != "en" else []
     return {"conversation": public, "messages": messages, "writes": writes, "masked": masked, "ready": ready,

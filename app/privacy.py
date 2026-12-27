@@ -16,7 +16,7 @@ WORD = re.compile(r"[^\s,./()-]+")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 LINK = re.compile(r"\bhttps?://\S+|\bwww\.\S+")
 COORDS = re.compile(r"(?<![\d.])-?\d{1,2}\.\d{4,8}\s*,\s*-?\d{1,3}\.\d{4,8}(?![\d.])")
-NAME = re.compile(r"(?i)\b(my name is|i am|i'm|mera naam|naam hai|मेरा नाम|என் பெயர்)\s+([^\s,.!?]+(?:\s+[^\s,.!?]+)?)")
+NAME = re.compile(r"(?i)\b(my name is|i am|i'm|this is|mera naam|naam hai|मेरा नाम|என் பெயர்)\s+([^\s,.!?]+(?:\s+[^\s,.!?]+)?)")
 
 
 def mask_words(text):
@@ -38,13 +38,14 @@ def _mask_name(m):
 def mask_text(text, parts=(), names=True):
     """Mask phones, pincodes and any known address part inside free text."""
     text = (text or "").translate(DIGITS)
+    # Known address parts first, while the text still reads as the customer typed it (a part may hold a phone).
+    for part in sorted({p.translate(DIGITS) for p in parts if p and len(p) > 2}, key=len, reverse=True):
+        text = re.sub(re.escape(part), mask_words(part), text, flags=re.I)
     text = PHONE.sub(lambda m: "••••••" + re.sub(r"\D", "", m.group())[-4:], text)
     text = EMAIL.sub("[email]", text)
     text = LINK.sub("[link]", text)                    # a link can carry a sign-in token
     text = COORDS.sub("[location]", text)              # map coordinates are an address
     text = NAME.sub(_mask_name, text) if names else text
-    for part in sorted({p for p in parts if p and len(p) > 2}, key=len, reverse=True):
-        text = re.sub(re.escape(part), mask_words(part), text, flags=re.I)
     return mask_pin(text)
 
 
@@ -75,6 +76,21 @@ def mask_address(d):
     if isinstance(out.get("note"), str):
         out["note"] = mask_text(out["note"])           # a rider note can carry a map link
     return out
+
+
+def parts_from_messages(texts):
+    """Every address part the customer ever sent, so our own read-backs of it are masked too, even when
+    the plan has moved on (a return after an address, an address sent with a day)."""
+    from app import understand
+    found = []
+    for text in texts:
+        try:
+            got = understand.read_address(text or "")
+        except Exception:
+            got = None
+        if got:
+            found += [got.get("line1"), got.get("landmark")]
+    return found
 
 
 def address_parts(*dicts):
