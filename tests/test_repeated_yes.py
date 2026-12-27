@@ -1,7 +1,7 @@
-"""Round 54 QQ1: the same yes sent again and again after a booking never sends the chat to a person."""
+"""The same yes sent again and again after a booking never sends the chat to a person."""
 import pytest
 from app import agent
-from tests.test_round13_14 import begin, send
+from tests.test_after_booking import begin, send
 
 
 @pytest.mark.parametrize("lang, yes", [("en", "yes"), ("hinglish", "haan"), ("hi", "हाँ"), ("ta", "ஆம்")])

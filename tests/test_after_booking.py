@@ -1,4 +1,4 @@
-"""Tester rounds 13 and 14: menu after a booking, menu number forms, one line while saving,
+"""Menu after a booking, menu number forms, one line while saving,
 and the rider-note findings N1 to N5."""
 import pytest
 

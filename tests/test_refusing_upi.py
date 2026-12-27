@@ -31,7 +31,7 @@ def test_asking_to_pay_online_still_works(text):
 
 @pytest.mark.parametrize("text", ["mujhe jhagda nahi chahiye", "kuch aur nahi chahiye, bas parcel de do", "मुझे झगड़ा नहीं चाहिए"])
 def test_a_no_about_something_else_does_not_start_a_return(store, tms, fake, text):
-    from tests.test_round13_14 import begin, send
+    from tests.test_after_booking import begin, send
     c, _ = begin(store, tms, fake, reason="CUSTOMER_REFUSED")
     reply = send(store, tms, c, text)
     row = store.rows("SELECT plan, state FROM conversations WHERE id=?", (c,))[0]
@@ -40,7 +40,7 @@ def test_a_no_about_something_else_does_not_start_a_return(store, tms, fake, tex
 
 @pytest.mark.parametrize("text", ["no", "nahi ji", "no thanks", "not interested", "இல்லை", "नहीं"])
 def test_a_plain_no_to_the_refused_opening_still_asks_to_confirm_a_return(store, tms, fake, text):
-    from tests.test_round13_14 import begin, send
+    from tests.test_after_booking import begin, send
     c, _ = begin(store, tms, fake, reason="CUSTOMER_REFUSED")
     send(store, tms, c, text)
     row = store.rows("SELECT plan, state FROM conversations WHERE id=?", (c,))[0]
@@ -50,7 +50,7 @@ def test_a_plain_no_to_the_refused_opening_still_asks_to_confirm_a_return(store,
 @pytest.mark.parametrize("text", ["I don't need this anymore", "no longer required", "nahi lunga", "ab zarurat nahi hai",
                                   "Not needed anymore", "mann badal gaya, nahi lena"])
 def test_not_needing_the_parcel_still_asks_to_confirm_a_return(store, tms, fake, text):
-    from tests.test_round13_14 import begin, send
+    from tests.test_after_booking import begin, send
     c, _ = begin(store, tms, fake, reason="CUSTOMER_REFUSED")
     send(store, tms, c, text)
     row = store.rows("SELECT plan, state FROM conversations WHERE id=?", (c,))[0]

@@ -62,15 +62,15 @@ above it.
 - `console.html`: the ops console. Plain HTML, CSS and JavaScript, no framework.
 - `chat.html`: the WhatsApp-style customer page, with quick-reply buttons and a typing state.
 
-## tests/ (2,125 tests)
+## tests/ (2,140 tests)
 
 - `fake_tms.py` behaves like the real TMS: replays by key, books twice on a new key, loses replies after
   saving, forgets a key after a 422, and can be made slow or down.
-- `test_tms.py`, `test_outbox.py`, `test_review_fixes.py`: retries, deadlines, never booking twice
+- `test_tms.py`, `test_outbox.py`, `test_never_twice.py`: retries, deadlines, never booking twice
   (900 confirms with lost replies, a crash between save and send).
 - `test_understand.py`, `test_agent.py`: every known trap and many messy chats.
 - `test_eval_api.py`, `test_webhook.py`, `test_console.py`: the web addresses over real HTTP.
-- `test_intake.py`, `test_jobs.py`, `test_step7.py`: intake, the minute job, chat page, brands, AI limits,
+- `test_intake.py`, `test_jobs.py`, `test_chat_brands_ai.py`: intake, the minute job, chat page, brands, AI limits,
   failure lab.
 - `data/messy_chats.jsonl`: 35 chats we wrote ourselves.
 

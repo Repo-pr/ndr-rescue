@@ -1,4 +1,4 @@
-"""Round 8 (26 Dec): last small batch on reading before the features."""
+"""Last small batch on reading before the features."""
 import pytest
 
 from app import understand

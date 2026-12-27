@@ -7,7 +7,7 @@ import pytest
 
 from app.dates import IST
 from app.understand import read
-from tests.test_step7 import _start, site  # noqa: F401  (pytest fixture)
+from tests.test_chat_brands_ai import _start, site  # noqa: F401  (pytest fixture)
 
 NOW = datetime(2026, 12, 23, 10, tzinfo=IST)
 PAGE = (Path(__file__).resolve().parent.parent / "app" / "static" / "chat.html").read_text(encoding="utf-8")

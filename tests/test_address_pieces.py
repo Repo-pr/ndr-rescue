@@ -1,7 +1,7 @@
-"""Round 51 NN1: an address typed one piece per message keeps every piece, in the order typed."""
+"""An address typed one piece per message keeps every piece, in the order typed."""
 import pytest
 from app import agent
-from tests.test_round13_14 import begin, send
+from tests.test_after_booking import begin, send
 
 
 def saved(fake):

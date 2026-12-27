@@ -72,7 +72,7 @@ def add_message(store, conv_id, sender, text, note=None, understood=None):
     store.change(f"UPDATE conversations SET {column}=? WHERE id=?", (_now(), conv_id))
 
 
-HANDOFF_EN = {"call_me": "wants a call", "bereavement": "a death in the family", "damaged": "says it is damaged",
+HANDOFF_EN = {"exchange": "wants an exchange", "call_me": "wants a call", "bereavement": "a death in the family", "damaged": "says it is damaged",
               "courier_misbehaved": "complains about the courier", "tampered_or_missing": "says it was opened or is missing",
               "extra_money": "says the courier asked for extra money", "talk_to_person": "wants a person"}
 
@@ -400,7 +400,7 @@ def _decide(store, tms, conv, found, now, text=""):
         key = "courier_asked_cod" if cod else "courier_asked"
         return [say(key, lang, cod=cod or "")], "customer reports the rider asked for money or an OTP: told not to pay more, a person takes it"
     if found.get("handoff"):
-        return _handoff(conv, f"hand to a person: {found['handoff']}", soft=found["handoff"] == "asked_for_person")
+        return _handoff(conv, f"hand to a person: {found['handoff']}", soft=found["handoff"] in ("asked_for_person", "exchange"))
 
     if found.get("dispute"):
         # B1: say sorry, record that they dispute the attempt, and still help them rebook.

@@ -15,7 +15,7 @@ def plan(store, c):
                                     "haan cancel kar do", "haan return kar do", "हाँ कैंसल करो", "हाँ वापस भेज दो",
                                     "ஆம் ரத்து செய்யுங்கள்", "aama cancel pannunga"])
 # A bare "cancel" after the return question now gets the question once more (hard chats A5: the same
-# request sent twice must not be the yes). See tests/test_hard_round1.py.
+# request sent twice must not be the yes). See tests/test_hard_chats.py.
 def test_yes_cancel_confirms_the_return(store, tms, fake, answer):
     c, _ = begin(store, tms, fake, reason="CUSTOMER_REFUSED")
     say(store, tms, c, "I don't want it")

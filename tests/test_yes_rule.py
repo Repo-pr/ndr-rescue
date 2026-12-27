@@ -1,4 +1,4 @@
-"""Round 38: one rule for YES (CC2), and names that sound like a time (CC1)."""
+"""One rule for YES (CC2), and names that sound like a time (CC1)."""
 from datetime import datetime
 import pytest
 from app import understand
@@ -25,7 +25,7 @@ def test_anything_else_is_not_a_clear_yes(text):
 
 
 def test_a_plain_haa_after_a_hinglish_read_back_books(store, tms, fake):
-    from tests.test_round13_14 import begin, send
+    from tests.test_after_booking import begin, send
     c, _ = begin(store, tms, fake, lang="hinglish")
     send(store, tms, c, "kal shaam")
     reply = send(store, tms, c, "haa")

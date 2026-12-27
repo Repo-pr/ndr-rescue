@@ -1,4 +1,4 @@
-"""Tester rounds 32 and 33: building and area names that look like days or times must survive.
+"""Building and area names that look like days or times must survive.
 
 The rule: every word of the address the customer typed is in what we save, apart from a fixed list
 (joining words, day and time words standing on their own, "please", "bhej do" and the like). A missing

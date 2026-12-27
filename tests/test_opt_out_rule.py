@@ -1,4 +1,4 @@
-"""Rounds 4 and 5 (26 Dec): opt-out by one simple rule, condolences, and addresses saved wrong."""
+"""Opt-out by one simple rule, condolences, and addresses saved wrong."""
 import pytest
 
 from app import understand

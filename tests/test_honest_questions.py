@@ -1,9 +1,9 @@
-"""Round 53 (PP1 to PP5): honest questions are answered, not treated as a report of a rider asking for money."""
+"""Honest questions are answered, not treated as a report of a rider asking for money."""
 import pytest
 from datetime import datetime
 from app import agent, understand
 from app.dates import IST
-from tests.test_round13_14 import begin, send
+from tests.test_after_booking import begin, send
 
 NOW = datetime(2026, 12, 23, 10, 0, tzinfo=IST)
 

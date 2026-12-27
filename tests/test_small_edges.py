@@ -1,4 +1,4 @@
-"""Round 41 EE4 and EE7: one bad record never stops the run; small edges never break a reply."""
+"""One bad record never stops the run; small edges never break a reply."""
 import json
 from datetime import datetime
 import pytest

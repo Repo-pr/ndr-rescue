@@ -144,3 +144,14 @@ def test_the_shipment_list_comes_before_the_scorecard():
     from pathlib import Path
     page = (Path(__file__).parent.parent / "app/static/console.html").read_text(encoding="utf-8")
     assert page.index('id="list"') < page.index('id="scorePanel"')
+
+
+@pytest.mark.parametrize("text, key, value", [
+    ("kal 7 baje ke baad aana", "slot", "evening"), ("tomorrow after 8", "slot", "evening"), ("kal subah 7 baje ke baad", "slot", "morning"),
+    ("tomorrow after 7 am", "slot", "morning"), ("veetla illa naalaiku, budhan kaalaila vaanga", "day", 1),
+    ("बंद करो ये मैसेज", "stop", True), ("exchange chahiye", "handoff", "exchange"), ("when will it come?", "question", "where"),
+    ("kab aayega", "question", "where"), ("पार्सल में क्या है", "question", "contents"), ("सामान नकली लग रहा है, वापस करो", "return", True),
+    ("कार्ड से दे सकते हैं?", "prepaid", True), ("थोड़ा कम करो पैसे", "money", True), ("लैंडमार्क गलत है", "address_wrong", True), ("thik h", "yes", True),
+])
+def test_everyday_replies(text, key, value):
+    assert read(text, NOW).get(key) == value

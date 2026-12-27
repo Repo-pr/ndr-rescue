@@ -186,7 +186,7 @@ CLEAR_YES_WORDS = set("""
 yes yeah yea yep yup ya yah yas ys ok okay okk k kk sure correct right confirm confirmed done fine perfect
 alright allright great good absolutely please pls plz thanks thank thanku thankyou thx thanx you u go ahead
 that thats its it is s book
-haan han haa ha haanji hanji hn hnji aam aama aamaa aamaam ye y hmm hm g krdo kr ji jee theek thik hai sahi bilkul kar do karo dijiye kijiye bhai bhaiya dhanyavaad
+haan han haa ha haanji hanji hn hnji aam aama aamaa aamaam ye y hmm hm h g krdo kr ji jee theek thik hai sahi bilkul kar do karo dijiye kijiye bhai bhaiya dhanyavaad
 dhanyawad shukriya acha accha achha
 हाँ हां हा हांजी हाँजी जी ठीक है ஆமாங்க ஆம் ஆமா ஆமாம் सही बिल्कुल कर दो दीजिए करो कीजिए धन्यवाद शुक्रिया अच्छा भाई कृपया
 ஆம் ஆமாம் ஆமா சரி சரிதான் சரிங்க ஓகே நன்றி aama aamaa aamam sari seri da saringa
@@ -262,7 +262,7 @@ YES = [r"^(yes|yeah|yep|yup|ya|ok|okay|okk|kk?|sure|correct|right|confirm|confir
        r"^(ஓகே|சரிங்க|saringa)", 
        r"^(ye+s+|yea+h?|yah|yas+|ys)\b",                       # "yess", "yesss", "yea"
        r"\b(yes|correct|confirm)\b", r"that'?s right", r"\bhaa?n\b", r"\bha\b", r"\bji\b",
-       r"\b(theek|thik) hai\b", r"\bsahi( hai)?\b", r"\bbilkul\b", r"\bkar do\b",
+       r"\b(theek|thik) (hai|h)\b", r"\bsahi( hai)?\b", r"\bbilkul\b", r"\bkar do\b",
        r"हाँ|हां|^जी|ठीक है|सही है|बिल्कुल", r"ஆம்|ஆமாம்|ஆமா|சரி",
        r"\b(aamaa?|aama|sari|seri|okay da|ok da)\b",
        r"^\s*(hn|hnji|hanji|aam|jee|ha+ bhai|हा)\s*(ji|bhai|bhaiya)?\s*[.!]*$"]   # typed on a phone, only as the whole reply
@@ -288,7 +288,7 @@ STOP = [r"^((please|pls|plz|kindly|ok|okay|bro|bhai)\s+)?(stop|unsubscribe|stop 
         rf"\b{MESSAGING}\b[^,.!?;।]{{0,25}}\b(band\s+(karo|kar\s*do|kardo|kar\s+dijiye|kijiye)|mat\s+bhejo)\b",
         r"\bbhejna band\b", r"(मैसेज|संदेश)\s*(मत\s*(भेज|कर)|भेजना\s*बंद|बंद\s*कर)",
         rf"\b(band|bandh)\s+(karo|kar\s+do|kijiye)\b.{{0,15}}\b{MESSAGING}\b",
-        r"நிறுத்து",
+        r"நிறுத்து", r"बंद\s*(करो|कर दो|कीजिए|करिए)[^,.!?।]{0,10}(मैसेज|मेसेज|संदेश)",
         # "remove my number", "take me off your list", "unsubscribe me"
         r"\b(remove|delete|erase)\b.*\b(my|this)\s+(number|no\.?|contact|mobile)\b",
         r"\btake me off\b|\bremove me from\b|^unsubscribe\b",
@@ -429,11 +429,11 @@ ABUSE += [r"\b(fuck\w*|bastards?|assholes?|bitch|bullshit|madarcho[dt]|mada?rcho
           r"चूतिया|मादरचोद|बहनचोद|हरामी|कमीने|कुत्ते|अबे साले", r"தேவடியா|புண்ட|ஓத்தா|நாயே"]
 MONEY = [r"\b(reduce|lower|less|cut)\b.{0,12}\b(price|amount|rate|cost|cod)\b|\bwaive\b|\bfor free\b",
          r"\b(price|rate|amount|paise|daam)\b.{0,12}\bkam\s+(kar\w*|do)\b|\bkuch kam (kar\w*|do)\b|\b(free|muft) (me|mein) (do|de)\b",
-         r"(दाम|कीमत|पैसे)\s*(थोड़[ाे]\s*)?कम", r"விலை.{0,8}குறை", r"\b(discount|refund|cashback|free delivery|money back|compensation)\b", r"\d+\s*%",
+         r"(दाम|कीमत|पैसे)\s*(थोड़[ाे]\s*)?कम|थोड़ा कम कर|कम करो पैसे", r"விலை.{0,8}குறை", r"\b(discount|refund|cashback|free delivery|money back|compensation)\b", r"\d+\s*%",
          r"\b(chhoot|chhut|chut)\b", r"छूट|रिफंड|पैसे वापस|डिस्काउंट", r"தள்ளுபடி|பணத்தை திருப்பி|ரீஃபண்ட்"]
 # "return kar do", "wapas bhej do", "रिटर्न कर दो", "return pannunga": asking for the return itself.
 RETURN_KAR = (r"\breturn (kar|karo|kardo|karna|karwa|karva|kijiye|pannu|pannunga|pannidunga|panniduga|pannidu)\b"
-              r"|\bwapas bhej|रिटर्न (कर|करो|करवा)|वापस भेज|ரிட்டர்ன் (பண்ணு|செய்)")
+              r"|\bwapas bhej|रिटर्न (कर|करो|करवा)|वापस (भेज|कर)|ரிட்டர்ன் (பண்ணு|செய்)")
 # "X nahi chahiye" is a return only when X is the parcel, the order, "this", "me" or nothing at all.
 _IT_HL = r"(?:parcel|order|saman|samaan|item|product|ye|yeh|yah|isko|ise|isse|mujhe|humein|hume|hamein|ab|bilkul|abhi)"
 NOT_WANTED_HL = rf"(?:^|[.!?,;]\s*|\b{_IT_HL}\s+)(?:{_IT_HL}\s+)*nahi?n? chahiye"
@@ -467,7 +467,7 @@ KEEP = [r"(do not|don'?t|dont|never) (cancel|return)",
         r"\bwhy would i (cancel|return)", r"\bno way\b", r"\bi (still )?(want|need) (it|this|the parcel|my parcel)\b",
         r"\bi need this\b", r"\b(cancel|return)\s+(nahi|nahin)\s+(kiya|kia|kara|kiya hai|kiya tha)\b",
         r"\bmujhe chahiye\b|\bchahiye mujhe\b", r"\bkisne (bola|kaha)\b", r"\bnot true\b",
-        r"\b(vendam|venam|venaam) ?nu (sollala|sollave illa|sonnathu illa)\b", r"\b(cancel|return)\s+(pannadh?ee?nga|panna vendam|pannatheenga|pannaadheenga)\b", r"मुझे चाहिए|किसने कहा", r"(कैंसल|कैन्सल|रद्द|वापस)\s*नहीं\s*किया",
+        r"\b(vendam|venam|venaam) ?nu (sollala|sollave illa|sonnathu illa)\b", r"\b(cancel|return)\s+(pannadh?ee?nga|panna vendam|pannatheenga|pannaadheenga)\b", r"मुझे चाहिए|अब चाहिए|किसने कहा", r"(कैंसल|कैन्सल|रद्द|वापस)\s*नहीं\s*किया",
         r"ரத்து செய்யவில்லை|கேன்சல் பண்ணல|வேண்டாம்னு சொல்லல|சொல்லவே இல்லை", r"\b(never|didn'?t|did not|not) (said|say) (to )?(return|cancel)", r"(do not|don'?t|dont|never) (send|ship) (it |the parcel |the order )?back",
         r"திருப்பி அனுப்ப(ாதீ|ாதே| வேண்டாம்|வேண்டாம்)", r"\bthirumbi anuppa(dh?ee?nga| vendam)\b", r"(do not|don'?t|dont) want to (cancel|return)",
         r"cancel mat|wapas mat|return mat",
@@ -477,7 +477,7 @@ PREPAID = [r"\bpay\b.{0,12}\b(on|by|through|from|via|using)\s+(my\s+)?(phone|mob
            r"\b(send|bhejo|bhej do|give|share|can you send)\b.{0,25}\b(link|qr)\b.{0,25}\b(pay|payment)\b",
            r"\blink\b.{0,10}\b(bhejo|bhej do|send)\b", r"\bscan\b.{0,10}\b(a |the )?qr\b.{0,25}\bpay",
            r"\b(online|upi|gpay|g pay|google ?pay|phone ?pe|paytm|payment link|pay link|pay now|card)",
-           r"ऑनलाइन|भुगतान|यूपीआई|गूगल ?पे|जी ?पे|फ़ोन ?पे|फोन ?पे|पेटीएम",
+           r"ऑनलाइन|भुगतान|यूपीआई|कार्ड से|गूगल ?पे|जी ?पे|फ़ोन ?पे|फोन ?पे|पेटीएम",
            r"ஆன்லைன்|செலுத்த|கூகுள் ?பே|ஜி ?பே|போன் ?பே|பேடிஎம்|யுபிஐ|யூபிஐ"]
 # Saying NO to paying online, or only asking about it, is not a wish to pay online.
 PREPAID_NO = [r"\bonline\s+(reviews?|order\w*|shopping|dekh\w*|store|site)\b", r"\b(don'?t|do not|not|never|no|can'?t|cannot)\s+(want( to)?\s+)?(use\s+|pay\s+(by\s+|via\s+|through\s+|with\s+)?)?(online|upi|gpay|card|pay online)\b",
@@ -569,6 +569,8 @@ HANDOFF = {
     "courier_misbehaved": [r"\b(misbehav\w*|rude|abused|harass\w*|threaten\w*|slapped|shouted)\b",
                            r"\b(badtameezi|badtamizi|gaali|gali di|dhamki)\b", r"बदतमीज़ी|बदतमीजी|गाली|धमकी|बदसलूकी",
                            r"மரியாதை இல்லாம|திட்டினா|மிரட்டினா|தவறாக நடந்த"],
+    # An exchange is the brand's to decide: a person takes it.
+    "exchange": [r"\b(exchange|replacement|replace)\b(?!\s+(offer|rate))", r"एक्सचेंज|बदलकर|बदल कर दो", r"மாற்றித் தர|எக்ஸ்சேஞ்ச்"],
     "call_me": [r"(?<!don't )(?<!dont )(?<!do not )(?<!never )\bcall me\b|\bphone me\b|give me a call",
                 r"(?<!mat )\b(call|phone) kar(o|iye|na)\b(?! mat)",
                 r"कॉल कर|फ़ोन कर|फोन कर", r"அழைக்கவும்|கால் பண்ண"],
@@ -579,16 +581,16 @@ ASK = {
     "link_real": [r"\b(link|qr)\b.{0,25}\b(real|genuine|safe|fake|asli|nakli|sahi|correct)\b", r"लिंक.{0,20}(असली|सही)"],
     "otp": [r"\botp\b", r"ओटीपी", r"ஓடிபி"],
     "scam": [r"\b(scam|fraud|froud|genuine|fake message|real message|spam)\b", r"\bdhokha\b",
-             r"धोखा|फ्रॉड|फ़्रॉड|असली है|नकली", r"மோசடி|ஏமாற்று|போலி"],
+             r"धोखा|फ्रॉड|फ़्रॉड|असली है|(?<!सामान )(?<!पार्सल )नकली", r"மோசடி|ஏமாற்று|போலி"],
     "bot": [r"\b(are|r) (you|u) (a |an )?(bot|robot|human|real person|machine|ai)\b",
             r"\b(bot|robot) (ho|hai|hain)\b|\b(tum|aap) (bot|robot)\b|\binsaan ho\b",
             r"(बॉट|रोबोट|इंसान) (हो|हैं)", r"ரோபோவா|பாட்டா|மனிதரா|\b(robot|bot)-?aa?\b"],
     "amount": [r"\bhow much\b", r"\b(kitna|kitne|kitni)\b.*\b(dena|dene|paise|pay|amount|rupay|rs)\b",
                r"कितने पैसे|कितना (देना|भुगतान)|कितनी रकम", r"எவ்வளவு|\b(evlo|evvalavu)\b"],
-    "where": [r"\bwhere\b.*\b(parcel|order|package|shipment)\b|\bwhere is it\b",
+    "where": [r"\bwhen (will|is|does)\b.{0,20}\b(come|coming|arrive|arriving|reach|delivered)\b|\bkab (tak )?(aa?yega|aayegi|aa?ega|milega|pahunchega)\b", r"कब (तक )?(आएगा|आयेगा|मिलेगा|पहुँचेगा)|எப்ப(ோது)? வரும்", r"\bwhere\b.*\b(parcel|order|package|shipment)\b|\bwhere is it\b",
               r"\b(parcel|order|saman|samaan)\b.*\bkahan\b", r"(पार्सल|ऑर्डर|सामान).*कहाँ", r"(பார்சல்|ஆர்டர்).*எங்கே|\benga irukk"],
     "contents": [r"\bwhat('?s| is) (in|inside)\b|\bwhat did i order\b", r"\bis ?(me|mein|main) kya (hai|h|tha)\b|इसमें क्या|இதுல என்ன|இதில் என்ன", r"\b(andar|mein) kya hai\b|\bkya hai (andar|isme)\b",
-                 r"अंदर क्या|क्या है अंदर|के अंदर", r"உள்ளே என்ன|க்குள் என்ன|\bulla enna\b"],
+                 r"(पार्सल|इस) में क्या है|अंदर क्या|क्या है अंदर|के अंदर", r"உள்ளே என்ன|க்குள் என்ன|\bulla enna\b"],
     "open_first": [r"\bopen\b.*\b(before|first)\b|\bcheck (it|the parcel) (before|first)\b",
                    r"\bpehle khol|khol ke dekh|kholke dekh", r"पहले खोल|खोलकर देख", r"திறந்து பார்|\bthirandhu paa?r"],
     "upi_courier": [r"\b(courier|delivery (boy|guy|person|agent)|rider)\b.*\b(upi|gpay|phonepe|paytm)\b|\b(upi|gpay|phonepe|paytm)\b.*\b(courier|delivery (boy|guy))\b",
@@ -607,7 +609,7 @@ WHO = [r"\bwho (is|are|r) (this|you|u|it)\b|\bwho'?s this\b|\bwhich (parcel|orde
 # "address galat hai", "I want to change my address": they want to fix it but gave no address yet.
 ADDRESS_WRONG = [r"\b(wrong|incorrect|old|new|different) address\b|\baddress\b.{0,12}\b(wrong|incorrect|changed|not correct|not right|galat|badal\w*|change)\b",
                  r"\b(change|update|correct|fix)\b.{0,12}\baddress\b|\b(pata|address) (galat|badal\w*|change)\b|\bgalat (pata|address)\b",
-                 r"पता.{0,8}(गलत|ग़लत|बदल)|(गलत|नया|नये|नए) पता", r"(முகவரி|அட்ரஸ்).{0,6}(தவறு|மாறி|மாற்ற|தப்பு)|(தவறான|புதிய|புது) (முகவரி|அட்ரஸ்)"]
+                 r"(लैंडमार्क|पिन ?कोड).{0,4}(गलत|ग़लत)|\b(landmark|pin ?code) (is )?(wrong|galat|incorrect)\b", r"पता.{0,8}(गलत|ग़लत|बदल)|(गलत|नया|नये|नए) पता", r"(முகவரி|அட்ரஸ்).{0,6}(தவறு|மாறி|மாற்ற|தப்பு)|(தவறான|புதிய|புது) (முகவரி|அட்ரஸ்)"]
 # "Cash nahi hai": offer to pay online instead (still asks YES).
 NO_CASH = [r"\b(no|not have|don'?t have|dont have|out of)\b.{0,8}\b(cash|money)\b", r"\b(cash|paise|paisa)\b.{0,8}\b(nahi|nahin)\b",
            r"(कैश|पैसे|नकद).{0,6}नहीं", r"(காசு|பணம்|கேஷ்).{0,3}இல்ல", r"\b(kaasu|panam|cash) illa\w*\b"]
@@ -676,7 +678,7 @@ DAY_WORDS = [
     (0, [r"\btoday\b", r"\btonight\b", r"\baaj\b", r"आज", r"இன்று|இன்னைக்கு|இன்னிக்கு", r"\b(inniki|innaikku|indru)\b"]),
 ]
 # "not tomorrow", "I can't tomorrow": English negations, anywhere in the part of the sentence.
-NEG_ANY = r"\b(not|cannot|can'?t|won'?t|unable|busy|out of town|out of station|don'?t|do not|instead of|anything but|except|at work|closed)\b"
+NEG_ANY = r"\b(not|cannot|can'?t|won'?t|unable|busy|out of town|out of station|don'?t|do not|instead of|anything but|except|at work|closed|vee?tt?u?la illa\w*)\b"
 # Hindi and Tamil put "not" AFTER the day: "kal nahi", "நாளை இல்லை". ("nahi, kal" is "no, tomorrow".)
 NEG_AFTER = (r"\b(nahi|nahin|nai|illa|illai|venam|venaam|vendam|vendaam|mudiyathu|mat|bahar|band hai|band h|band rahega|chutti|chhutti|ke badle|ki jagah)\b|"
              r"नहीं|न हो|मत|बाहर|की जगह|के बदले|இல்லை|வேண்டாம்|முடியாது|அனுப்பாதீ|அனுப்பாதே|பதிலா|பதில்|யாரும் இல்ல")
@@ -852,6 +854,8 @@ def _clock_slot(text, m=None):
         return None
     near = text[max(0, m.start() - 12): m.end() + 15]
     if has(near, AFTER_WORDS):           # free from this hour on
+        if mark != "am" and hour in (7, 8) and not re.match(r"\s*a\.?m\b", text[m.end():]):
+            return "evening"             # "7 baje ke baad": after work, not after sunrise
         for name, start, end in WINDOWS:
             if hour < end - 1:
                 return name

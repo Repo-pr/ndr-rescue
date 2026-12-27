@@ -1,8 +1,8 @@
-"""Rounds 50, 52 and 56: two wishes in one message, short answers to our own day and time questions, and what
+"""Two wishes in one message, short answers to our own day and time questions, and what
 comes after the customer has switched to paying online. Plus FF1 in the chat page."""
 import pytest
 from app import agent
-from tests.test_round13_14 import begin, send
+from tests.test_after_booking import begin, send
 
 
 def en(reply):

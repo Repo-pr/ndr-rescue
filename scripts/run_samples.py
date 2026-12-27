@@ -18,7 +18,7 @@ The "no reply" samples need the reminder job run forward, which only works on
 the server, so they are skipped. The rest are judged from the TMS and from the
 agent's replies, after a 2-minute wait for writes that met a TMS outage.
 
-Writes docs/sample-results.md (no customer names or phone numbers) and prints
+Writes docs/results/sample-results.md (no customer names or phone numbers) and prints
 every miss. Uses fresh sandbox keys, so it never touches anyone else's data.
 """
 import argparse
@@ -197,7 +197,7 @@ def main():
     parser.add_argument("samples")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--only", default="", help="comma-separated conversation ids")
-    parser.add_argument("--out", default="docs/sample-results.md")
+    parser.add_argument("--out", default="docs/results/sample-results.md")
     parser.add_argument("--title", default="Sample conversations")
     parser.add_argument("--show-text", action="store_true",
                         help="print customer lines in the misses (only for our own chats, never the pilot data)")
@@ -278,7 +278,7 @@ def write_report(results, seconds, args):
              "", f"Run {dates.now_ist():%d %b %Y %H:%M} IST against the real TMS sandbox, through the real "
              f"/api/eval endpoints{' of the live app' if getattr(args, 'base', '') or getattr(args, 'remote', '') else ''}, in {seconds:.0f} s.",
              ("The 300 samples hold only about 130 different conversations, so this score proves less than it "
-              "looks. Our own messier chats are scored in docs/messy-results.md." if "Sample" in args.title else
+              "looks. Our own messier chats are scored in docs/results/messy-results.md." if "Sample" in args.title else
               "Chats we wrote ourselves (tests/data/messy_chats.jsonl): typos, emoji, mixed scripts, insults with "
               "requests, split pincodes, Sunday and too-far dates. One expected answer was corrected after review: "
               "MESSY31 asks us to stop messaging, so opt-out is right."),

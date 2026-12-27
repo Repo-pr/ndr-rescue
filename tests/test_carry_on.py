@@ -6,7 +6,7 @@ import pytest
 
 from app import agent, ai, config, dates, privacy, sample_desk
 from app.db import Store
-from tests.test_last_review import NOW, chat
+from tests.test_final_review import NOW, chat
 
 
 @pytest.mark.parametrize("label", [None, *ai.LABELS])

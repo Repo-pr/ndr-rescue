@@ -8,7 +8,7 @@ and times three customer messages: a plain one ("kal shaam ko"), the YES
 that writes to the TMS, and a question after the booking. Each time is the
 whole round trip from this machine: network both ways, the agent, and for
 the YES the write to the TMS and its reply. It prints no key and no
-customer data, and writes docs/live-reply-times.md.
+customer data, and writes docs/results/live-reply-times.md.
 """
 import json
 import os

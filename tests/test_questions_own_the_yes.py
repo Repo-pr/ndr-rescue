@@ -1,4 +1,4 @@
-"""Round 7 (26 Dec): every question owns the next yes; a crash keeps STOP and YES on our side;
+"""Every question owns the next yes; a crash keeps STOP and YES on our side;
 small corrections never replace the whole address line."""
 import pytest
 

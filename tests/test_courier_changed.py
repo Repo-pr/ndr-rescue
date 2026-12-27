@@ -1,8 +1,8 @@
-"""Round 41 EE3: if the courier system changed the parcel between the opening and the YES (delivered, returned,
+"""If the courier system changed the parcel between the opening and the YES (delivered, returned,
 or rebooked by the desk), our YES must not overwrite it. One read of the shipment just before the write."""
 import pytest
 from app import agent
-from tests.test_round13_14 import begin, send
+from tests.test_after_booking import begin, send
 
 
 @pytest.mark.parametrize("status", ["DELIVERED", "RTO_CONFIRMED"])

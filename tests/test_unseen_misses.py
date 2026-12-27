@@ -1,4 +1,4 @@
-"""Round 62 (YY1 to YY4): the four misses of the tester's final unseen set, by rule."""
+"""The four misses of the tester's final unseen set, by rule."""
 import pytest
 from datetime import datetime
 from app import understand

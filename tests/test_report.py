@@ -1,7 +1,7 @@
 """Feature D: today's report for the desk lead, per brand, read only, and a CSV that a spreadsheet can't run."""
 from app.routes import console
 from tests.test_console import ops, _conv  # noqa: F401  (the fixture)
-from tests.test_round13_14 import send
+from tests.test_after_booking import send
 
 
 def test_report_needs_login(ops):

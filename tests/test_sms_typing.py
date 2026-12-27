@@ -1,4 +1,4 @@
-"""Round 36: replies typed the way phones send them. The reader folds spellings for READING only;
+"""Replies typed the way phones send them. The reader folds spellings for READING only;
 an address that will be saved keeps the customer's own letters."""
 from datetime import datetime
 import pytest

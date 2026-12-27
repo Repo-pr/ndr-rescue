@@ -421,6 +421,7 @@ def summary(conv, messages, writes):
                [str(v) for k, v in plan.items() if k not in ("action", "address", "soft", "asked") and v]
         lines.append("Waiting for yes on: " + ", ".join(bits))
     if why:
+        why = why.replace("YES: wrote reattempt", "customer said yes: re-attempt sent").replace("YES: wrote", "customer said yes: sent")
         lines.append(f"Agent's last reason: {why}")
     for w in writes:
         lines.append(f"{ACTION_WORDS.get(w['action'], w['action']).capitalize()}: {WRITE_WORDS.get(w['status'], w['status'])}"

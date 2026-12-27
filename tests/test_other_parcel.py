@@ -1,6 +1,6 @@
-"""Round 41 EE1: a request about another parcel is never carried out on this one (a return is final)."""
+"""A request about another parcel is never carried out on this one (a return is final)."""
 import pytest
-from tests.test_round13_14 import begin, send
+from tests.test_after_booking import begin, send
 
 OTHER = [("en", "this is my brother's number, his parcel is AWB0007, cancel his"), ("en", "reschedule AWB0009 for friday morning"),
          ("en", "return my second order not this one"), ("en", "the shoes one is mine, the other order send back"),
