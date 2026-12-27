@@ -24,6 +24,11 @@ WEBHOOK_TOKEN = os.environ.get("WEBHOOK_TOKEN", "")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 # A second login for judges: they can look and try demo chats, not change settings.
 JUDGE_PASSWORD = os.environ.get("JUDGE_PASSWORD", "")
+# "Open as a judge" with no password: what a judge sees, always masked. OPEN_JUDGE=0 switches it off.
+OPEN_JUDGE = os.environ.get("OPEN_JUDGE", "1") == "1"
+# The organisers' test chats join that view when submissions close (28 Dec, 00:00 IST), so judges find their
+# own tests there and no other contestant can read them while it still matters.
+TESTER_CHATS_OPEN_FROM = os.environ.get("TESTER_CHATS_OPEN_FROM", "2026-12-28T00:00:00+05:30")
 # Signs the login cookie. Empty means a new random one each start (everyone logs in again).
 SESSION_SECRET = os.environ.get("SESSION_SECRET", "")
 

@@ -74,16 +74,27 @@ def login(body: Login, request: Request, response: Response):
     return {"ok": True, "role": role}
 
 
+@router.post("/judge")
+def open_as_judge(request: Request, response: Response):
+    """The judge view with no password. See auth.py for what such a visitor can't see or do."""
+    if not config.OPEN_JUDGE:
+        raise HTTPException(403, "The judge view needs a password on this server")
+    if auth.role_of(request.cookies.get(auth.COOKIE)) not in ("ops", "judge"):      # never lowers a real login
+        response.set_cookie(auth.COOKIE, auth.make_token("guest"), max_age=auth.HOURS * 3600, httponly=True,
+                            secure=request.url.scheme == "https", samesite="strict")
+    return {"ok": True}
+
+
 @router.get("/session")
 def session(request: Request):
     """Is this browser logged in? Answers 200 either way, so opening the
     console before logging in leaves no error in the browser's console."""
-    return {"role": auth.role_of(request.cookies.get(auth.COOKIE))}
+    return {"role": auth.role_of(request.cookies.get(auth.COOKIE)), "open_judge": config.OPEN_JUDGE}
 
 
 @router.get("/me", dependencies=login_needed)
 def me(request: Request):
-    return {"role": request.state.role}
+    return {"role": request.state.role, "guest": request.state.guest, "hide_tester": request.state.hide_tester}
 
 
 @router.post("/logout")
@@ -110,6 +121,8 @@ def ndrs(request: Request, status: str = "open", reason: str = "", state: str = 
     if label:
         sources = [s for s, lab in LABEL.items() if lab == label] or ["-"]
         where.append(f"n.source IN ({','.join('?' * len(sources))})"), args.extend(sources)
+    if request.state.hide_tester:
+        where.append("n.source != 'eval'")               # the organisers' test chats stay private
     if q:
         where.append("n.awb LIKE ?"), args.append(f"%{q.strip()[:40]}%")
     if flagged:
@@ -134,6 +147,8 @@ def ndrs(request: Request, status: str = "open", reason: str = "", state: str = 
 def attempt_check(request: Request, label: str = ""):
     """Counts of attempts flagged for checking, by why, city and reason."""
     sources = [s for s, lab in LABEL.items() if lab == label] if label else None
+    if request.state.hide_tester and not sources:
+        sources = [s for s in LABEL if s != "eval"]
     return attempts.summary(request.app.state.store, sources or None)
 
 
@@ -333,6 +348,8 @@ def queue(request: Request):
                         " ORDER BY updated_at")
     for c in chats:
         c["label"] = LABEL.get(c["source"], "tester")
+    if request.state.hide_tester:
+        chats, writes = [c for c in chats if c["label"] != "tester"], []
     return {"chats": chats, "writes": writes}
 
 
@@ -561,6 +578,7 @@ def demo_chat(body: Demo, request: Request):
     anyone can try the customer side. Uses our own sandbox key."""
     if not config.TMS_API_KEY:
         raise HTTPException(409, "No TMS key on this server")
+    auth.guest_limit(request, "demo")
     store, tms = request.app.state.store, request.app.state.make_tms(config.TMS_API_KEY)
     made = tms._call("POST", "/v1/sandbox/ndr", {"reason_code": body.reason, "language": SANDBOX_LANG.get(body.language, "en"),
                                                  "customer_name": "Demo Customer"})
@@ -610,14 +628,16 @@ def start_lab(request: Request):
         raise HTTPException(409, "No TMS key on this server")
     if lab.LAST.get("state") == "running":
         raise HTTPException(409, "Already running")
+    auth.guest_limit(request, "lab")
     threading.Thread(target=lab.run, args=(request.app.state.store, config.TMS_BASE_URL, config.TMS_API_KEY),
                      daemon=True).start()
     return {"ok": True}
 
 
 @router.post("/lab/compare", dependencies=login_needed)
-def lab_compare_run():
+def lab_compare_run(request: Request):
     """The same failures against a simple retry and our outbox, on a pretend TMS in memory."""
+    auth.guest_limit(request, "compare")
     seed = random.randrange(1_000_000)
     return {"seed": seed, **lab_compare.run(seed=seed)}
 

@@ -154,7 +154,7 @@ def test_home_page_is_public_and_links_to_the_console_and_repo(api):
     server, _ = api
     with urllib.request.urlopen(f"http://127.0.0.1:{server.port}/", timeout=10) as resp:
         html = resp.read().decode()
-    assert resp.status == 200 and 'href="/console"' in html and "github.com/Repo-pr/ndr-rescue" in html
+    assert resp.status == 200 and 'href="/console?judge"' in html and "github.com/Repo-pr/ndr-rescue" in html
     assert not re.search(r"\b[6-9]\d{9}\b", html)          # no phone numbers
 
 

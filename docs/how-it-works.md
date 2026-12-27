@@ -33,7 +33,7 @@ above it.
 | `intake.py` | Finds NDRs by polling (last page first) and the webhook, and starts one chat per NDR. | Walking backwards means an NDR closing mid-walk can never make us skip one. |
 | `jobs.py` | Runs every minute: finish pending writes, tell customers, one reminder then a person, intake. | It runs once at start-up too, so writes left by a crash are finished at once. |
 | `lab.py` | The failure lab: books demo parcels while losing replies on purpose, then counts bookings in the TMS. | Proof you can watch, on demo data only. |
-| `auth.py` | Console login: the desk password or the judge password, then a signed cookie. Five wrong tries lock you out for 10 minutes. | The cookie holds the expiry, the role and a signature, so a judge cookie can't be edited into a desk one. |
+| `auth.py` | Console login: the desk password or the judge password, then a signed cookie. Anyone can open the judge view with no password, with the organisers' test chats once submissions close. Five wrong tries lock you out for 10 minutes. | The cookie holds the expiry, the role and a signature, so a judge cookie can't be edited into a desk one. |
 | `main.py` | Builds the web app and plugs in all routes. Start it with `uvicorn app.main:app`. `/health` also says which commit is live (from `app/VERSION`, which `deploy/update.sh` writes). | One worker only, because the locks live in this one process. |
 | `main_paths.py` | Where the HTML pages are. | Kept apart so routes can import it without a loop. |
 | `privacy.py` | Hides phone numbers and addresses on the console: the last 4 digits of a phone, the first letter of each word, the first 3 digits of a pincode. Links become [link] and map coordinates [location]. | Seeing the full text needs a reason, and the reason is written on the timeline. The judge view is always masked. |
@@ -62,7 +62,7 @@ above it.
 - `console.html`: the ops console. Plain HTML, CSS and JavaScript, no framework.
 - `chat.html`: the WhatsApp-style customer page, with quick-reply buttons and a typing state.
 
-## tests/ (2,092 tests)
+## tests/ (2,101 tests)
 
 - `fake_tms.py` behaves like the real TMS: replays by key, books twice on a new key, loses replies after
   saving, forgets a key after a 422, and can be made slow or down.

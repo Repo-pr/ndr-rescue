@@ -175,7 +175,7 @@ def judge(ops, monkeypatch):
 
 def test_judge_can_look_at_everything(judge):
     browser, store, *_ = judge
-    assert browser.call("GET", "/api/console/me") == (200, {"role": "judge"})
+    assert browser.call("GET", "/api/console/me") == (200, {"role": "judge", "guest": False, "hide_tester": False})
     for path in ("/api/console/ndrs", "/api/console/metrics", "/api/console/queue", "/api/console/brands",
                  f"/api/console/conversations/{_conv(store, 'AWB0001')}"):
         assert browser.call("GET", path)[0] == 200
@@ -238,9 +238,9 @@ def test_rescued_is_always_part_of_resolved(ops):
 
 def test_session_answers_without_login(ops):
     browser, *_ = ops
-    assert browser.call("GET", "/api/console/session") == (200, {"role": None})
+    assert browser.call("GET", "/api/console/session") == (200, {"role": None, "open_judge": True})
     browser.call("POST", "/api/console/login", {"password": "right-password"})
-    assert browser.call("GET", "/api/console/session") == (200, {"role": "ops"})
+    assert browser.call("GET", "/api/console/session") == (200, {"role": "ops", "open_judge": True})
 
 
 def test_demo_still_works_when_the_sandbox_cannot_make_a_parcel(ops, monkeypatch):

@@ -178,6 +178,7 @@
   }
   /* Phones: 16px fields so iPhones don't zoom in, and room for thumbs. */
   @media (max-width: 600px) {
+    #roleBadge { display:none; }            /* no room beside the buttons */
     input, select, textarea { font-size:16px; }
     .btn { min-height:40px; }
     .top { padding:8px 10px; gap:8px; }
@@ -206,10 +207,12 @@
 <body>
 <form id="login" hidden>
   <h1>NDR Rescue console</h1>
-  <p class="muted" style="margin:0 0 6px">Log in with the desk password or the judge password.</p>
+  <div id="openJudge"><p class="muted" style="margin:0 0 10px">Judging this project? Look at everything and try a demo chat. No password needed.</p>
+    <button class="btn primary" type="button" id="judgeBtn" style="width:100%">Open as a judge</button>
+    <p class="muted small" style="margin:18px 0 6px">Desk staff log in here.</p></div>
   <label class="small muted" for="pw">Password</label>
   <input id="pw" type="password" autocomplete="current-password" required>
-  <button class="btn primary">Log in</button>
+  <button class="btn">Log in</button>
   <div class="err" id="loginErr" role="alert"></div>
 </form>
 
@@ -351,7 +354,12 @@ async function api(path, opts = {}) {
 const post = (path, data) => api(path, {method: "POST", body: JSON.stringify(data || {})});
 
 // ------------------------------------------------------------ login
-function showLogin() { $("app").hidden = true; $("login").hidden = false; $("pw").focus(); }
+function showLogin() { $("app").hidden = true; $("login").hidden = false; ($("openJudge").hidden ? $("pw") : $("judgeBtn")).focus(); }
+async function openAsJudge() {
+  $("loginErr").textContent = "";
+  try { await post("/judge"); await start(); } catch (err) { showLogin(); $("loginErr").textContent = err.message; }
+}
+$("judgeBtn").onclick = openAsJudge;
 $("login").onsubmit = async (e) => {
   e.preventDefault(); $("loginErr").textContent = "";
   try { await post("/login", {password: $("pw").value}); $("pw").value = ""; await start(); }
@@ -805,7 +813,8 @@ $("q").oninput = () => { clearTimeout(window._qt); window._qt = setTimeout(loadL
 
 async function start() {
   $("login").hidden = true; $("app").hidden = false;
-  role = (await api("/me")).role;
+  const me = await api("/me"); role = me.role;
+  document.querySelector('[data-label="tester"]').hidden = !!me.hide_tester;      // shown to everyone once submissions close
   $("roleBadge").hidden = role !== "judge";
   welcome();
   // A judge who arrives before any live NDR exists starts on the sample desk, not an empty screen.
@@ -835,7 +844,11 @@ $("pauseBtn").onclick = async () => {
   catch (e) { toast(e.message, true); }
 };
 setInterval(() => { if (!$("app").hidden) { loadMetrics(); loadPause(); } }, 15000);
-fetch("/api/console/session").then((r) => r.json()).then((s) => (s.role ? start() : showLogin())).catch(showLogin);
+fetch("/api/console/session").then((r) => r.json()).then((s) => {
+  $("openJudge").hidden = !s.open_judge;
+  if (s.role) return start();
+  return s.open_judge && location.search === "?judge" ? openAsJudge() : showLogin();      // the home page's button
+}).catch(showLogin);
 </script>
 </body>
 </html>

@@ -1,5 +1,8 @@
 """Console login: a password, then a signed cookie that holds the role.
 
+Anyone may also open the judge view with no password (OPEN_JUDGE). The cookie then says
+"guest": a judge who sees the organisers' test chats only after submissions close.
+
 Two roles: ops (ADMIN_PASSWORD) can do everything; judge (JUDGE_PASSWORD) can
 look at everything and try demo chats, but can't change brand settings or
 touch a live customer's chat.
@@ -12,6 +15,7 @@ import hmac
 import secrets
 import threading
 import time
+from datetime import datetime, timezone
 
 from fastapi import HTTPException, Request
 
@@ -23,7 +27,7 @@ _secret = (config.SESSION_SECRET or secrets.token_hex(32)).encode()
 _failures, _failures_lock = {}, threading.Lock()
 
 
-ROLES = ("ops", "judge")
+ROLES = ("ops", "judge", "guest")
 
 
 def _sign(expiry, role):
@@ -79,7 +83,44 @@ def require_login(request: Request):
     role = role_of(request.cookies.get(COOKIE))
     if role is None:
         raise HTTPException(401, "Please log in")
-    request.state.role = role
+    request.state.guest = role == "guest"
+    request.state.role = "judge" if role == "guest" else role
+    request.state.hide_tester = request.state.guest and not tester_chats_open()
+    if request.state.hide_tester:
+        _no_tester_chats(request)
+
+
+def tester_chats_open(now=None):
+    return (now or datetime.now(timezone.utc)) >= datetime.fromisoformat(config.TESTER_CHATS_OPEN_FROM)
+
+
+def _no_tester_chats(request):
+    """Before submissions close, a visitor with no password never sees the organisers' test chats.
+    Checked here, in the one place every console route passes, so no route can forget it."""
+    conv_id = request.path_params.get("conv_id")
+    hidden = conv_id and request.app.state.store.rows(
+        "SELECT 1 FROM conversations WHERE id=? AND channel='eval'", (conv_id,))
+    if hidden or request.query_params.get("label") == "tester":
+        raise HTTPException(403, "Tester chats need the judge password")
+
+
+# New work with no password in an hour: from one address, and in all. Wide enough for a whole judging team in one
+# office; it only stops a script from using up our TMS key.
+GUEST_LIMITS = {"demo": (100, 200), "lab": (30, 60), "compare": (100, 400)}
+_guest_uses = {}
+
+
+def guest_limit(request, what):
+    """Only for visitors with no password: keeps our TMS key and the small server free for everyone."""
+    if not getattr(request.state, "guest", False):
+        return
+    ip, now = (request.client.host if request.client else "?"), time.time()
+    mine, everyone = GUEST_LIMITS[what]
+    with _failures_lock:
+        uses = _guest_uses[what] = [(t, who) for t, who in _guest_uses.get(what, []) if now - t < 3600]
+        if len(uses) >= everyone or sum(who == ip for _, who in uses) >= mine:
+            raise HTTPException(429, "That's the most we allow in an hour. Please try again a little later.")
+        uses.append((now, ip))
 
 
 def require_ops(request: Request):

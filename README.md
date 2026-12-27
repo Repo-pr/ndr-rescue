@@ -5,7 +5,7 @@
 A chat agent that reaches customers whose cash-on-delivery parcel failed (an NDR), fixes what can be
 fixed, and writes the result into Dellivery's TMS exactly once. Built for India AI Open Round 2.
 
-- **Live:** https://ndr.priyanshuraj.xyz (the console is at `/console`; judges get their own login)
+- **Live:** https://ndr.priyanshuraj.xyz (the console is at `/console`: press **Open as a judge**, no password needed)
 - **Discovery note:** [docs/discovery.md](docs/discovery.md)
 - **Architecture, try it in 2 minutes, what is real and what is simulated:** [ARCHITECTURE.md](ARCHITECTURE.md)
 - **What we measure in week 1:** [docs/week1.md](docs/week1.md)
@@ -23,7 +23,7 @@ fixed, and writes the result into Dellivery's TMS exactly once. Built for India 
 | 50 new chats with complaints, committed before the first run | first try 49/50, after one fix 50/50; on the live site 50/50; on the real sandbox again 26 Dec (91dde1a) 50/50 | [first try](docs/new-chats-first-try.md), [now](docs/new-chats-results.md), [live](docs/live-new-chats-results.md) |
 | New chats from a second AI session kept apart from the builder (same person, so not independent; made-up courier, rules only) | each set of 60 scored once, on its first run: 55/60 (23fd3cf), 59/60 (6601d36), and 56/60 on the final unseen set (5aeb56f, 27 Dec), with no wrong booking | [what it tested](docs/second-tester.md) |
 | Last review before submitting, 27 Dec: about 200 new chats, made-up courier, rules only | no booking without a YES and no double booking; one plan read back the wrong day ("exam hai kal, uske agle din"), and about 25 replies were weak ("hello", "address galat hai", "cash nahi hai"). Fixed, each kind with a test | `tests/test_last_review.py` |
-| Automated tests | 2,092, on GitHub Actions on every push | `tests/` |
+| Automated tests | 2,101, on GitHub Actions on every push | `tests/` |
 | Reply time on the live site, measured from outside, 26 Dec (version 64000bd) | median 0.66 s for all messages; a YES that writes to the TMS: median 1.48 s, slowest 3.42 s (it reads the shipment first, then writes) | [result](docs/live-reply-times.md) |
 | What the TMS really does | probed and written down | [docs/tms-probe.md](docs/tms-probe.md) |
 | Cost per rescued parcel | about ₹4 with desk time, ₹1 without (estimate, 40% rescue rate assumed) | [docs/cost.md](docs/cost.md) |
@@ -66,7 +66,7 @@ It asks for the console password and an optional Gemini key on the server itself
 this repo. Then:
 - check it: `bash ~/ndr-rescue/deploy/check.sh`
 - update it: `bash ~/ndr-rescue/deploy/update.sh`
-- set the judge login: `bash ~/ndr-rescue/deploy/set-judge-password.sh`
+- set a judge password too (optional; `OPEN_JUDGE=0` in `.env` turns the free view off): `bash ~/ndr-rescue/deploy/set-judge-password.sh`
 - add the Gemini key later: `bash ~/ndr-rescue/deploy/add-gemini-key.sh`
 - run every live test (samples, 30 at once, restart mid-write, Gemini): `bash ~/ndr-rescue/deploy/live-test.sh`
 - move it to a new domain: `bash ~/ndr-rescue/deploy/set-domain.sh ndr.example.com`
@@ -115,7 +115,7 @@ Docker with automatic restart; the database lives on the server's disk with a da
   address, must answer one label from a fixed list, has 5 seconds, and never writes to the TMS or the
   customer: a label only picks a fixed reply, and every write still needs YES. Tests check each of
   these limits (`tests/test_step7.py`).
-- **In building it:** Claude helped write the code and tests. Every piece was checked by tests (2,092,
+- **In building it:** Claude helped write the code and tests. Every piece was checked by tests (2,101,
   on GitHub Actions on every push), by runs against the real TMS sandbox and the live site
   (probe, smoke tests, the samples, our own 35 chats, 30 chats at once, the failure lab), and by code
   reviews whose findings were each fixed with a failing test first. The screens were checked in real

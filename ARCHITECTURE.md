@@ -52,8 +52,8 @@ The three rules that matter most:
 
 ## Try it in 2 minutes
 
-1. Open https://ndr.priyanshuraj.xyz/console and log in with the judge password you were given.
-   The judge login can look at everything and try demo chats, but can't change brand settings or
+1. Open https://ndr.priyanshuraj.xyz/console and press **Open as a judge**. No password needed.
+   This view can look at everything and try demo chats, but can't change brand settings or
    touch a live customer's chat, and always sees phone numbers and addresses masked.
 2. Press **Sample desk**. Open **SAMPLE004**: the customer said nobody came, the agent said sorry,
    flagged the attempt for checking, and still booked a new slot.
