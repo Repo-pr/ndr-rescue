@@ -21,7 +21,7 @@ fixed, and writes the result into Dellivery's TMS exactly once. Built for India 
 | 30 chats at the same moment on one TMS key, live (run twice, 25 Dec) | every write in the TMS exactly once (24 bookings, 6 returns) | [result](docs/results/live-load-results.md) |
 | Our own 35 harder chats (typos, emoji, mixed scripts) | 34/35 on 26 Dec (35/35 on 25 Dec): MESSY06 asks for "30 dec", now past the 3-day window, so the agent rightly offers 29 Dec instead of the 28 Dec the chat expected | [result](docs/results/messy-results.md) |
 | 50 new chats with complaints, committed before the first run | first try 49/50, after one fix 50/50; on the live site 50/50; on the real sandbox again 27 Dec (a00e3f2) 50/50 | [first try](docs/results/new-chats-first-try.md), [now](docs/results/new-chats-results.md), [live](docs/results/live-new-chats-results.md) |
-| New chats from a second AI session kept apart from the builder (same person, so not independent; made-up courier, rules only) | each set of 60 scored once, on its first run: 55/60 (23fd3cf), 59/60 (6601d36), and 56/60 on the final unseen set (5aeb56f, 27 Dec), with no wrong booking | [what it tested](docs/results/second-tester.md) |
+| New chats from a second AI session kept apart from the coding session (same person, so not independent; made-up courier, rules only) | each set of 60 scored once, on its first run: 55/60 (23fd3cf), 59/60 (6601d36), and 56/60 on the final unseen set (5aeb56f, 27 Dec), with no wrong booking | [what it tested](docs/results/second-tester.md) |
 | Last review before submitting, 27 Dec: about 250 new chats, made-up courier, rules only, plus the live site by hand | no booking without a YES and no double booking. One plan read back the wrong day; about 35 replies were weak; on the live site one chat was passed to a person and then stayed silent. All fixed, each kind with a test | `tests/test_final_review.py`, `tests/test_carry_on.py` |
 | Second AI session's check of the final changes, 27 Dec evening | four mistakes found (judge view privacy, a lost complaint, a wrong Hindi opt-out, a return after "yes I want it"); all fixed with tests and checked again on the live site (c4cdcf3) | `tests/test_judge_privacy.py`, `tests/test_carry_on.py`, `tests/test_opt_out_rule.py`, `tests/test_return_keep.py` |
 | Automated tests | 2,208, on GitHub Actions on every push | `tests/` |
@@ -153,14 +153,33 @@ Docker with automatic restart; the database lives on the server's disk with a da
   address, must answer one label from a fixed list, has 5 seconds, and never writes to the TMS or the
   customer: a label only picks a fixed reply, and every write still needs YES. Tests check each of
   these limits (`tests/test_chat_brands_ai.py`).
-- **In building it:** Claude (Anthropic) wrote most of the code, tests and docs, working from my instructions:
+- **In building it:** I led the project and made the decisions; Claude (Anthropic) wrote code, tests and
+  docs under my direction, and I checked every result.
 
-| When | What Claude was used for | How it was checked |
+**What I did**
+
+- Chose the FDE track at Build level, solo, and decided to build from an empty folder.
+- Wrote the full brief the build followed: the stack (FastAPI, SQLite, plain JavaScript, pytest), the
+  design, the traps to test, the order of the 9 steps, and the safety rules: a YES before every write to
+  the TMS, STOP once and then silence, no refunds or discounts promised, no personal data in logs or sent
+  to an outside AI.
+- Set the rules for every change: all tests pass and a scan finds no keys, phones or pilot data before a
+  push, and never rewrite history.
+- Reviewed the work in rounds and sent the misses back as fix lists: the TMS client review, the hidden
+  review of how replies are read (71 of 86, then 83, 85 and 86), and a screen review of the console, the
+  chat page and the phone layout.
+- Chose what to build after studying rival products, and asked for much harder tests.
+- Set up and ran the live site: the AWS Lightsail server, the domain and HTTPS, the Gemini key and the
+  passwords kept on the server, and every server update and live check.
+- Made the last review round myself, including the judge view that opens with no password.
+
+**What Claude helped with**
+
+| When | Helped with | How I checked it |
 | --- | --- | --- |
-| 23 Dec | Probing the TMS, the TMS client, the outbox, the agent rules, first console, failure lab | [docs/tms-probe.md](docs/tms-probe.md), tests against a fake TMS with the same faults |
-| 24 to 25 Dec | Server scripts, console redesign, compare with the TMS, scorecard, browser call | Live runs on the server: 30 chats at once, a restart in the middle of a write |
-| 26 Dec | More ways customers write, in four languages | The 300 samples on the real sandbox; new chats from a second AI session kept apart from the builder |
-| 27 Dec | Last review, password-free judge view, docs | About 250 more chats, the live site opened by hand, 2,140 tests on every push |
-| 27 Dec, evening | Fixes from the second AI session's check of my own changes: no customer chat links or unmasked phones in the judge view, a complaint after asking for a person stays with a person, "stop calling, send messages" is not an opt-out, "yes I want it" cancels a return | A failing test for each first; 2,208 tests; the four fixes checked again on the live site |
+| 23 Dec | Probing the TMS, the TMS client and outbox, the first agent rules and console | [docs/tms-probe.md](docs/tms-probe.md), tests against a fake TMS with the same faults |
+| 24 to 25 Dec | Server scripts, the console redesign from my screen review | Live runs on my server: 30 chats at once, a restart in the middle of a write |
+| 26 Dec | More ways customers write, in four languages | The 300 samples on the real sandbox, and new chats from a second AI session kept apart |
+| 27 Dec | Fixes from my last review and from a second AI session's check, and the docs | A failing test for each fix first; 2,208 tests on every push; the fixes checked again on the live site |
 
-  Each bug a review found was fixed together with a test. The screens were checked in real Chromium at 1440px and 390px.
+  The screens were checked in real Chromium at 1440px and 390px.

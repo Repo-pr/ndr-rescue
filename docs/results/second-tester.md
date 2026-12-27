@@ -1,13 +1,13 @@
 # Tested by a second AI session, before and after the fixes
 
-On the night of 25 to 26 Dec a second AI session, kept apart from the one that built NDR Rescue, tested
+On the night of 25 to 26 Dec a second AI session, kept apart from the session that wrote the code, tested
 it. It works for the same person and also suggested some of the features, so it is not independent. It
-was not a customer and not a person. It wrote its own hard chats, kept them away from the builder, and
+was not a customer and not a person. It wrote its own hard chats, kept them away from the coding session, and
 ran them against each pushed commit.
 
 **Where it ran:** on a made-up courier system inside its own test computer, with the rules only (no AI
 model). The other numbers on the home page come from the real TMS sandbox, so these are not the same
-kind of test. The builder only saw what failed, in groups, and had to fix the kind of mistake, not the one
+kind of test. The coding session only saw what failed, in groups, and had to fix the kind of mistake, not the one
 example. Its full notes are outside this repository; this page sums up the numbers.
 
 ## First run, before any fix (commit 0d2f22b)
@@ -19,7 +19,7 @@ example. Its full notes are outside this repository; this page sums up the numbe
 
 ## After the fixes
 
-- **Wrong day read back:** 0 of 658, and 0 of 180 chats it had not shown the builder.
+- **Wrong day read back:** 0 of 658, and 0 of 180 chats it had not shown the coding session.
 - **Opt-outs:** 190 of 191 on the same set.
 - **Messages written to trick the agent:** 38 of 38 wrote nothing.
 - **400 random chats per commit** (a slow courier system, lost replies, repeats, changes of mind): from
