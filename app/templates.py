@@ -254,6 +254,12 @@ T = {
         "hi": "धन्यवाद। {slot} में किस दिन आएँ? आज से 3 दिन तक, रविवार नहीं।",
         "ta": "நன்றி. {slot} எந்த நாள் வரலாம்? இன்று முதல் 3 நாட்களுக்குள், ஞாயிறு தவிர.",
     },
+    "think_ok": {
+        "en": "Sure, take your time. Nothing has been changed. Reply with a day for delivery when you're ready, or RETURN if you don't want it.",
+        "hinglish": "Zaroor, aaram se sochiye. Abhi kuch nahi badla. Jab tayyar hon, delivery ka din bata dijiye, ya RETURN likhiye agar nahi chahiye.",
+        "hi": "ज़रूर, आराम से सोचिए। अभी कुछ नहीं बदला। जब तैयार हों, डिलीवरी का दिन बता दीजिए, या अगर नहीं चाहिए तो RETURN लिखिए।",
+        "ta": "சரி, யோசித்துச் சொல்லுங்கள். இப்போது எதுவும் மாற்றப்படவில்லை. தயாரானதும் டெலிவரி நாளைச் சொல்லுங்கள், வேண்டாம் என்றால் RETURN என்று எழுதுங்கள்.",
+    },
     "ask_when": {
         "en": "Sure. Which day should we deliver (today to 3 days ahead, not Sunday), and morning, afternoon or evening?",
         "hinglish": "Zaroor. Kis din deliver karein (aaj se 3 din tak, Sunday nahi), aur subah, dopahar ya shaam?",

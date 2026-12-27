@@ -543,6 +543,16 @@ def _decide(store, tms, conv, found, now, text=""):
         # "yes come after 6" to the address read-back: the yes is for the address. Save it; the
         # time is asked next (an address change re-plans the delivery).
         return _execute(store, tms, conv, plan, now)
+    if conv["state"] == "confirm" and plan.get("action") == "rto" and not found.get("return") and not changes \
+            and "day" not in found and "slot" not in found:
+        # Round 67, BA3: a return waits for YES, and the customer says they want the parcel after all
+        # ("yes I want it", "le lunga") or wants to think: drop the return, so a later "ok" returns nothing.
+        if found.get("keep") or _KEEP_IT.search(text or ""):
+            conv["plan"], conv["state"], conv["unclear"] = None, "open", 0
+            return [say("ask_when", lang)], "wants the parcel after all: return dropped, asked for a day"
+        if _THINK.search(text or ""):
+            conv["plan"], conv["state"], conv["unclear"] = None, "open", 0
+            return [say("think_ok", lang)], "wants to think: return dropped, nothing written"
     if conv["state"] == "confirm" and found.get("yes") and not found.get("no") and not changes \
             and not found.get("money") and clear_yes(text, also=PLAN_WORDS.get(plan.get("action"), ())):
         return _execute(store, tms, conv, plan, now)
@@ -808,6 +818,12 @@ def _back_question(conv):
 
 # What a customer can say to wake up a chat we handed over only because we were unsure.
 CLEAR_ASKS = ("day", "slot", "address", "address_line", "pincode_only", "address_wrong", "return", "prepaid")
+
+
+# "I'll take it", "le lunga", "ले लूँगा": they want the parcel. "Wait", "soch ke": not yet.
+_KEEP_IT = re.compile(r"(?i)\b(i('ll| will)?\s+(take|keep|accept)\s+it|i want it|i need it|le\s+lung[ai]|rakh\s+lung[ai]"
+                      r"|vaangik?kiren)\b|ले\s*लूँग|ले\s*लूंग|रख\s*लूँग|रख\s*लूंग|வாங்கிக்கிற")
+_THINK = re.compile(r"(?i)\b(wait|think|soch|ruko|ruk\s+jao|baad\s+me(in)?\s+batata|later)\b|सोच|रुको|யோசி|காத்திரு")
 
 
 # Small talk that leaves a soft handoff as it is: "hello?", "ok", "thanks".
