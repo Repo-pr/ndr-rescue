@@ -16,14 +16,15 @@ fixed, and writes the result into Dellivery's TMS exactly once. Built for India 
 
 | What | Result | Where |
 | --- | --- | --- |
-| Sample chats on the live site, 27 Dec 2026 (version 902fe25) | 279/279 | [live result](docs/results/live-sample-results.md) |
+| Sample chats on the live site, 27 Dec 2026 9:22 PM IST (version c4cdcf3) | 279/279 | [live result](docs/results/live-sample-results.md) |
 | The 21 no-reply samples (need the server's clock, so run on the sandbox) | 300/300 with them, on the real sandbox, 27 Dec 2026 9:04 PM IST (commit a00e3f2) | [all 300](docs/results/sample-results.md) |
 | 30 chats at the same moment on one TMS key, live (run twice, 25 Dec) | every write in the TMS exactly once (24 bookings, 6 returns) | [result](docs/results/live-load-results.md) |
 | Our own 35 harder chats (typos, emoji, mixed scripts) | 34/35 on 26 Dec (35/35 on 25 Dec): MESSY06 asks for "30 dec", now past the 3-day window, so the agent rightly offers 29 Dec instead of the 28 Dec the chat expected | [result](docs/results/messy-results.md) |
 | 50 new chats with complaints, committed before the first run | first try 49/50, after one fix 50/50; on the live site 50/50; on the real sandbox again 27 Dec (a00e3f2) 50/50 | [first try](docs/results/new-chats-first-try.md), [now](docs/results/new-chats-results.md), [live](docs/results/live-new-chats-results.md) |
 | New chats from a second AI session kept apart from the builder (same person, so not independent; made-up courier, rules only) | each set of 60 scored once, on its first run: 55/60 (23fd3cf), 59/60 (6601d36), and 56/60 on the final unseen set (5aeb56f, 27 Dec), with no wrong booking | [what it tested](docs/results/second-tester.md) |
 | Last review before submitting, 27 Dec: about 250 new chats, made-up courier, rules only, plus the live site by hand | no booking without a YES and no double booking. One plan read back the wrong day; about 35 replies were weak; on the live site one chat was passed to a person and then stayed silent. All fixed, each kind with a test | `tests/test_final_review.py`, `tests/test_carry_on.py` |
-| Automated tests | 2,140, on GitHub Actions on every push | `tests/` |
+| Second AI session's check of the final changes, 27 Dec evening | four mistakes found (judge view privacy, a lost complaint, a wrong Hindi opt-out, a return after "yes I want it"); all fixed with tests and checked again on the live site (c4cdcf3) | `tests/test_judge_privacy.py`, `tests/test_carry_on.py`, `tests/test_opt_out_rule.py`, `tests/test_return_keep.py` |
+| Automated tests | 2,208, on GitHub Actions on every push | `tests/` |
 | Reply time on the live site, measured from outside, 26 Dec (version 64000bd) | median 0.66 s for all messages; a YES that writes to the TMS: median 1.48 s, slowest 3.42 s (it reads the shipment first, then writes) | [result](docs/results/live-reply-times.md) |
 | What the TMS really does | probed and written down | [docs/tms-probe.md](docs/tms-probe.md) |
 | Cost per rescued parcel | about ₹4 with desk time, ₹1 without (estimate, 40% rescue rate assumed) | [docs/cost.md](docs/cost.md) |
@@ -160,5 +161,6 @@ Docker with automatic restart; the database lives on the server's disk with a da
 | 24 to 25 Dec | Server scripts, console redesign, compare with the TMS, scorecard, browser call | Live runs on the server: 30 chats at once, a restart in the middle of a write |
 | 26 Dec | More ways customers write, in four languages | The 300 samples on the real sandbox; new chats from a second AI session kept apart from the builder |
 | 27 Dec | Last review, password-free judge view, docs | About 250 more chats, the live site opened by hand, 2,140 tests on every push |
+| 27 Dec, evening | Fixes from the second AI session's check of my own changes: no customer chat links or unmasked phones in the judge view, a complaint after asking for a person stays with a person, "stop calling, send messages" is not an opt-out, "yes I want it" cancels a return | A failing test for each first; 2,208 tests; the four fixes checked again on the live site |
 
   Each bug a review found was fixed together with a test. The screens were checked in real Chromium at 1440px and 390px.

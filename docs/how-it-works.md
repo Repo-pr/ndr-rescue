@@ -36,7 +36,7 @@ above it.
 | `auth.py` | Console login: the desk password or the judge password, then a signed cookie. Anyone can open the judge view with no password, with the organisers' test chats once submissions close. Five wrong tries lock you out for 10 minutes. | The cookie holds the expiry, the role and a signature, so a judge cookie can't be edited into a desk one. |
 | `main.py` | Builds the web app and plugs in all routes. Start it with `uvicorn app.main:app`. `/health` also says which commit is live (from `app/VERSION`, which `deploy/update.sh` writes). | One worker only, because the locks live in this one process. |
 | `main_paths.py` | Where the HTML pages are. | Kept apart so routes can import it without a loop. |
-| `privacy.py` | Hides phone numbers and addresses on the console: the last 4 digits of a phone, the first letter of each word, the first 3 digits of a pincode. Links become [link] and map coordinates [location]. | Seeing the full text needs a reason, and the reason is written on the timeline. The judge view is always masked. |
+| `privacy.py` | Hides phone numbers and addresses on the console: the last 4 digits of a phone, the first letter of each word, the first 3 digits of a pincode. Links become [link] and map coordinates [location]. | Seeing the full text needs a reason, and the reason is written on the timeline. The judge view is always masked: a phone typed with spaces or in Hindi or Tamil digits too, and a customer message that held an address shows as [address]. |
 | `attempts.py` | The attempt check: flags an attempt for a person when the customer says nobody came or they never refused. Counts the flags by city and reason for the console. | A flag never stops or changes a rescue. Night stamps are not flags, because the pilot's attempt times are spread evenly over the day (36.6% at night, against 37.5% for random times). |
 | `compare.py` | "Compare with the TMS": reads the live shipment and puts it beside the last change the TMS accepted from us, marking any difference. | Read only. If the TMS doesn't answer, it says so instead of guessing. |
 | `what_happened.py` | The "What happened?" card for a disputed booking: every message that set the plan, the read-back, the exact YES, what we sent and with which key, who changed it after, and what the TMS holds now. | The last line is chosen by a rule, never by an AI, and it knows a delivered parcel has no next attempt. |
@@ -62,7 +62,7 @@ above it.
 - `console.html`: the ops console. Plain HTML, CSS and JavaScript, no framework.
 - `chat.html`: the WhatsApp-style customer page, with quick-reply buttons and a typing state.
 
-## tests/ (2,140 tests)
+## tests/ (2,208 tests)
 
 - `fake_tms.py` behaves like the real TMS: replays by key, books twice on a new key, loses replies after
   saving, forgets a key after a 422, and can be made slow or down.
@@ -72,6 +72,9 @@ above it.
 - `test_eval_api.py`, `test_webhook.py`, `test_console.py`: the web addresses over real HTTP.
 - `test_intake.py`, `test_jobs.py`, `test_chat_brands_ai.py`: intake, the minute job, chat page, brands, AI limits,
   failure lab.
+- `test_judge_privacy.py`: the judge view never gives out a customer's chat link and masks every way a phone,
+  an address or a name can be typed.
+- `test_return_keep.py`: "return it", then "yes I want it" or "wait", never returns the parcel.
 - `data/messy_chats.jsonl`: 35 chats we wrote ourselves.
 
 ## scripts/ (run by hand against the real sandbox)
