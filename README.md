@@ -45,16 +45,53 @@ fixed, and writes the result into Dellivery's TMS exactly once. Built for India 
 7. **Makes replying easy for the customer:** quick-reply buttons for the day, the slot and Yes in their
    language, which send ordinary text through the same agent and the same YES step.
 
+## Feature status
+
+Every item in the brief, and where to look.
+
+| Item | Status | Where |
+| --- | --- | --- |
+| M1 Discovery note | Done | [docs/discovery.md](docs/discovery.md) |
+| M2 TMS client: retries, backoff, rate limit, pages, idempotent writes | Done | `app/tms.py`, `app/outbox.py`; console: Failure lab |
+| M3 Agent: each failure reason, 4 languages, confirms back, one reminder, polite close | Done | `app/agent.py`, `app/understand.py`; console: Try a demo chat |
+| M4 Write-back and a timeline for each shipment | Done | `app/outbox.py`, `app/timeline.py`; console: open any chat |
+| M5 Console: live list, filters, chat view, takeover, metrics | Done | `app/routes/console.py`, `app/static/console.html` |
+| M6 Safety: masked text, no promises, STOP | Done | `app/privacy.py`, `app/ai.py`, `app/templates.py` |
+| G1 Score on the 300 samples, ₹ per rescue | Done: 300/300, about ₹4 (an estimate) | `scripts/run_samples.py`, [docs/cost.md](docs/cost.md) |
+| G2 Settings for each brand: tone, actions, languages | Done | `app/brands.py`; console: Brand settings |
+| Bonus: pincode serviceability check | Done, live | asked from the TMS before an address is saved |
+| Bonus: replies in Tamil and Hindi script | Done, live | `app/templates.py` |
+| Bonus: voice call for customers who don't reply | Demo only: a call in the browser, no phone line | home page: "Start as a browser call" |
+| Real WhatsApp messages, real phone calls | Not built: both need a paid business account | the chat page stands in |
+
+## Test logins
+
+| Who | How | What they can do |
+| --- | --- | --- |
+| Judge | https://ndr.priyanshuraj.xyz/console?judge, no password | See everything (phones and addresses masked), start demo chats, take over a demo chat, run the failure lab |
+| Customer | the form on https://ndr.priyanshuraj.xyz, no login | Play a customer; answers come from the real agent |
+| Desk (admin) | password kept on the server, not shared | Also live chats, brand settings and the pause switch |
+
 ## Run it on your computer
 
+Python 3.13. The settings are explained in [.env.example](.env.example); copy it to `.env` and set `ADMIN_PASSWORD`.
 ```
 python -m pip install -r requirements.txt
-set ENABLE_EVAL_HOOKS=1            (Mac/Linux: export ENABLE_EVAL_HOOKS=1)
+cp .env.example .env
+```
+Mac or Linux:
+```
+set -a; . ./.env; set +a
+uvicorn app.main:app --port 8000
+```
+Windows (Command Prompt), without the file:
+```
+set ENABLE_EVAL_HOOKS=1
 set ADMIN_PASSWORD=pick-one
 uvicorn app.main:app --port 8000
 ```
-Open http://localhost:8000/console. Set `TMS_API_KEY` (a sandbox key) to turn on polling and the demo
-chat. Run the tests with `python -m pytest`.
+Open http://localhost:8000/console. Set `TMS_API_KEY` (a sandbox key) too, to turn on polling and the demo
+chat. Run the tests with `python -m pytest`; they need no keys.
 
 ## Put it on a server
 
@@ -108,15 +145,20 @@ Docker with automatic restart; the database lives on the server's disk with a da
 - **Not built:** real phone calls (the browser call is a demo of the idea, it needs a paid phone service to ring
   anyone); a check that the pincode belongs to the city (a question for Ritu). Pincode serviceability is checked.
 
-## Where AI was used, and how it was checked
+## AI usage log
 
 - **In the product:** Gemini (free tier) labels a message only when the rules understand nothing. It gets
   masked text (digits, links, emails and the customer's name removed), never a message that may hold an
   address, must answer one label from a fixed list, has 5 seconds, and never writes to the TMS or the
   customer: a label only picks a fixed reply, and every write still needs YES. Tests check each of
   these limits (`tests/test_chat_brands_ai.py`).
-- **In building it:** Claude helped write the code and tests. Every piece was checked by tests (2,140,
-  on GitHub Actions on every push), by runs against the real TMS sandbox and the live site
-  (probe, smoke tests, the samples, our own 35 chats, 30 chats at once, the failure lab), and by code
-  reviews whose findings were each fixed with a failing test first. The screens were checked in real
-  Chromium at 1440px and 390px.
+- **In building it:** Claude (Anthropic) wrote most of the code, tests and docs, working from my instructions:
+
+| When | What Claude was used for | How it was checked |
+| --- | --- | --- |
+| 23 Dec | Probing the TMS, the TMS client, the outbox, the agent rules, first console, failure lab | [docs/tms-probe.md](docs/tms-probe.md), tests against a fake TMS with the same faults |
+| 24 to 25 Dec | Server scripts, console redesign, compare with the TMS, scorecard, browser call | Live runs on the server: 30 chats at once, a restart in the middle of a write |
+| 26 Dec | More ways customers write, in four languages | The 300 samples on the real sandbox; new chats from a second AI session kept apart from the builder |
+| 27 Dec | Last review, password-free judge view, docs | About 250 more chats, the live site opened by hand, 2,140 tests on every push |
+
+  Each bug a review found was fixed together with a test. The screens were checked in real Chromium at 1440px and 390px.

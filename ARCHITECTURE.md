@@ -41,6 +41,71 @@ The three rules that matter most:
 3. **A write counts only when the TMS reply shows our change.** Otherwise a person looks, and the
    customer is never told it is booked.
 
+## Data model
+
+One SQLite file, made by `app/db.py`. `tenant` is a short hash of the TMS key, so one key never sees another's data.
+
+```mermaid
+erDiagram
+    ndrs ||--o| conversations : "starts at most one"
+    conversations ||--o{ messages : has
+    ndrs ||--o{ events : "timeline by parcel"
+    ndrs ||--o{ outbox : "changes to the TMS"
+    ndrs ||--o{ attempt_flags : "needs checking"
+    conversations ||--o{ ai_calls : "asked the AI"
+    ndrs {
+        text tenant PK
+        text ndr_id PK
+        text awb
+        text reason
+        text conversation_id
+    }
+    conversations {
+        text id PK
+        text awb
+        text lang
+        text state
+        text plan
+    }
+    messages {
+        int id PK
+        text conversation_id
+        text sender
+        text text
+        text note
+    }
+    outbox {
+        int id PK
+        text awb
+        text action
+        text payload
+        text idem_key UK
+        text status
+    }
+```
+
+| Table | One row is | Why it matters |
+|---|---|---|
+| `ndrs` | One failed delivery | The key is (tenant, ndr_id), so seeing it twice never starts two chats. No phone or address is kept here. |
+| `conversations` | One chat | `state` says where it is (open, confirm, processing, done, closed, human, opted_out); `plan` is what waits for YES. |
+| `messages` | One message | `note` is the reason behind each agent reply. |
+| `outbox` | One change to the TMS | `idem_key` is unique and saved before sending. An index allows only one live booking per parcel. |
+| `events` | One step in a parcel's timeline | Found, saved, sent, result, takeover. |
+| `opt_outs` | One parcel's STOP | Checked before every message, for good. |
+| `brands`, `settings` | Settings from the console | Tone, allowed actions, languages; the pause switch. |
+| `ai_calls`, `attempt_flags` | One AI call; one disputed attempt | Tokens for the cost, never the text; attempts the customer disputes. |
+
+## Trade-offs
+
+| We chose | Instead of | What we give up |
+|---|---|---|
+| Rules first, AI only for a label | An AI model that writes the replies | New phrasings need a new pattern; until then the customer gets a numbered menu or a person. In return no reply can promise a refund. |
+| Ask for YES before every write | Booking at once | One more message for the customer; far fewer wrong bookings. |
+| Save the write, then send it | Calling the TMS directly | A write can take up to a minute when the TMS is down. In return it survives a crash and is never sent twice under a new key. |
+| One process and one SQLite file | Postgres and several workers | One server only. Enough for 400 NDRs a day; more needs Postgres and a shared lock. |
+| Polling as well as the webhook | The webhook alone | A few extra TMS calls; the webhook drops events. |
+| A chat page | Real WhatsApp | It is not the customer's own app; WhatsApp needs a business account. |
+
 ## Screenshots (made-up data only)
 
 | | |
@@ -80,5 +145,5 @@ To run it yourself: `pip install -r requirements.txt`, then `python -m pytest -q
 | Failure lab, our side | **Real sandbox.** Our outbox books fresh demo parcels while replies are lost and calls fail on purpose. |
 | Failure lab, simple retry | **Simulated.** A pretend TMS inside the server, because a simple retry double-books and we won't do that to the sandbox. |
 | Browser call demo | **Simulated, labelled so everywhere.** For customers who don't reply to chat: the browser reads the agent's messages aloud with the device's own voices and the customer answers with a keypad. Each key sends the same text a quick reply would, through the same agent and the same YES step. No phone line, no microphone, nothing recorded; where the device has no voice for the language, the text is shown. |
-| Sample desk | **Simulated.** Eight made-up chats played through the real agent against a made-up TMS in memory, labelled and never counted as live. |
+| Sample desk | **Simulated.** Ten made-up chats played through the real agent against a made-up TMS in memory, labelled and never counted as live. |
 | Test suite | **Simulated TMS.** A fake TMS with the same rules, so the tests run anywhere with no keys (GitHub Actions runs them on every push). |
