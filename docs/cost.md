@@ -10,8 +10,8 @@ is either measured here or an assumption written next to it, so finance can chan
 | --- | --- | --- | --- |
 | Messages we send | 3.0 per customer | Measured: 2.7 agent messages per sample conversation (opening included), plus one reminder for about 1 in 3 customers | |
 | Price per WhatsApp message | ₹0.115 | Utility rate in India from 1 Oct 2026 ([MyOperator summary of Meta's rate card](https://myoperator.com/blog/whatsapp-business-api-pricing-india-2026)). We count every message as paid; the first 1,000 service messages a month are free, so this is the high side | **₹0.35** |
-| AI model calls | 0.14 per customer | Measured: the rules understood nothing in 43 of 499 customer messages in the 300 samples (most were off-topic questions) | |
-| Price per AI call | ₹0.0075 if paid, ₹0 on the free tier | gemini-3.5-flash-lite paid price $0.30 per 1M input and $2.50 per 1M output tokens ([Google AI pricing](https://aistudio.google.com/docs/pricing), read 24 Dec 2026); about 250 tokens in and 5 out per call; ₹86 to the dollar | **₹0.001** |
+| AI model calls | 0.06 per customer | Measured 27 Dec: the rules understood nothing in 18 of 499 customer messages in the 300 samples (all were off-topic questions) | |
+| Price per AI call | ₹0.0075 if paid, ₹0 on the free tier | gemini-3.5-flash-lite paid price $0.30 per 1M input and $2.50 per 1M output tokens ([Google AI pricing](https://aistudio.google.com/docs/pricing), read 24 Dec 2026); about 250 tokens in and 5 out per call; ₹86 to the dollar | **under ₹0.001** |
 | Server | $7 a month | AWS Lightsail 1 GB plan; spread over 12,000 NDRs a month (the pilot pack holds 2,000 NDRs over 5 days, so 400 a day) | **₹0.05** |
 | Desk time | 1 chat in 10 handed to a person, 3 minutes each, at ₹250 an hour | Assumptions: ₹12.50 per hand-off, times 1 in 10. Week 1 measures both the share and the minutes (`docs/week1.md`) | **₹1.25** |
 | **Total** | | | **₹1.65** |
