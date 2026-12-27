@@ -5,6 +5,7 @@
 A chat agent that reaches customers whose cash-on-delivery parcel failed (an NDR), fixes what can be
 fixed, and writes the result into Dellivery's TMS exactly once. Built for India AI Open Round 2.
 
+- **Pitch deck:** https://drive.google.com/file/d/119Sy-oWyupBjw0I3EEl_zz7ga3I4Mgzk/view?usp=sharing
 - **Live:** https://ndr.priyanshuraj.xyz (the console is at `/console`: press **Open as a judge**, no password needed)
 - **Discovery note:** [docs/discovery.md](docs/discovery.md)
 - **Architecture, try it in 2 minutes, what is real and what is simulated:** [ARCHITECTURE.md](ARCHITECTURE.md)
