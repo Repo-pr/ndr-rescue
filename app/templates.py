@@ -273,6 +273,12 @@ T = {
         "ta": "காத்திருந்ததற்கு நன்றி. மீண்டும் இங்கே உதவ முடியும், என்ன வேண்டும் என்று சொல்லுங்கள்.",
     },
     # ---------------------------------------------------------------- address help
+    "who_we_are": {
+        "en": "Hello! This is Dellivery, about your {brand} parcel that we could not deliver.",
+        "hinglish": "Namaste! Main Dellivery se hoon, aapke {brand} parcel ke baare mein jo deliver nahi ho paya.",
+        "hi": "नमस्ते! यह Dellivery है, आपके {brand} पार्सल के बारे में जो डिलीवर नहीं हो पाया।",
+        "ta": "வணக்கம்! இது Dellivery, டெலிவரி செய்ய முடியாமல் போன உங்கள் {brand} பார்சல் பற்றி.",
+    },
     "ask_address": {
         "en": "Thank you. To find you, I still need: {missing}. Please send it.",
         "hinglish": "Dhanyavaad. Aap tak pahunchne ke liye abhi bhi chahiye: {missing}. Kripya bhejiye.",

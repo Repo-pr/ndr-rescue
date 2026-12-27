@@ -136,6 +136,16 @@ def understood_en(found, now=None):
         bits.append("rider: " + wish_words(w, "en"))
     if found.get("handoff"):
         bits.append(HANDOFF_EN.get(found["handoff"], "needs a person"))
+    if found.get("who"):
+        bits.append("greeting, or asks who we are")
+    if found.get("address_wrong"):
+        bits.append("the address is wrong")
+    if found.get("no_cash"):
+        bits.append("has no cash")
+    if found.get("address_ok"):
+        bits.append("the address is right")
+    if found.get("any_day"):
+        bits.append("wants it, no single day given")
     if found.get("dispute"):
         bits.append("says nobody came or they never refused")
     if found.get("question"):
@@ -243,7 +253,11 @@ def handle(store, tms, conv_id, text, now=None):
         add_message(store, conv_id, "customer", text, understood=understood)
         conv["brand_cfg"] = brands.get(store, conv["brand"])
         # Follow the customer's language, if the brand allows it.
-        conv["lang"] = brands.language_for(conv["brand_cfg"], language(text[:READ_LIMIT]) or conv["lang"])
+        spoken = language(text[:READ_LIMIT])
+        if spoken == "en" and (found.keys() & {"address", "address_line", "pincode_only"}) \
+                and not re.search(r"\b(is|my|it|the|please|pls|at|to|and|this|new|wrong|correct|send|come)\b", text.lower()):
+            spoken = None               # "Flat 7B, Green Park, Baner Road" is an address in any language: keep ours
+        conv["lang"] = brands.language_for(conv["brand_cfg"], spoken or conv["lang"])
         replies, note = _decide(store, tms, conv, found, now, text[:READ_LIMIT])
         if found.get("both_parcels") and replies and conv["state"] != "opted_out":
             # "both parcels tomorrow evening": we plan this one and say so, never the other.
@@ -490,6 +504,28 @@ def _decide(store, tms, conv, found, now, text=""):
         found = {k: v for k, v in found.items() if k not in ("day", "slot")}    # "Morning Star CHS" is a place
         found = {**found, "address_line": line, "_line_built": True}
     changes = _changes(found, plan, now)
+    if found.get("who") and conv["state"] in ("open", "confirm"):
+        # "hello", "who is this?": say who we are and which parcel, then the question we are waiting on.
+        again = _last_read_back(store, conv) if conv["state"] == "confirm" else None
+        return [say("who_we_are", lang, brand=_brand_name(conv))] + ([again] if again else _back_question(conv)), \
+            "a greeting or 'who is this': said who we are and asked the open question again"
+    if found.get("address_wrong") and conv["state"] in ("open", "confirm") and "address" in allowed \
+            and plan.get("action") not in ("address", "address_draft"):
+        conv["plan"], conv["state"], conv["unclear"] = {"action": "address_draft"}, "open", 0
+        parts = said_join(", ", (say(f"part_{k}", lang) for k in ("line1", "landmark", "pincode")))
+        return [say("ask_address", lang, missing=parts)], "says the address is wrong: asked for the new one"
+    if found.get("no_cash") and conv["reason"] == "COD_NOT_READY" and conv["state"] == "open" and not plan.get("action") \
+            and "prepaid" in allowed:
+        conv["plan"], conv["state"], conv["unclear"] = {"action": "prepaid"}, "confirm", 0
+        return [say("confirm_prepaid", lang)], "has no cash: offered to pay online, confirm before writing"
+    if (found.get("address_ok") and not changes or found.get("any_day") or found.get("keep") and not changes) \
+            and conv["state"] in ("open", "confirm") and not found.get("prepaid") \
+            and plan.get("action") in (None, "address", "address_draft", "rto") \
+            and (conv["state"] == "open" or not found.get("any_day")):
+        # "Same address, just call first", "any time is fine", "don't return it, I want it": they want the
+        # parcel and nothing else has to change, so ask for the day. Nothing is written.
+        conv["plan"], conv["state"], conv["unclear"] = {"action": "reattempt"}, "open", 0
+        return _with_wishes(conv, found, plan, [say("ask_when", lang)]), "wants the parcel as it is: asked for the day and time"
 
     if conv["state"] == "confirm" and plan.get("action") == "address" and has_yes_word(text) \
             and not found.get("no") and not found.get("unsure") and ("day" in found or "slot" in found) \
@@ -503,7 +539,8 @@ def _decide(store, tms, conv, found, now, text=""):
     if conv["state"] == "confirm" and not changes and (found.get("unsure") or (
             found.get("yes") and not found.get("no") and not clear_yes(text, also=PLAN_WORDS.get(plan.get("action"), ())))):
         # "maybe yes", "I didn't say yes", "yes? ...": never book on that. Ask once more.
-        return [say("back_yes", lang)], "not a clear yes: asked again, nothing written"
+        first = [say("no_promise_short", lang)] if found.get("money") else []      # "ok but give discount"
+        return first + [say("back_yes", lang)], "not a clear yes: asked again, nothing written"
     if conv["state"] == "confirm" and plan.get("action") == "rto" and found.get("return") \
             and not found.get("no") and not changes and not found.get("money") \
             and has_yes_word(text) and clear_yes(text, also=RETURN_WORDS):
@@ -552,7 +589,8 @@ def _decide(store, tms, conv, found, now, text=""):
         return [say("close_abuse", lang)], "abusive message with no request: closed politely, nothing written"
     if not plan.get("action") and conv["state"] == "open":
         bare = not any(k in found for k in ("day", "slot", "address", "address_line", "pincode_only"))
-        if conv["reason"] == "CUSTOMER_REFUSED" and found.get("no") and bare and "rto" in allowed and not found.get("keep") \
+        not_wanted = re.fullmatch(r"\s*((enakku|parcel|idhu|எனக்கு)\s+)?(vend?a+m|வேண்டாம்)[.!\s]*", text.lower())   # "vendaam"
+        if (conv["reason"] == "CUSTOMER_REFUSED" or not_wanted) and found.get("no") and bare and "rto" in allowed and not found.get("keep") \
                 and not no_is_about_something_else(text):
             # The opening asked "try again, or return it?". A plain "no" means return (still asks YES).
             conv["plan"], conv["state"], conv["unclear"] = {"action": "rto"}, "confirm", 0
@@ -722,7 +760,7 @@ def _changes(found, plan, now):
 # Words that fit a yes to each kind of plan, beside the yes words in clear_yes:
 # "yes, send it" for the payment link, "haan aa jao" for a slot, "cancel pannunga" for a return.
 PLAN_WORDS = {
-    "rto": {"return", "returned", "back", "send", "cancel", "wapas", "vapas", "bhej", "bhejo", "pannunga",
+    "rto": {"return", "returned", "back", "send", "take", "le", "jao", "ले", "जाओ", "जाइए", "it", "cancel", "wapas", "vapas", "bhej", "bhejo", "pannunga",
             "pannungal", "panunga", "वापस", "भेज", "भेजो", "भेजिए", "रद्द", "कैंसल", "திருப்பி", "அனுப்புங்கள்",
             "அனுப்பு", "ரத்து", "செய்யுங்கள்", "பண்ணுங்க"},
     "prepaid": {"send", "link", "pay", "online", "bhej", "bhejo", "bhejiye", "भेजो", "भेजिए", "लिंक", "ऑनलाइन",
@@ -883,7 +921,7 @@ def _place_piece(conv, plan, found, text):
         return None                                  # "Sunday Bazaar Road" is a place; "Sunday evening" is not
     if any(k in found for k in ("yes", "no", "stop", "stop_unsure", "address", "address_line",
                                 "pincode_only", "handoff", "abuse", "money", "prepaid", "return", "off_topic",
-                                "question", "other_parcel", "unsure", "thanks", "dispute")):
+                                "question", "other_parcel", "unsure", "thanks", "dispute", "address_ok")):
         return None
     words = text.strip(" .!।,")
     if not words or len(words) > 80 or "?" in words or re.search(r"\d{7,}", words) or re.fullmatch(r"\d", words) \

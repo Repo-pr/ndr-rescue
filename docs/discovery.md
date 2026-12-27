@@ -56,7 +56,7 @@ see and take over any chat.
 - **One booking per parcel.** Only a person can change a booked slot, and the timeline records why.
 - **A person when it matters:** damaged, already paid or received, "call me", three messages not
   understood, or no reply after one reminder.
-- **Left out:** voice calls, real WhatsApp sending (a chat page stands in), a city-pincode check.
+- **Left out:** real phone calls, real WhatsApp sending (a chat page stands in), a city-pincode check.
 
 ## 6. Questions for Ritu
 

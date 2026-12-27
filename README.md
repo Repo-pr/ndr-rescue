@@ -22,7 +22,8 @@ fixed, and writes the result into Dellivery's TMS exactly once. Built for India 
 | Our own 35 harder chats (typos, emoji, mixed scripts) | 34/35 on 26 Dec (35/35 on 25 Dec): MESSY06 asks for "30 dec", now past the 3-day window, so the agent rightly offers 29 Dec instead of the 28 Dec the chat expected | [result](docs/messy-results.md) |
 | 50 new chats with complaints, committed before the first run | first try 49/50, after one fix 50/50; on the live site 50/50; on the real sandbox again 26 Dec (91dde1a) 50/50 | [first try](docs/new-chats-first-try.md), [now](docs/new-chats-results.md), [live](docs/live-new-chats-results.md) |
 | New chats from a second AI session kept apart from the builder (same person, so not independent; made-up courier, rules only) | each set of 60 scored once, on its first run: 55/60 (23fd3cf), 59/60 (6601d36), and 56/60 on the final unseen set (5aeb56f, 27 Dec), with no wrong booking | [what it tested](docs/second-tester.md) |
-| Automated tests | 2,033, run three times in a row before each commit, and on GitHub Actions on every push | `tests/` |
+| Last review before submitting, 27 Dec: about 200 new chats, made-up courier, rules only | no booking without a YES and no double booking; one plan read back the wrong day ("exam hai kal, uske agle din"), and about 25 replies were weak ("hello", "address galat hai", "cash nahi hai"). Fixed, each kind with a test | `tests/test_last_review.py` |
+| Automated tests | 2,092, on GitHub Actions on every push | `tests/` |
 | Reply time on the live site, measured from outside, 26 Dec (version 64000bd) | median 0.66 s for all messages; a YES that writes to the TMS: median 1.48 s, slowest 3.42 s (it reads the shipment first, then writes) | [result](docs/live-reply-times.md) |
 | What the TMS really does | probed and written down | [docs/tms-probe.md](docs/tms-probe.md) |
 | Cost per rescued parcel | about ₹4 with desk time, ₹1 without (estimate, 40% rescue rate assumed) | [docs/cost.md](docs/cost.md) |
@@ -104,7 +105,8 @@ Docker with automatic restart; the database lives on the server's disk with a da
   did not understand.
 - **A write can take up to a minute** when the TMS is down; the customer is told it is being processed.
 - **The chat page stands in for WhatsApp.** Sending real WhatsApp messages needs a business account.
-- **Not built:** voice calls for non-repliers; a city-pincode check (a question for Ritu).
+- **Not built:** real phone calls (the browser call is a demo of the idea, it needs a paid phone service to ring
+  anyone); a check that the pincode belongs to the city (a question for Ritu). Pincode serviceability is checked.
 
 ## Where AI was used, and how it was checked
 
@@ -113,8 +115,8 @@ Docker with automatic restart; the database lives on the server's disk with a da
   address, must answer one label from a fixed list, has 5 seconds, and never writes to the TMS or the
   customer: a label only picks a fixed reply, and every write still needs YES. Tests check each of
   these limits (`tests/test_step7.py`).
-- **In building it:** Claude helped write the code and tests. Every piece was checked by tests (2,033,
-  run three times in a row before each commit, and on GitHub Actions on every push), by runs against the real TMS sandbox and the live site
+- **In building it:** Claude helped write the code and tests. Every piece was checked by tests (2,092,
+  on GitHub Actions on every push), by runs against the real TMS sandbox and the live site
   (probe, smoke tests, the samples, our own 35 chats, 30 chats at once, the failure lab), and by code
   reviews whose findings were each fixed with a failing test first. The screens were checked in real
   Chromium at 1440px and 390px.

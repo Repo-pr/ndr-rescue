@@ -56,7 +56,7 @@
   .tile:hover .tip, .tile:focus .tip { display:block; }
 
   /* Two panels: the list, and one shipment */
-  .grid { display:grid; grid-template-columns:minmax(340px, 420px) 1fr; gap:var(--gap); align-items:start; }
+  .grid { margin-bottom:var(--gap); display:grid; grid-template-columns:minmax(340px, 420px) 1fr; gap:var(--gap); align-items:start; }
   .panel { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; }
   .filters { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:12px; border-bottom:1px solid var(--line); }
   .filters input, .filters #reason { grid-column:1 / -1; }   /* search and reason full width; the two toggles share a row */
@@ -249,6 +249,21 @@
       To see the desk at work, open the <button class="link" id="toSample">Sample desk</button>, or press the demo chat button at the top and be the customer.</div>
     <div class="tiles" id="tiles"><div class="tile"><span class="spin"></span> Loading the numbers…</div></div>
 
+    <div class="grid">
+      <section class="panel" aria-label="Shipments">
+        <div class="filters">
+          <input id="q" type="search" placeholder="Search by AWB" aria-label="Search by AWB">
+          <select id="status" aria-label="NDR status"><option value="open">Open NDRs</option><option value="closed">Closed NDRs</option><option value="all">All NDRs</option></select>
+          <select id="state" aria-label="Chat state"></select>
+          <select id="reason" aria-label="Reason"></select>
+          <button class="btn" id="queueBtn" aria-pressed="false">Needs a person</button>
+          <button class="btn" id="checkBtn" aria-pressed="false">Needs checking</button>
+        </div>
+        <div class="list" id="list" aria-live="polite"></div>
+      </section>
+      <section class="panel" aria-label="Details"><div class="detail" id="detail"></div></section>
+    </div>
+
     <section class="panel score" id="scorePanel" hidden aria-labelledby="scoreTitle">
       <h2 id="scoreTitle">Pilot scorecard</h2>
       <p class="note" id="scoreLayout" hidden></p>
@@ -286,20 +301,6 @@
       <ul class="feed" id="feed" aria-live="polite"></ul>
     </details>
 
-    <div class="grid">
-      <section class="panel" aria-label="Shipments">
-        <div class="filters">
-          <input id="q" type="search" placeholder="Search by AWB" aria-label="Search by AWB">
-          <select id="status" aria-label="NDR status"><option value="open">Open NDRs</option><option value="closed">Closed NDRs</option><option value="all">All NDRs</option></select>
-          <select id="state" aria-label="Chat state"></select>
-          <select id="reason" aria-label="Reason"></select>
-          <button class="btn" id="queueBtn" aria-pressed="false">Needs a person</button>
-          <button class="btn" id="checkBtn" aria-pressed="false">Needs checking</button>
-        </div>
-        <div class="list" id="list" aria-live="polite"></div>
-      </section>
-      <section class="panel" aria-label="Details"><div class="detail" id="detail"></div></section>
-    </div>
   </main>
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
