@@ -79,7 +79,7 @@ def chat(monkeypatch, reason, *texts, lang="en", now=NOW):
     return replies, agent.load(store, conv_id), store.rows("SELECT action, status FROM outbox ORDER BY id")
 
 
-@pytest.mark.parametrize("text", ["hello", "hi??", "Good morning", "who is this?", "kaun", "kis parcel ki baat", "नमस्ते", "யார் இது"])
+@pytest.mark.parametrize("text", ["hello", "hi??", "hello, kaun?", "hello bhai kaun", "kon hai", "hi hi", "Hello, which parcel?", "Good morning", "who is this?", "kaun", "kis parcel ki baat", "नमस्ते", "யார் இது"])
 def test_a_greeting_says_who_we_are(monkeypatch, text):
     replies, conv, writes = chat(monkeypatch, "CUSTOMER_NOT_REACHABLE", text)
     assert "Dellivery" in replies[0][0] and conv["state"] == "open" and not conv["unclear"] and not writes

@@ -599,10 +599,10 @@ ASK = {
                      r"(அண்ணன்|தம்பி|அக்கா|அம்மா|அப்பா|மனைவி|கணவர்|நண்பர்|வேற யாராவது).*(வாங்கி|வாங்கு|பெற்று)"],
 }
 # "hello", "who is this?", "kis parcel ki baat": say again who we are and what we ask.
-GREETING = (r"\s*(hi+|hello+|hey+|hlo|helo|namaste|namaskar|vanakkam|good (morning|afternoon|evening)|hi there|hello there|anyone there|"
+GREETING = (r"(hi+|hello+|hey+|hlo|helo|namaste|namaskar|vanakkam|good (morning|afternoon|evening)|hi there|hello there|anyone there|"
             r"नमस्ते|नमस्कार|हेलो|हैलो|வணக்கம்|ஹலோ)[\s,.!?]*")
 WHO = [r"\bwho (is|are|r) (this|you|u|it)\b|\bwho'?s this\b|\bwhich (parcel|order|company|delivery)\b|\bwhat is this about\b|\bwhat (parcel|order)\b",
-       r"^\s*(aap |tum |ye |yeh )?kaun( hai| ho| hain| bol rahe ho| bol raha hai)?[\s?.!]*$|\b(kaun ?sa|kis) (parcel|order)\b",
+       r"^\s*(bhai |aap |tum |ye |yeh )?(kaun|kon)( hai| ho| hain)?( bol rahe ho| bol raha hai| bhai| aap)?[\s?.!]*$|\b(kaun ?sa|kis) (parcel|order)\b",
        r"^\s*(आप |ये |यह )?कौन( है| हैं| हो| बोल रहे हैं)?[\s?.!।]*$|(कौन सा|किस) (पार्सल|ऑर्डर)", r"யார் (இது|நீங்க)|நீங்க(ள்)? யார்|எந்த (பார்சல்|ஆர்டர்)|\b(yaar|yaaru) (idhu|neenga)\b"]
 # "address galat hai", "I want to change my address": they want to fix it but gave no address yet.
 ADDRESS_WRONG = [r"\b(wrong|incorrect|old|new|different) address\b|\baddress\b.{0,12}\b(wrong|incorrect|changed|not correct|not right|galat|badal\w*|change)\b",
@@ -1229,8 +1229,9 @@ def read(original, now):
             and not has(text, *RETURN_ACT):
         # "I didn't want it, but send it tomorrow morning": a delivery request.
         del found["return"]
+    after_hello = re.sub(rf"^({GREETING}){{1,3}}((sir|madam|ji|bhai|bhaiya)[\s,.!?]+)?(?=\S)", "", text)      # "hello, kaun?"
     if "?" in text and not found.get("question") and has(text, *QUESTION) and not has(text, *DELIVERY) and not read_slot(text) \
-            and not has(text, *WHO):
+            and not has(after_hello, *WHO):
         found["off_topic"] = True
         return found
     day, slot = read_day(text, now), read_slot(text)
@@ -1271,9 +1272,9 @@ def read(original, now):
     if calls_only and has(text, *STOP) and not wants and not (found.keys() - {"no", "abuse"}):
         found["stop_unsure"] = True                  # "stop calling me again and again": ask if we should stop
     nothing_else = not (found.keys() - {"yes", "no", "unsure", "thanks", "off_topic"})
-    if nothing_else and has(text, *WHO):
+    if nothing_else and has(after_hello, *WHO):
         found["who"] = True
-    elif not (found.keys() - {"slot"}) and re.fullmatch(GREETING + r"(sir|madam|ji|bhai|there)?[\s,.!?]*", text):
+    elif not (found.keys() - {"slot"}) and re.fullmatch(rf"({GREETING}){{1,3}}" + r"(sir|madam|ji|bhai|there)?[\s,.!?]*", text):
         found.pop("slot", None)                      # "good morning" is not a morning slot
         found["who"] = True
     elif nothing_else and has(text, *ADDRESS_WRONG) and not found.get("address_ok"):

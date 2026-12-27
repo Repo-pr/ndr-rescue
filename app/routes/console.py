@@ -375,7 +375,8 @@ def conversation(conv_id: str, request: Request):
         for m in messages + events:
             for field in ("text", "note", "why", "text_en"):
                 if isinstance(m.get(field), str):
-                    m[field] = privacy.mask_text(m[field], parts)
+                    # Only a customer's own words can hold a name; "I am passing this on" is ours.
+                    m[field] = privacy.mask_text(m[field], parts, names=m.get("sender") == "customer")
     ready = ready_replies(conv["lang"]) if conv["state"] == "human" and conv["lang"] != "en" else []
     return {"conversation": public, "messages": messages, "writes": writes, "masked": masked, "ready": ready,
             "timeline": events,
@@ -417,7 +418,7 @@ def summary(conv, messages, writes):
         lines.append("Customer last said: " + " / ".join(f'"{s}"' for s in said))
     if plan.get("action"):
         bits = [ACTION_WORDS.get(plan["action"], plan["action"])] + \
-               [str(v) for k, v in plan.items() if k not in ("action", "address") and v]
+               [str(v) for k, v in plan.items() if k not in ("action", "address", "soft", "asked") and v]
         lines.append("Waiting for yes on: " + ", ".join(bits))
     if why:
         lines.append(f"Agent's last reason: {why}")
@@ -435,7 +436,7 @@ def takeover(conv_id: str, request: Request):
         _may_act(request, conv)
         if conv["state"] == "opted_out":
             raise HTTPException(409, "The customer said STOP. We do not message them.")
-        conv["state"] = "human"
+        conv["state"], conv["plan"] = "human", agent.without_soft(conv["plan"])      # a person holds it now
         agent.save(store, conv)
     timeline.add(store, conv["tenant"], conv["awb"], "takeover", by="ops", why="a person took over the chat")
     return {"ok": True}
@@ -449,7 +450,7 @@ def handback(conv_id: str, request: Request):
         _may_act(request, conv)
         if conv["state"] != "human":
             raise HTTPException(409, "Only a chat a person holds can be handed back")
-        conv["state"], conv["unclear"] = "open", 0
+        conv["state"], conv["unclear"], conv["plan"] = "open", 0, agent.without_soft(conv["plan"])
         agent.save(store, conv)
         agent.add_message(store, conv_id, "agent", say("back_to_agent", conv["lang"]), "handed back by ops")
     timeline.add(store, conv["tenant"], conv["awb"], "handback", by="ops", why="the agent answers again")
@@ -470,6 +471,10 @@ def person_message(conv_id: str, body: Text, request: Request):
     if any(re.search(p, text, re.I) for p in PROMISES):
         raise HTTPException(422, "Not sent: this reads like a promise of a refund, discount or free delivery. "
                                  "Only the brand can promise those. Please reword it without the promise.")
+    with agent._lock(conv_id):
+        conv = _conv(store, conv_id)
+        conv["plan"] = agent.without_soft(conv["plan"])           # a person answered: the agent stays out
+        agent.save(store, conv)
     agent.add_message(store, conv_id, "person", text, "written by ops")
     return {"ok": True}
 
@@ -581,7 +586,7 @@ def demo_chat(body: Demo, request: Request):
     auth.guest_limit(request, "demo")
     store, tms = request.app.state.store, request.app.state.make_tms(config.TMS_API_KEY)
     made = tms._call("POST", "/v1/sandbox/ndr", {"reason_code": body.reason, "language": SANDBOX_LANG.get(body.language, "en"),
-                                                 "customer_name": "Demo Customer"})
+                                                 "customer_name": "Asha Demo"})
     ndr = None
     if made.ok:
         try:

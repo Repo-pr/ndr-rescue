@@ -26,13 +26,20 @@ def mask_pin(pin):
     return PINCODE.sub(lambda m: m.group(1) + "•••", str(pin or ""))
 
 
-def mask_text(text, parts=()):
+def _mask_name(m):
+    """"I am Rahul" holds a name; "I am not at home" doesn't: a name starts with a capital letter."""
+    if m.group(1).lower() in ("i am", "i'm") and not m.group(2)[0].isupper():
+        return m.group()
+    return m.group(1) + " " + mask_words(m.group(2))
+
+
+def mask_text(text, parts=(), names=True):
     """Mask phones, pincodes and any known address part inside free text."""
     text = PHONE.sub(lambda m: "••••••" + m.group()[-4:], text or "")
     text = EMAIL.sub("[email]", text)
     text = LINK.sub("[link]", text)                    # a link can carry a sign-in token
     text = COORDS.sub("[location]", text)              # map coordinates are an address
-    text = NAME.sub(lambda m: m.group(1) + " " + mask_words(m.group(2)), text)
+    text = NAME.sub(_mask_name, text) if names else text
     for part in sorted({p for p in parts if p and len(p) > 2}, key=len, reverse=True):
         text = re.sub(re.escape(part), mask_words(part), text, flags=re.I)
     return mask_pin(text)

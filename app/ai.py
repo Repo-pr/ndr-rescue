@@ -32,7 +32,8 @@ PROMPT = (
     "reattempt_request (wants delivery again / gives a time), address_change (says the address is wrong "
     "or gives directions), prepaid_request (wants to pay online), return_request (does not want the "
     "parcel), money_request (asks for discount, refund or compensation), abuse (insults only), "
-    "wants_person (wants a human or a call), other_question (about something else), unclear.\n"
+    "wants_person (clearly asks to talk to a human being), other_question (about something else), "
+    "unclear (greetings, 'who is this', single words, anything you are not sure of).\n"
     "Message: "
 )
 
@@ -63,7 +64,7 @@ PUBLIC = ("try", "demo")                       # chats anyone can start: their o
 
 def label(store, conv, text, post=None):
     """One label from LABELS, or None if the model was not asked or failed."""
-    if not config.GEMINI_API_KEY or may_hold_address(text):
+    if not config.GEMINI_API_KEY or conv.get("channel") == "sample" or may_hold_address(text):
         return None
     # Two daily caps. The public try and demo chats get their own smaller share, so strangers on the home
     # page can never use up what the tester's chats (and real customers) need. Past a cap, rules alone.

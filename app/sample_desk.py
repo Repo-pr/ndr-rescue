@@ -8,8 +8,9 @@ console refuses to act on them.
 """
 import re
 import threading
+from datetime import datetime
 
-from app import agent, intake
+from app import agent, dates, intake
 from app.tms import TMS, RateLimiter
 
 KEY = "sample-desk"            # not a TMS key; only names the sample rows
@@ -82,14 +83,34 @@ class MadeUpTMS:
         return 200, {}, dict(ship)
 
 
+def _clear(store, tenant):
+    for table in ("messages",):
+        store.change(f"DELETE FROM {table} WHERE conversation_id IN (SELECT id FROM conversations WHERE tenant=?)", (tenant,))
+    for table in ("outbox", "events", "attempt_flags", "opt_outs", "conversations", "ndrs"):
+        store.change(f"DELETE FROM {table} WHERE tenant=?", (tenant,))
+
+
+def refresh(store):
+    """Play the samples again each day (IST), so their dates are never old. Called every minute; only sample rows."""
+    first = store.rows("SELECT MIN(first_seen) t FROM ndrs WHERE source=?", (SOURCE,))[0]["t"]
+    if first and datetime.fromisoformat(first).astimezone(dates.IST).date() >= dates.now_ist().date():
+        return False
+    _clear(store, _tms().tenant)
+    return ensure(store)
+
+
+def _tms():
+    return TMS("https://sample.invalid", KEY, transport=MadeUpTMS(), sleep=lambda s: None,
+               limiter=RateLimiter(limit=10_000, sleep=lambda s: None))
+
+
 def ensure(store):
     """Make the sample desk once, and add any sample a newer version brings. Safe to call at every start."""
     have = {r["awb"] for r in store.rows("SELECT awb FROM ndrs WHERE source=?", (SOURCE,))}
     missing = [s for s in SAMPLES if s[0] not in have]
     if not missing:
         return False
-    tms = TMS("https://sample.invalid", KEY, transport=MadeUpTMS(), sleep=lambda s: None,
-              limiter=RateLimiter(limit=10_000, sleep=lambda s: None))
+    tms = _tms()
     for awb, reason, lang, brand, cod, name, city, said, *more in missing:
         attempt = more[0] if more else 1
         ndr = {"ndr_id": "N" + awb, "awb": awb, "brand": brand, "reason_code": reason, "attempt_no": attempt,

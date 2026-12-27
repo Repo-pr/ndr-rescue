@@ -10,7 +10,7 @@ import logging
 import threading
 import time
 
-from app import agent, config, intake, outbox
+from app import agent, config, intake, outbox, sample_desk
 
 log = logging.getLogger("ndr.jobs")
 
@@ -51,6 +51,10 @@ def run_once(store, make_tms, minute=0):
         agent.nudge(store, handoff_after=config.HANDOFF_AFTER_MIN)     # each brand's own reminder wait
     except Exception:
         log.exception("follow-up or reminder job failed")
+    try:
+        sample_desk.refresh(store)
+    except Exception:
+        log.exception("sample desk refresh failed")
     run_intake(store, make_tms, minute)
 
 

@@ -308,7 +308,12 @@ def _decide(store, tms, conv, found, now, text=""):
         return _opt_out(store, tms, conv), "STOP: opted out, no YES needed"
 
     if conv["state"] == "human":
-        return [], "a person is handling this conversation"
+        soft = (conv["plan"] or {}).get("soft")
+        if not (soft and any(k in found for k in CLEAR_ASKS) and not found.get("handoff")):
+            return [], "a person is handling this conversation"
+        # We only passed this on because we weren't sure, and nobody has answered yet. Now the customer says
+        # something clear ("kal shaam ko"), so carry on: it is still read back and still needs a YES.
+        conv["state"], conv["unclear"], conv["plan"] = "open", 0, without_soft(conv["plan"])
     if found.get("other_parcel") or mentions_other_awb(text, conv["awb"]):
         # "his parcel is AWB0007, cancel his", "return my second order": never done to THIS parcel.
         conv["plan"], conv["state"] = {"asked": "menu"}, "open"     # so "4" right after reaches a person
@@ -395,7 +400,7 @@ def _decide(store, tms, conv, found, now, text=""):
         key = "courier_asked_cod" if cod else "courier_asked"
         return [say(key, lang, cod=cod or "")], "customer reports the rider asked for money or an OTP: told not to pay more, a person takes it"
     if found.get("handoff"):
-        return _handoff(conv, f"hand to a person: {found['handoff']}")
+        return _handoff(conv, f"hand to a person: {found['handoff']}", soft=found["handoff"] == "asked_for_person")
 
     if found.get("dispute"):
         # B1: say sorry, record that they dispute the attempt, and still help them rebook.
@@ -486,7 +491,7 @@ def _decide(store, tms, conv, found, now, text=""):
         # "I don't know the pincode": nothing to save. Say again what is still needed (a person helps after 3 tries).
         conv["unclear"] += 1
         if conv["unclear"] >= MAX_UNCLEAR:
-            return _handoff(conv, "could not give the missing address parts")
+            return _handoff(conv, "could not give the missing address parts", soft=True)
         missing = [k for k in ("line1", "landmark", "pincode") if not plan.get(k)] or ["pincode"]
         parts = said_join(", ", (say(f"part_{k}", lang) for k in missing))
         return [say("ask_address", lang, missing=parts)], f"doesn't know a part of the address: asked again for {missing}"
@@ -618,7 +623,7 @@ def _decide(store, tms, conv, found, now, text=""):
 
     conv["unclear"] += 1
     if conv["unclear"] >= MAX_UNCLEAR:
-        return _handoff(conv, f"not understood {MAX_UNCLEAR} times")
+        return _handoff(conv, f"not understood {MAX_UNCLEAR} times", soft=True)
     if conv["state"] == "confirm" and (again := _last_read_back(store, conv)):
         # A plan is waiting for YES: read it back again, so a later "ok" answers the plan they can see.
         return [say("redirect_short", lang), again], f"not understood ({conv['unclear']}): read the plan back again"
@@ -674,7 +679,7 @@ def _menu_choice(conv, number, allowed):
     if number == "3" and "rto" in allowed:
         conv["plan"], conv["state"] = {"action": "rto"}, "confirm"
         return [_confirm_rto(conv, lang)], "menu 3: confirm return before writing"
-    return _handoff(conv, f"menu {number}: hand to a person")
+    return _handoff(conv, f"menu {number}: hand to a person", soft=True)
 
 
 def _opt_out(store, tms, conv):
@@ -726,7 +731,7 @@ def _from_label(conv, picked, lang, allowed):
         conv["state"], conv["plan"] = "closed", None
         return [say("close_abuse", lang)], why + ": closed politely, nothing written"
     if picked == "wants_person":
-        return _handoff(conv, why + ": hand to a person")
+        return _handoff(conv, why + ": hand to a person", soft=True)
     return None
 
 
@@ -796,8 +801,21 @@ def _back_question(conv):
     return [say("ask_when", lang)]
 
 
-def _handoff(conv, note):
+# What a customer can say to wake up a chat we handed over only because we were unsure.
+CLEAR_ASKS = ("day", "slot", "address", "address_line", "pincode_only", "address_wrong", "return", "prepaid")
+
+
+def without_soft(plan):
+    """The plan with no "soft" mark: a person holds the chat now, or the agent has carried on."""
+    return {k: v for k, v in (plan or {}).items() if k != "soft"} or None
+
+
+def _handoff(conv, note, soft=False):
+    """soft: we were unsure, nothing is wrong. The agent may carry on if the customer says something clear
+    before a person answers. Damage, money asks, a bereavement and the like are never soft."""
     conv["state"] = "human"
+    if soft:
+        conv["plan"] = {**(conv["plan"] or {}), "soft": True}
     if note.endswith("bereavement"):                         # say sorry first, ask nothing of them
         return [say("condolence", conv["lang"])], note
     return [say("handoff", conv["lang"])], note
@@ -1350,6 +1368,7 @@ def nudge(store, now=None, remind_after=None, handoff_after=120, only=None):
                 add_message(store, conv["id"], "agent", text, "no reply: the one reminder")
             elif c["reminders"] >= 1 and quiet >= timedelta(minutes=handoff_after):
                 conv["state"] = "human"
+                conv["plan"] = {**(conv["plan"] or {}), "soft": True}      # a late "kal shaam ko" still gets an answer
                 save(store, conv)
                 store.run("INSERT INTO messages(conversation_id, sender, text, note, created_at)"
                           " VALUES(?,?,?,?,?)", (conv["id"], "system", "Handed to the NDR desk",
