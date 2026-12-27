@@ -288,7 +288,7 @@ STOP = [r"^((please|pls|plz|kindly|ok|okay|bro|bhai)\s+)?(stop|unsubscribe|stop 
         rf"\b{MESSAGING}\b[^,.!?;।]{{0,25}}\b(band\s+(karo|kar\s*do|kardo|kar\s+dijiye|kijiye)|mat\s+bhejo)\b",
         r"\bbhejna band\b", r"(मैसेज|संदेश)\s*(मत\s*(भेज|कर)|भेजना\s*बंद|बंद\s*कर)",
         rf"\b(band|bandh)\s+(karo|kar\s+do|kijiye)\b.{{0,15}}\b{MESSAGING}\b",
-        r"நிறுத்து", r"बंद\s*(करो|कर दो|कीजिए|करिए)[^,.!?।]{0,10}(मैसेज|मेसेज|संदेश)",
+        r"நிறுத்து", r"(^|[,.!?।]\s*)((भाई|प्लीज़|प्लीज|please|pls|अब|bhai|sir)\s*)*बंद\s*(करो|कर दो|कीजिए|करिए)\s*(ये|यह|अब|सारे|सब)?\s*(मैसेज|मेसेज|संदेश)(?!\s*(भेज|कर|करना|कीजिए))",
         # "remove my number", "take me off your list", "unsubscribe me"
         r"\b(remove|delete|erase)\b.*\b(my|this)\s+(number|no\.?|contact|mobile)\b",
         r"\btake me off\b|\bremove me from\b|^unsubscribe\b",

@@ -110,3 +110,20 @@ def test_a_city_the_customer_types_is_used(store, tms, fake):
 def test_same_city_pincode_keeps_the_city(store, tms, fake):
     c = _to_address_readback(store, tms, fake, "Flat 7, Rose Apts, near Metro Mall, 110016")
     assert conv(store, c)["plan"]["city"] == "Delhi"
+
+
+# Round 67, BA2: "बंद करो ... मैसेज" opts out only when the messages are what is being stopped.
+import pytest as _pytest  # noqa: E402
+from app import dates as _dates, understand as _u  # noqa: E402
+
+
+@_pytest.mark.parametrize("text", ["कॉल करना बंद करो मैसेज भेजो", "दुकान बंद करो मैसेज करूँगा", "फ़ोन बंद करो मैसेज करो",
+                                   "कॉल मत करो मैसेज करो"])
+def test_stopping_something_else_is_not_an_opt_out(text):
+    assert not _u.read(text, _dates.now_ist()).get("stop"), text
+
+
+@_pytest.mark.parametrize("text", ["बंद करो ये मैसेज", "बंद करो मैसेज", "भाई बंद करो मैसेज", "मैसेज भेजना बंद करो",
+                                   "मैसेज मत भेजो", "बंद करो", "STOP"])
+def test_stopping_the_messages_still_opts_out_at_once(text):
+    assert _u.read(text, _dates.now_ist()).get("stop"), text
