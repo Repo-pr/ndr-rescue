@@ -309,6 +309,11 @@ def _decide(store, tms, conv, found, now, text=""):
 
     if conv["state"] == "human":
         soft = (conv["plan"] or {}).get("soft")
+        if soft and _serious(found, text):
+            # A complaint, a money ask, a bereavement, a threat... said after a soft handoff: a person must
+            # read it, so the chat stays with them for good, even if a day comes later or in the same message.
+            conv["plan"] = without_soft(conv["plan"])
+            return [], "a person is handling this conversation (serious message: stays with the desk)"
         if not (soft and any(k in found for k in CLEAR_ASKS) and not found.get("handoff")):
             return [], "a person is handling this conversation"
         # We only passed this on because we weren't sure, and nobody has answered yet. Now the customer says
@@ -803,6 +808,22 @@ def _back_question(conv):
 
 # What a customer can say to wake up a chat we handed over only because we were unsure.
 CLEAR_ASKS = ("day", "slot", "address", "address_line", "pincode_only", "address_wrong", "return", "prepaid")
+
+
+# Small talk that leaves a soft handoff as it is: "hello?", "ok", "thanks".
+TRIVIAL = {"who", "yes", "no", "thanks", "greeting"}
+
+
+def _serious(found, text):
+    """After a soft handoff, is this message one a person must read? Any handoff reason but "asked for a
+    person" (damage, missing items, money, OTP, abuse, a death), anything beyond small talk that isn't a
+    day or an address, and any longer message we couldn't read at all ("I'll sue you")."""
+    if found.get("handoff") and found["handoff"] != "asked_for_person":
+        return True
+    keys = set(found) - TRIVIAL - set(CLEAR_ASKS)
+    if keys:
+        return True
+    return not found and len((text or "").split()) >= 3
 
 
 def without_soft(plan):

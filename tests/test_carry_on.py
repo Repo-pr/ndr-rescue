@@ -73,3 +73,33 @@ def test_no_repeated_word_can_hang_the_reader():
             started = time.monotonic()
             read(((word + sep) * 300)[:1000] + "x", NOW)
             assert time.monotonic() - started < 2, (word, sep)
+
+
+# Round 67, BA1: a complaint said after a soft handoff must reach a person, even if a day follows.
+SOFT = {"en": "I want to talk to a person", "hinglish": "insaan se baat karao", "hi": "किसी इंसान से बात करवाओ",
+        "ta": "ஒருத்தர் கிட்ட பேசணும்"}
+SERIOUS = ["box was open and items missing", "rider asked 500 extra", "rider abused me", "my father passed away",
+           "the parcel is damaged", "I'll sue you for this", "rider ne OTP manga"]
+
+
+@pytest.mark.parametrize("lang", list(SOFT))
+@pytest.mark.parametrize("text", SERIOUS)
+def test_a_complaint_after_a_soft_handoff_stays_with_the_desk(monkeypatch, lang, text):
+    replies, conv, writes = chat(monkeypatch, "CUSTOMER_NOT_REACHABLE", SOFT[lang], text, "tomorrow evening", "yes",
+                                 lang=lang)
+    assert conv["state"] == "human" and not writes, (lang, text, replies)
+    assert not (conv["plan"] or {}).get("soft")
+
+
+@pytest.mark.parametrize("text", ["box was open and items missing, come tomorrow evening",
+                                  "parcel is damaged, kal shaam ko bhejo"])
+def test_a_complaint_with_a_day_in_the_same_message_stays_with_the_desk(monkeypatch, text):
+    replies, conv, writes = chat(monkeypatch, "CUSTOMER_NOT_REACHABLE", "insaan se baat karao", text, "haan",
+                                 lang="hinglish")
+    assert conv["state"] == "human" and not writes
+
+
+def test_small_talk_after_a_soft_handoff_still_lets_a_day_carry_on(monkeypatch):
+    replies, conv, writes = chat(monkeypatch, "CUSTOMER_NOT_REACHABLE", "insaan se baat karao", "hello?", "ok",
+                                 "kal shaam ko", "haan", lang="hinglish")
+    assert [w["action"] for w in writes] == ["reattempt"]
