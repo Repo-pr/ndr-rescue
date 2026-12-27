@@ -1,3 +1,6 @@
-pytest
-fastapi
-uvicorn
+# Exact versions, so a rebuild gives the same app that the tests ran on.
+fastapi==0.169.0
+starlette==1.11.2
+pydantic==2.14.4
+uvicorn==0.58.0
+pytest==9.2.0

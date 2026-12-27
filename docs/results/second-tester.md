@@ -29,7 +29,7 @@ example. Its full notes are outside this repository; this page sums up the numbe
 
 - **55 of 60** on the first set (commit 23fd3cf).
 - **56 of 60** on the final unseen set (commit 5aeb56f, 27 Dec 2026, 12:45 AM IST): 60 chats in four languages,
-  written before the last five changes and run once. No wrong booking and nothing written without a yes. This is the
+  written before our last changes and run once. No wrong booking and nothing written without a yes. This is the
   fair first-run number for this version; it is not replaced by a later rerun. The tester was a separate AI session
   working for the same person, not customers. The four misses (paying "on phone", "after 3 days", a Tamil ask for a
   person, and "band karo ye msgs") were fixed afterwards, by rule.
