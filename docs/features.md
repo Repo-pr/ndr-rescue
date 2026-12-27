@@ -413,3 +413,9 @@ with a day in them ("Sunday Bazaar Road") are pieces.
   online; "after 3 days", "in 2 days", "2 din baad", "3 நாள் கழிச்சு" are the day that many days ahead (never
   "afternoon"); the Tamil "ஒருத்தர் கிட்ட பேசணும்" reaches a person; "band karo ye msgs" is STOP.
 
+### "Band" means closed too (round 64)
+- "band" is a stop only as an order (band karo, band kar do, बंद करो) with the message word in the same clause.
+  "dukaan band hai", "office band hoga", "band ho gaya" are a state, never a stop. "band mat karo", "बंद मत करना",
+  "bus stop" and "full stop" are never a stop. "updates chahiye" beside a stop word asks "reply STOP?".
+- After a switch to paying online, the finished chat says "All set. Please pay by the link above before the delivery."
+

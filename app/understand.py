@@ -265,6 +265,9 @@ NO = [r"^(no|nope|nah|not)\b", r"^(actually|wait|hold on|oh),? no\b", r"\bwrong\
       r"^नहीं|^ना\b|गलत", r"^இல்லை|தவறு|^வேண்டாம்", r"\b(illa|illai|venam|vendam)\b"]
 
 # ---------------------------------------------------------------- opt-out, abuse, money
+BAND_NOT_STOP = (r"\b(mat|na|don'?t|do\s+not|not|never)\s+(band|stop)\b|\b(band|stop)\s+(mat|na|nahi|nahin)\b|मत\s*बंद|बंद\s*मत"
+                 r"|\b(bus|metro|full|next)[\s-]*stop\b|\bstop\s+(pe|par|ke\s+paas|ke\s+pass)\b")
+UPDATES_WANTED = r"\b(updates?|messages?|msgs?)\s+(chahiye|chahie|chahiyen|bhejte\s+raho)\b"
 MESSAGING = r"(message|messages|messaging|msg|msgs|sms|text|texts|texting|sending|calls?|calling|whatsapp|bhejna|bhejo|spam|spamming)"
 STOP = [r"^((please|pls|plz|kindly|ok|okay|bro|bhai)\s+)?(stop|unsubscribe|stop all|end|quit)([\s.!,]+(stop|please|pls|plz|now|it|all|it now|bro|yaar|bhai))*[.! ]*$",
         r"^(band karo|band kar do|bas karo|बंद करो|बंद कर दो|बस करो)[.! ]*$", r"^\s*(please\s+|pls\s+)?opt(-| )?out( me)?[.! ]*$", r"\bopt me out\b", r"^remove me\b",
@@ -276,8 +279,9 @@ STOP = [r"^((please|pls|plz|kindly|ok|okay|bro|bhai)\s+)?(stop|unsubscribe|stop 
         r"\b(message|msg|messages)\s+(venaam|vendam|venam|vendaam)\b", r"\btake my number off\b",
         r"\b(don'?t|do not)\s+want\s+(your|any|these|those|the)?\s*(messages|texts|msgs|sms|updates)\b",
         r"\b(message|messages|msg)\s+nahi?n?\s+chahiye\b", r"(உங்க|உங்கள்)?\s*மெசேஜ்\s*வேண்டாம்",
-        rf"\bstop\b.*\b{MESSAGING}\b", rf"\b{MESSAGING}\b.*\b(band|mat bhejo|mat karo)\b",
-        r"\bbhejna band\b", r"मैसेज (मत|बंद)|संदेश (मत|बंद)",
+        rf"(?<!bus )(?<!metro )(?<!full )(?<!next )\bstop\b[^,.!?;।]{{0,30}}\b{MESSAGING}\b",
+        rf"\b{MESSAGING}\b[^,.!?;।]{{0,25}}\b(band\s+(karo|kar\s*do|kardo|kar\s+dijiye|kijiye)|mat\s+bhejo)\b",
+        r"\bbhejna band\b", r"(मैसेज|संदेश)\s*(मत\s*(भेज|कर)|भेजना\s*बंद|बंद\s*कर)",
         rf"\b(band|bandh)\s+(karo|kar\s+do|kijiye)\b.{{0,15}}\b{MESSAGING}\b",
         r"நிறுத்து",
         # "remove my number", "take me off your list", "unsubscribe me"
@@ -285,7 +289,7 @@ STOP = [r"^((please|pls|plz|kindly|ok|okay|bro|bhai)\s+)?(stop|unsubscribe|stop 
         r"\btake me off\b|\bremove me from\b|^unsubscribe\b",
         r"\b(don'?t|do not)\s+want\s+(any\s+)?(more\s+)?(messages|texts|msgs|sms)\b",
         r"\bnumber\b.*\b(hata|hatao|hata do|delete kar|remove kar)", r"\b(hata|hatao)\b.*\bnumber\b",
-        rf"\b{MESSAGING}\b.*\b(karna |bhejna )?band\b",
+        rf"\b{MESSAGING}\b[^,.!?;।]{{0,25}}\b(karna |bhejna )?band\b(?!\s*(hai|hain|hoga|hogi|tha|thi|rahega|rahegi|ho\s+gaya|ho\s+gayi|ho\s+jayega|hota|hoti))",
         r"(मैसेज|मेसेज|संदेश|एसएमएस)\s*(करना|भेजना)?\s*बंद", r"नंबर\s*(हटा|डिलीट)",
         # Tamil: "அனுப்பாதீங்க" (don't send), "பண்ணாதீங்க" (don't do), "நம்பரை நீக்குங்கள்" (remove my number)
         r"(மெசேஜ்|மெசேஜ|செய்தி)\s*(அனுப்பாதீ|அனுப்பாதே|அனுப்ப வேண்டாம்|அனுப்பவேண்டாம்|பண்ணாதீ|போடாதீ|வேண்டாம்)",
@@ -1066,8 +1070,9 @@ def read(original, now):
     calls_only = has(text, r"\b(call|calls|calling|phone)\b|कॉल|फोन|फ़ोन|கால்|போன்") and not has(text, MSG_WORD) \
         and not has(text, r"^((please|pls|ok)\s+)?stop[.! ]*$|\bunsubscribe\b|\bremove\b|\bnumber\b|नंबर|நம்பர")
     courier_only = has(text, COURIER) and has(text, *DONT_SEND) and not has(text, r"\b(message|messages|msg|msgs|sms|text|texts|whatsapp|calls?)\b", r"मैसेज|संदेश|மெசேஜ்|செய்தி")
+    band_turned = has(text, BAND_NOT_STOP)                   # "band mat karo", "bus stop", "full stop"
     stop_hit = has(text, *STOP) and not has(text, r"wasting|idiot|time\b") and not has(text, NOT_ABOUT_MESSAGES) \
-        and not courier_only and not calls_only
+        and not courier_only and not calls_only and not band_turned
     starts_with_stop = re.match(r"\s*stop\s*([.!,:;\-–—]|$)|\s*stop (this|it|now)[.! ]*$", text) or any(
         re.fullmatch(r"\s*((please|pls|plz|ok|okay|so|just|now|bas|not interested|no)[\s,]+)*stop(\s+(it|now|please|this|pls))?\s*", part)
         for part in re.split(r"[.!?\n]+", text))             # "enough!! stop.", "Not interested, stop.", "ok ok stop."
@@ -1079,6 +1084,10 @@ def read(original, now):
         for k in ("return", "day", "slot", "prepaid", "no"):
             found.pop(k, None)
         found["stop_unsure"] = True
+    elif (stop_hit or starts_with_stop) and not wants and has(text, UPDATES_WANTED):
+        for k in ("return", "day", "slot", "prepaid", "no"):
+            found.pop(k, None)
+        found["stop_unsure"] = True                    # "msg mat bhejna band, updates chahiye": ask, never act
     elif (stop_hit or starts_with_stop) and not wants:  # "STOP" alone acts; "stop at the gate and call me" does not
         found["stop"] = True
     elif (not wants or has(text, THIRD_PERSON)) and has(text, MSG_WORD, r"\bspam\w*\b|स्पैम") and has(text, NEGATIVE) \

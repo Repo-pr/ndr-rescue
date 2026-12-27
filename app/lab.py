@@ -83,7 +83,10 @@ def _run(store, plain, broken, counts, parcels, copies):
         t.start()
     for t in threads:
         t.join()
-    outbox.flush(store, plain)                 # what the every-minute job does
+    for _ in range(3):                         # what the every-minute job does, a few minutes in a row
+        outbox.flush(store, plain)
+        if not store.rows("SELECT 1 FROM outbox WHERE status='pending' AND awb IN (%s)" % ",".join("?" * len(awbs)), tuple(awbs)):
+            break
     per_parcel, unread = {}, []
     for awb in awbs:
         reply = plain.shipment(awb)

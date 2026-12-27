@@ -793,7 +793,10 @@ $("brandBtn").onclick = async () => {
 };
 
 // ------------------------------------------------------------ start
-function setLabelButtons() { document.querySelectorAll("[data-label]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.label === label))); }
+function setLabelButtons() {
+  document.querySelectorAll("[data-label]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.label === label)));
+  $("mGuideSample").hidden = label === "sample";        // no "Open the Sample desk" on the Sample desk itself
+}
 function setLabel(l) { label = l; setLabelButtons(); $("sampleBanner").hidden = l !== "sample"; loadMetrics(); loadList(); }
 document.querySelectorAll("[data-label]").forEach((b) => b.onclick = () => setLabel(b.dataset.label));
 ["status", "state", "reason"].forEach((id) => $(id).onchange = loadList);

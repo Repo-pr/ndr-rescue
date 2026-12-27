@@ -129,6 +129,9 @@ def _view(store, conv):
     days = [date_words(d, conv["lang"]) for d in dates.allowed_days()]
     return {"brand": conv["brand"], "lang": conv["lang"], "state": conv["state"], "suggest": _suggest(store, conv), "days": days,
             "try": conv["channel"] == try_chat.SOURCE,
+            # Switched to paying by link: the end note asks them to pay, never "nothing more is needed".
+            "pays_by_link": bool(store.rows("SELECT 1 FROM outbox WHERE tenant=? AND awb=? AND action='prepaid' AND status='done'",
+                                            (conv["tenant"], conv["awb"]))),
             "messages": [{"from": "you" if m["sender"] == "customer" else "us", "text": m["text"],
                           "at": m["created_at"]} for m in msgs]}
 

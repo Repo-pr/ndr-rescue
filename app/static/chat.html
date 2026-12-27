@@ -13,7 +13,7 @@
   header { background:#075e54; color:#fff; padding:12px 16px; display:flex; align-items:center; gap:10px; }
   header .dot { width:36px; height:36px; border-radius:50%; background:#25d366; display:grid; place-items:center; font-weight:700; }
   header small { display:block; opacity:.85; font-size:12px; }
-  #msgs { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:6px; }
+  #msgs { flex:1; overflow-y:auto; padding:12px max(12px, calc((100% - 760px) / 2)); display:flex; flex-direction:column; gap:6px; }
   .m { max-width:min(80%, 620px); padding:7px 10px 4px; border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere; box-shadow:0 1px 1px rgba(0,0,0,.1); }
   .us { align-self:flex-start; background:#fff; border-top-left-radius:0; }
   .you { align-self:flex-end; background:#dcf8c6; border-top-right-radius:0; }
@@ -96,10 +96,10 @@ let spoken = -1, calling = false;
 // Quick replies in the customer's language. Each one is just the text a
 // customer would type, so the agent reads it exactly like a typed message.
 const WORDS = {
-  en:       {prepaid: "Pay online", return: "Return it", morning: "Morning", afternoon: "Afternoon", evening: "Evening", yes: "Yes", no: "No", typing: "typing…", placeholder: "Type a message", done: "All set. Nothing more is needed from you."},
-  hinglish: {prepaid: "Online pay karunga", return: "Return kar do", morning: "Subah", afternoon: "Dopahar", evening: "Shaam", yes: "Haan", no: "Nahi", typing: "typing…", placeholder: "Message likhiye", done: "Sab ho gaya. Aapko aur kuch nahi karna hai."},
-  hi:       {prepaid: "ऑनलाइन भुगतान करूँगा", return: "वापस भेज दो", morning: "सुबह", afternoon: "दोपहर", evening: "शाम", yes: "हाँ", no: "नहीं", typing: "लिख रहे हैं…", placeholder: "संदेश लिखिए", done: "सब हो गया। आपको और कुछ नहीं करना है।"},
-  ta:       {prepaid: "ஆன்லைனில் செலுத்துகிறேன்", return: "திருப்பி அனுப்புங்கள்", morning: "காலை", afternoon: "மதியம்", evening: "மாலை", yes: "ஆம்", no: "இல்லை", typing: "தட்டச்சு செய்கிறது…", placeholder: "செய்தியை எழுதுங்கள்", done: "எல்லாம் முடிந்தது. நீங்கள் வேறு எதுவும் செய்ய வேண்டியதில்லை."},
+  en:       {prepaid: "Pay online", return: "Return it", morning: "Morning", afternoon: "Afternoon", evening: "Evening", yes: "Yes", no: "No", typing: "typing…", placeholder: "Type a message", done: "All set. Nothing more is needed from you.", donePay: "All set. Please pay by the link above before the delivery."},
+  hinglish: {prepaid: "Online pay karunga", return: "Return kar do", morning: "Subah", afternoon: "Dopahar", evening: "Shaam", yes: "Haan", no: "Nahi", typing: "typing…", placeholder: "Message likhiye", done: "Sab ho gaya. Aapko aur kuch nahi karna hai.", donePay: "Sab ho gaya. Delivery se pehle upar diye link se pay kar dijiye."},
+  hi:       {prepaid: "ऑनलाइन भुगतान करूँगा", return: "वापस भेज दो", morning: "सुबह", afternoon: "दोपहर", evening: "शाम", yes: "हाँ", no: "नहीं", typing: "लिख रहे हैं…", placeholder: "संदेश लिखिए", done: "सब हो गया। आपको और कुछ नहीं करना है।", donePay: "सब हो गया। डिलीवरी से पहले ऊपर दिए लिंक से भुगतान कर दीजिए।"},
+  ta:       {prepaid: "ஆன்லைனில் செலுத்துகிறேன்", return: "திருப்பி அனுப்புங்கள்", morning: "காலை", afternoon: "மதியம்", evening: "மாலை", yes: "ஆம்", no: "இல்லை", typing: "தட்டச்சு செய்கிறது…", placeholder: "செய்தியை எழுதுங்கள்", done: "எல்லாம் முடிந்தது. நீங்கள் வேறு எதுவும் செய்ய வேண்டியதில்லை.", donePay: "எல்லாம் முடிந்தது. டெலிவரிக்கு முன் மேலே உள்ள இணைப்பு வழியாகச் செலுத்துங்கள்."},
 };
 const GROUPS = {slot: ["morning", "afternoon", "evening"], yes: ["yes"], no: ["no"], prepaid: ["prepaid"], return: ["return"]};
 
@@ -169,7 +169,7 @@ function draw(data) {
   msgs.innerHTML = data.messages.map((m) =>
     `<div class="m ${m.from}">${esc(m.text)}<span class="t">${new Date(m.at).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}</span></div>`).join("")
     + (sending ? `<div class="typing" aria-label="${esc(words().typing)}"><i></i><i></i><i></i></div>` : "")
-    + (!sending && data.state === "done" && !callMode ? `<div class="note done" role="status">✓ ${esc(words().done)}</div>` : "");
+    + (!sending && data.state === "done" && !callMode ? `<div class="note done" role="status">✓ ${esc(data.pays_by_link ? words().donePay : words().done)}</div>` : "");
   msgs.scrollTop = msgs.scrollHeight;
   if (callMode && !calling) {     // browsers only speak after a tap, so the call starts with one
     msgs.insertAdjacentHTML("beforeend", `<button id="startCall" type="button">📞 ${esc(callWords().start)}</button>`);

@@ -189,7 +189,7 @@ def test_failure_lab_books_each_parcel_exactly_once(store, clock):
     counts = {"lost_after_saved": 0, "failed_before_sending": 0}
     lab._run(store, Plain(), broken, counts, parcels=8, copies=3)
     assert lab.LAST["state"] == "done"
-    assert lab.LAST["double_bookings"] == 0 and lab.LAST["not_booked"] == 0
+    assert lab.LAST["double_bookings"] == 0 and lab.LAST["not_booked"] == 0, lab.LAST
     assert all(n == 1 for n in lab.LAST["bookings"].values()) and len(lab.LAST["bookings"]) == 8
 
 
